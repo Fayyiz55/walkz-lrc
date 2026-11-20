@@ -135,9 +135,10 @@
   ::selection { background: var(--accent); color: var(--on-accent); }
 
   /* ── the tab bar ───────────────────────────────────────────────────────── */
-  /* The one glass region that is always on screen. It is the nav bar: stuck to
-     the top, full width, with the panel scrolling beneath it. The masthead above
-     is title content and scrolls away, so the bar stays one control tall.
+  /* One of the two glass regions, and the one that is always on screen. It is
+     the nav bar: stuck to the top, full width, with the panel scrolling beneath
+     it. The masthead above is title content and scrolls away, so the bar stays
+     one control tall.
 
      Width is 100% of <body>, not 100vw: viewport units include a classic
      scrollbar, which would push the page into horizontal scroll. The padding
@@ -291,7 +292,7 @@
      by the next render(). The grabber was decoration that lied. */
   td.txt textarea:focus { outline: 3px solid var(--accent-text); outline-offset: -3px; }
 
-  /* The sheet's foot is the third glass region: it holds the count and the one
+  /* The sheet's foot is the other glass region: it holds the count and the one
      primary action, and it sticks to the bottom so the download is reachable
      without scrolling past the last row. */
   .foot { position: sticky; bottom: 0; z-index: 20; display: flex; gap: 10px; align-items: center;
@@ -300,6 +301,12 @@
           background: var(--glass);
           -webkit-backdrop-filter: blur(24px) saturate(1.4);
           backdrop-filter: blur(24px) saturate(1.4); }
+  /* The scroll edge effect for the bottom bar, the mirror of the one on .floats.
+     Rows fade out as they pass under the foot instead of being sliced by its top
+     border. It is the gradient of the bar's own fill, so it is a mask rather than
+     a painted panel: no second surface, nothing behind the glass. */
+  .foot::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 18px;
+                  pointer-events: none; background: linear-gradient(transparent, var(--glass)); }
   .count { color: var(--dim-glass); font: 700 11px/1 var(--mono); letter-spacing: .05em; }
   pre { background: var(--surface); border: var(--bw) solid var(--line); border-radius: 12px;
         padding: 14px; overflow: auto; font-family: var(--mono); font-size: 12px; color: var(--text);
@@ -328,6 +335,10 @@
   @media (prefers-reduced-transparency: reduce) {
     .floats, .foot { background: var(--surface); border-color: var(--line);
                      -webkit-backdrop-filter: none; backdrop-filter: none; }
+    /* The edge fades end in the bar's own fill, so they have to follow it to the
+       opaque surface or they leave a translucent seam against an opaque bar. */
+    .floats::after { background: linear-gradient(var(--surface), transparent); }
+    .foot::before { background: linear-gradient(transparent, var(--surface)); }
     #theme, .tgroup, #toggle-preview { background: var(--surface); border-color: var(--line);
                                        -webkit-backdrop-filter: none; backdrop-filter: none; }
     /* The selection capsule has to stay a selection without the material, so it
@@ -342,6 +353,8 @@
     .floats, .foot, #theme, .tgroup, #toggle-preview, .ind {
       background: var(--canvas); border-color: var(--text); }
     .floats { border-bottom-width: 2px; }
+    .floats::after { background: linear-gradient(var(--canvas), transparent); }
+    .foot::before { background: linear-gradient(transparent, var(--canvas)); }
     .tab[aria-selected="true"] { color: var(--text); }
     th, .count, .sub, .hint, .status { color: var(--text); }
     td { border-top-color: var(--line); }
