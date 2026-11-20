@@ -1,0 +1,13 @@
+[request]
+method = "PUT"
+path = "/api/jobs/nosuchjob/%C4%B0stanbul"
+body = '{"rows":[{"start":-1,"text":"hi"}]}'
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 404
+
+[response.headers]
+content-type = "application/json"

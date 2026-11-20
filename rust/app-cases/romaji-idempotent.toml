@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "filled.lrc", "-o", "out.lrc"]
+status.code = 0
+fs.sandbox = true
+fs.base = "romaji-idempotent.in"

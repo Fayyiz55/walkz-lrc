@@ -1,0 +1,9 @@
+[request]
+method = "GET"
+path = "/api/jobs/stra%C3%9Fe/download"
+
+[response]
+status = 404
+
+[response.headers]
+content-type = "application/json"

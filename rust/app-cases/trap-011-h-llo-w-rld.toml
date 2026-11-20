@@ -1,0 +1,4 @@
+bin.name = "stt2lrc"
+args = ["héllo wörld", "--lyrics", "words.txt", "-o", "words.lrc"]
+status.code = 2
+fs.sandbox = true

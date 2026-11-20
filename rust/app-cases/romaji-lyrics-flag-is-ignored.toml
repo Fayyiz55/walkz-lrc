@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "mixed.lrc", "--lyrics", "words.txt", "-o", "out.lrc"]
+status.code = 0
+fs.sandbox = true
+fs.base = "romaji-lyrics-flag-is-ignored.in"

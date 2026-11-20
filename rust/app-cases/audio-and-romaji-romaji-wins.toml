@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["broken.mp3", "--romaji", "mixed.lrc", "-o", "out.lrc"]
+status.code = 0
+fs.sandbox = true
+fs.base = "audio-and-romaji-romaji-wins.in"

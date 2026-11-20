@@ -1,0 +1,150 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/romaji.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "romaji-rs",
+  "exports": [
+    {
+      "name": "needs_romaji",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 94,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "romanize_kana",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 99,
+      "params": [
+        {
+          "name": "kana",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "to_romaji",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 133,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "similarity",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 211,
+      "params": [
+        {
+          "name": "original",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidate",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "split_pairs",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 220,
+      "params": [
+        {
+          "name": "lines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "threshold",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.72",
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fill",
+      "file": "src/stt2lrc/romaji.py",
+      "line": 248,
+      "params": [
+        {
+          "name": "lines",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "replace",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "threshold",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.72",
+          "keyword_only": true
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

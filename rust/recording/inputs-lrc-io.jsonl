@@ -1,0 +1,25 @@
+{"fn": "write_fields", "args": [[], "/tmp/opencode/stt2lrc-recording-out/empty.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "write_fields", "args": [[], "/tmp/opencode/stt2lrc-recording-out/empty-nl.lrc"], "kwargs": {"trailing_newline": true}}
+{"fn": "write_fields", "args": [[{"time": 1.0, "text": "待って"}, {"time": 2.5, "text": "わかってよ"}], "/tmp/opencode/stt2lrc-recording-out/japanese.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "write_fields", "args": [[{"time": 1.0, "text": "待って"}, {"time": 2.5, "text": "わかってよ"}], "/tmp/opencode/stt2lrc-recording-out/japanese-nl.lrc"], "kwargs": {"trailing_newline": true}}
+{"fn": "write_fields", "args": [[{"time": 59.999, "text": "carry"}, {"time": 60.0, "text": "up"}, {"time": 60.004, "text": "down"}], "/tmp/opencode/stt2lrc-recording-out/carry.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "write_fields", "args": [[{"time": -1.0, "text": "negative"}, {"time": 9007199254740992.0, "text": "huge"}, {"time": 0.0, "text": "zero"}], "/tmp/opencode/stt2lrc-recording-out/fallback.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "write_fields", "args": [[{"time": 1.0, "text": "テスト👍🏽 mix"}, {"time": 2.0, "text": "ΣΊΣΥΦΟΣ"}, {"time": 3.0, "text": "straße"}, {"time": 4.0, "text": "a\rb"}, {"time": 5.0, "text": "line\nbreak"}], "/tmp/opencode/stt2lrc-recording-out/unicode.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "write_fields", "args": [[{"time": 1.0, "text": "  padded  "}, {"time": 2.0, "text": "\ttab\t"}, {"time": 3.0, "text": ""}], "/tmp/opencode/stt2lrc-recording-out/whitespace.lrc"], "kwargs": {"trailing_newline": false}}
+{"fn": "parse_fields", "args": [""]}
+{"fn": "parse_fields", "args": ["\n\n"]}
+{"fn": "parse_fields", "args": ["just text, no timestamps"]}
+{"fn": "parse_fields", "args": ["[00:01.00]a\n[00:02.50]b"]}
+{"fn": "parse_fields", "args": ["[00:01.00]a\n[00:02.50]b\n"]}
+{"fn": "parse_fields", "args": ["[00:01.00][00:03.00]two tags\n[00:02.00]one"]}
+{"fn": "parse_fields", "args": ["[ti:Song]\n[ar:Artist]\n[al:Album]\n[by:me]\n[00:01.00]a"]}
+{"fn": "parse_fields", "args": ["[00:59.999]carry\n[01:00.001]up"]}
+{"fn": "parse_fields", "args": ["[00:01.5]half\n[00:02]whole\n[00:03:25]colon"]}
+{"fn": "parse_fields", "args": ["[00:60.00]over\n[99:99.99]way over"]}
+{"fn": "parse_fields", "args": ["[-00:01.00]negative\n[00:01.00]normal"]}
+{"fn": "parse_fields", "args": ["﻿[00:01.00]bom\n[00:02.00]two"]}
+{"fn": "parse_fields", "args": ["[00:00.10]one\r\n[00:00.20]two\r\n"]}
+{"fn": "parse_fields", "args": ["[00:01.00]  padded  \n[00:02.00]\t"]}
+{"fn": "parse_fields", "args": ["[00:01.00]テスト👍🏽 mix\n[00:02.00]ΣΊΣΥΦΟΣ"]}
+{"fn": "parse_fields", "args": ["[00:01.00]a:b:c\n[00:02.00]trailing.\n[00:03.00]a.b.c"]}
+{"fn": "parse_fields", "args": ["[1:2.3]short\n[001:02.03]longer"]}

@@ -1,0 +1,13 @@
+[request]
+method = "POST"
+path = "/api/h%C3%A9llo%20w%C3%B6rld"
+body = "language=fr"
+
+[request.headers]
+Content-Type = "application/x-www-form-urlencoded"
+
+[response]
+status = 404
+
+[response.headers]
+content-type = "application/json"

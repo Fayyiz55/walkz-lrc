@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["notes.pdf"]
+status.code = 2
+fs.sandbox = true
+fs.base = "audio-bad-suffix.in"

@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "english.lrc", "-o", "out.lrc"]
+status.code = 2
+fs.sandbox = true
+fs.base = "romaji-no-japanese.in"

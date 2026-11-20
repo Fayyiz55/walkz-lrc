@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["broken.mp3", "--romaji", "mixed.lrc", "-o", "👍🏽 thumbs"]
+status.code = 0
+fs.sandbox = true
+fs.base = "trap-210-broken-mp3.in"

@@ -1,0 +1,388 @@
+# Decisions — stt2lrc → Rust
+
+One ADR per decision, numbered in order and **never renumbered**. A changed
+decision gets a new ADR that supersedes the old one. Dates are the day the
+decision was made.
+
+---
+
+## ADR-001: Rust app with a Python ML sidecar
+
+Status: accepted (2026-11-20)
+
+**Context.** The app is ~2,430 lines of Python plus two GPU stages: Demucs
+`htdemucs` for vocal separation and faster-whisper `large-v3` for word-timed
+transcription. `rust-anything analyze --whole-app` reports `demucs`,
+`faster-whisper` and `torch` with Rust fit `unknown` — there is no maintained
+Rust crate that does either job (whisper.cpp is fast and well-kept, but it is a
+different model and a different output distribution, not a drop-in for
+faster-whisper's word timings). Two rejected shapes: a PyO3 hybrid (keeps the
+7.6 GB venv and the interpreter in the serving path, which is the thing worth
+removing) and a pure-Rust ASR (would change the output, and the equivalence bar
+in ADR-004 forbids that).
+
+**Decision.** Rust owns the front door — CLI, HTTP API, and the whole text
+pipeline (lrc, lyrics, lines, align, romaji, script, jobs, cli, api, audio's
+subprocess plumbing). Demucs and faster-whisper move to one small Python
+sidecar process reached over JSON-over-stdio.
+
+**Consequences.** The serving path loses the FastAPI/uvicorn/pydantic/fugashi
+interpreter and their RAM. The sidecar venv still holds torch + torchaudio +
+demucs + faster-whisper + CTranslate2 (~2.5 GB), so ~5 GB of the 7.6 GB leaves.
+The GPU stages stay byte-identical because they stay the same library. Two
+runtime pieces must be deployed instead of one; `rust/cutover.sh` handles that.
+
+---
+
+## ADR-002: Keep faster-whisper 1.2.1 as the ASR engine
+
+Status: accepted (2026-11-20)
+
+**Context.** `pyproject.toml` pins `faster-whisper==1.2.1` and `av>=14,<19`
+(av 19 removed the `metadata_errors` kwarg that 1.2.1 passes, which fails at
+`open()`). `transcribe.py` depends on behaviours that are specific to this
+implementation: `word_timestamps=True` word splitting, `condition_on_previous_text=False`
+to stop chorus looping, `vad_filter=False` because Silero deletes real stanzas
+from a sung vocal (kept 20.7–172.3 s of a 237 s track), and the dedicated
+`detect_language` classifier rather than the language that `transcribe` happens
+to pick.
+
+**Decision.** The sidecar calls faster-whisper 1.2.1 with the same arguments.
+whisper.cpp, or a quantised CTranslate2 model with different settings, is a
+separate later experiment with its own recorded cases — not part of this port.
+
+**Consequences.** The ASR output is unchanged by construction, which is what
+makes the byte-for-byte bar reachable. The sidecar carries the download of
+`Systran/faster-whisper-large-v3` (~3 GB in the HF cache) and the existing
+`av<19` pin must be kept, or the pairing fails.
+
+---
+
+## ADR-003: lindera + UniDic replaces fugashi for romaji
+
+Status: accepted (2026-11-20)
+
+**Context.** `romaji.py` needs three things from the tokeniser: `word.surface`,
+`word.feature.pos1`, `word.feature.pos2`, and `word.feature.kana` (the
+katakana reading). `_merges()` reads only pos1, pos2 and the running kana, so
+the surface/pos/kana triple is the entire dependency — nothing else from
+MeCab's output reaches the result. `to_romaji` maps kana to Hepburn with the
+library's own long-vowel conventions in pure code; the analyser only supplies
+readings and word boundaries.
+
+**Decision.** Port `romaji` to Rust with lindera and a UniDic dictionary. Record
+the romaji cases first; they decide whether lindera is close enough. If the
+recorded cases cannot pass, the decision escalates to the user at Checkpoint B
+and the fallback is to call the Python sidecar for the `to_romaji` boundary.
+
+**Consequences.** Romaji mode — the pure-text mode — becomes a Rust library with
+no interpreter, no GPU and no Python in the path. The risk is real: segmentation
+and kanji readings will differ from unidic-lite somewhere, and the gate is
+recorded output, not similarity. `rust/research/lindera-unidic.md` carries the
+feature-column mapping and the normalisation trap.
+
+---
+
+## ADR-004: Byte-for-byte equivalence
+
+Status: accepted (2026-11-20)
+
+**Context.** The `.lrc` is the product. The contract in `lrc.py` is measured
+against 1,932 community files: UTF-8, no BOM, LF, `[mm:ss.xx]` with zero-padded
+centiseconds, no metadata tags, **no trailing newline**. A "close enough"
+timestamp is a wrong timestamp for a lyrics file's purpose.
+
+**Decision.** The bar is byte-for-byte `.lrc` output, identical exit codes, and
+identical HTTP status codes, headers that matter, and bodies. `stderr` wording
+may be wildcarded — a progress line's spacing is not behaviour. Numeric
+tolerance is zero unless a recorded case shows genuine noise.
+
+**Consequences.** Faithful translation first: Python's `round` and `//` and
+`str` indexing semantics must be reproduced, not improved on. `Vec<char>` for
+every indexed string; hand-written DP instead of `ndarray` (ADR-011);
+hand-written `SequenceMatcher` instead of a similar crate (ADR-012). Idiomatic
+Rust comes only after replay is green.
+
+---
+
+## ADR-005: Scope — everything except the ML stages and the UI file
+
+Status: accepted (2026-11-20)
+
+**Context.** `analyze` groups the repo into two units: `src/stt2lrc/` (2,083
+lines, blocked only because `fastapi` has no Rust equivalent — a false
+blocker, since the app uses six routes and a form parser, not a framework) and
+`tools/` (53 lines).
+
+**Decision.** Port all of `src/stt2lrc/` and the parts of `tools/` that the app
+needs. Keep out of Rust: `transcribe.py` (sidecar), `web/index.html` (served as
+a static asset, unchanged), `tools/eval.py` (a dev tool that validates the
+post-cutover `--batched` flag), and `tests/` (the recording source).
+
+**Consequences.** The web page is untouched by the port, so the Liquid Glass
+work in `web/index.html` survives as-is. `api.py`'s "blocked on fastapi" verdict
+is overridden: axum plus `serde` covers what the file actually uses, and the
+recorded HTTP cases prove it (ADR-001, ADR-004).
+
+---
+
+## ADR-006: Stop at each wave checkpoint
+
+Status: accepted (2026-11-20)
+
+**Context.** The port is multi-session work: ten units, a sidecar, and a
+behavioural bar that fails loudly. A wave that goes wrong is much cheaper to
+catch before the next wave builds on it.
+
+**Decision.** Stop for the user's explicit go-ahead at: **Checkpoint 0** (after
+record/replay is at 100%), **Checkpoint A** (after Wave A + the sidecar demo),
+**Checkpoint B** (after the two hard units), **Checkpoint C** (after Wave C, all
+three modes in Rust). Write `rust/HANDOFF.md` at every stop.
+
+**Consequences.** The work is interruptible at known-good points, and a fresh
+session can resume from `MAP.md` + `HANDOFF.md` without re-deriving anything.
+
+---
+
+## ADR-007: Warm persistent sidecar
+
+Status: accepted (2026-11-20)
+
+**Context.** Loading `large-v3` in fp16 costs a model load on the order of the
+first job's latency; loading it per job would make every job pay that again.
+Demucs `htdemucs` is smaller but not free. The current Python process caches
+the Whisper model in a module-level dict, so repeated jobs in one server process
+already skip the load.
+
+**Decision.** The sidecar is a daemon: spawned on first use, models loaded once
+and kept warm, exits after ~10 minutes idle. One request at a time, matching
+`jobs.Engine`'s single-worker serialisation, which exists because Demucs and
+`large-v3` together exceed the card's VRAM.
+
+**Consequences.** First job after a cold start pays the load; later jobs do not.
+The Rust side must handle a dead child (detect, respawn, retry once) and must
+not assume the daemon outlives an idle period. The protocol must keep model
+download output and library warnings off stdout — `rust/research/sidecar-protocol.md`.
+
+---
+
+## ADR-008: Keep the on-disk layout identical
+
+Status: accepted (2026-11-20)
+
+**Context.** `jobs._digest` hashes the first 1 MB of the upload plus its size in
+decimal bytes, and the cache lives at `work/cache/<first 2 hex>/<sha256>.wav`.
+`work/uploads/<12-hex-id>/` holds staged uploads; `work/exports/<id>.lrc` holds
+downloads. A user with a populated `work/` would otherwise re-run every song.
+
+**Decision.** Reproduce the digest scheme, the two-character fan-out, the
+`job-` temp prefix, the uploads layout and the exports path exactly. Cache
+pruning keeps the same policy: sort by mtime, total ≤ 5 GB (`cache_cap_gb`).
+
+**Consequences.** An existing `work/` stays valid across the cutover, which is
+also the cheapest way to prove the port: the same song hits the same cached
+stem on both sides. The romaji mode still writes nothing to `work/`.
+
+---
+
+## ADR-009: Whisper batching is opt-in, after cutover
+
+Status: accepted (2026-11-20)
+
+**Context.** faster-whisper's batched pipeline is materially faster but changes
+word timing slightly, which would break the byte-for-byte bar.
+
+**Decision.** Ship unbatched by default. Add `--batched` as an opt-in flag after
+cutover, and validate it with `tools/eval.py` against the reference song before
+anyone relies on it.
+
+**Consequences.** The port keeps the current timing exactly. The speed win is
+left on the table intentionally until it can be measured.
+
+---
+
+## ADR-010: Direct cutover, original kept as reference
+
+Status: accepted (2026-11-20)
+
+**Context.** The app is a local tool: one user, one machine, a Podman container,
+a `work/` directory and a `/models` volume. Running two production paths side by
+side would buy little.
+
+**Decision.** Cut over at once when the lift passes. The Python app stays in the
+repo as the reference implementation. `rust/cutover.sh` walks the user through
+the steps only they can do: the new CLI on `PATH`, the Podman image rebuild, the
+`/models` mount, and the way back.
+
+**Consequences.** One runtime to operate afterwards. The rollback is the
+untouched Python checkout plus the rebuilt old image, not a second live system.
+
+---
+
+## ADR-011: Hand-write the DP, no `ndarray`
+
+Status: accepted (2026-11-20)
+
+**Context.** `_map_with_dp` computes a global edit-distance row recurrence with
+numpy: `int32` cost rows, `int8` traceback codes, `np.minimum.accumulate` for
+the gap-in-lyric case, and `np.where(diagonal <= upward, 0, 1)` whose tie-break
+is load-bearing (equal cost keeps the diagonal). The matrices are at most
+12,000,000 cells (`MAX_DP_CELLS`) before falling back to block matching.
+
+**Decision.** Write the recurrence as a plain Rust loop over `Vec<i32>` with a
+`Vec<i8>` traceback, reproducing each vectorised step and its tie-break
+literally. Do not reach for `ndarray`: the win from a matrix library here is
+nothing, and the risk of a silent dtype or tie-break difference is the whole
+bar.
+
+**Consequences.** One loop to read and prove against the recorded cases. Cost is
+within the same order as numpy for these sizes; the DP is not the hot path
+(Demucs and Whisper are). `rust/research/align-semantics.md` lists the exact
+semantics to reproduce.
+
+---
+
+## ADR-012: Hand-transcribe `SequenceMatcher`, no `similar`
+
+Status: accepted (2026-11-20)
+
+**Context.** `align._map_with_blocks` uses
+`difflib.SequenceMatcher(None, lyric, asr, autojunk=False).get_matching_blocks()`,
+and `romaji.similarity` uses `SequenceMatcher(None, left, right).ratio()`.
+`autojunk` is off, so the 200-element popularity heuristic is disabled — but the
+block-finding loop's tie-breaking is still Python's own. The `similar` crate
+implements Myers and `strsim` implements other metrics; neither reproduces
+`SequenceMatcher`'s opcodes.
+
+**Decision.** Transcribe Python's `SequenceMatcher` (`get_matching_blocks`,
+`find_longest_match`, `ratio`) into Rust as one small, tested module shared by
+`align` and `romaji`. Prove it against recorded cases from both units.
+
+**Consequences.** `similarity`'s 0.72 threshold and `split_pairs`' decisions stay
+identical, which is what makes the romaji mode's idempotency invariant hold.
+One more module to own, and a performance ceiling at Python's algorithm — which
+is fine at lyric-file sizes.
+
+---
+
+## ADR-013: Seed the separator, or accept a first-run-only difference
+
+Status: **proposed** (2026-11-20) — needs the user's answer at Checkpoint 0
+
+**Context.** Measured on `rust/app-fixtures/clip25.mp3`, twice per configuration:
+
+| Configuration | Stem sha256 (first 8) | Same? |
+| --- | --- | --- |
+| default, CUDA | `c15f364a` / `d15d3191` | no |
+| default, CPU (`CUDA_VISIBLE_DEVICES=""`) | `39299eae` / `b49edf0e` | no |
+| `torch.use_deterministic_algorithms(True)` + `CUBLAS_WORKSPACE_CONFIG` + cudnn.benchmark off | `698d81f0` / `76bfab8f` | no |
+| 1 torch thread, deterministic algorithms | `0b78d7ed` / `b30e04e9` | no |
+| `random.seed(0)` before `separate()` | `cbbabd04` / `cbbabd04` | **yes** |
+
+The cause is in the library, not in this app: `demucs/apply.py:245` picks the
+shift offset with `random.randint(0, max_shift)` and averages the shifted runs,
+and `_DEMUCS_ARGS` passes `shifts: 1` — but `Model.apply`'s shift loop runs
+whenever `shifts` is truthy, so every call draws a fresh random offset in
+`[0, 22050)` and the output lands differently. The difference is not a rounding
+crumb: over the 2,205,022 samples of the clip, **99.1%** of samples differ,
+**22.6%** differ by more than 100 of 32768, and the mean absolute difference is
+84.
+
+Downstream this reaches the product: the same audio in two fresh work
+directories produced `[00:17.96]…まみれてく…` and `[00:18.00]…まみれたく…` —
+a different timestamp *and* a different word. Whisper itself is stable on a
+fixed stem (three runs, one hash), so the whole spread comes from Demucs.
+
+**Decision.** Ask the user to choose:
+
+- **(a) Seed it.** `random.seed(0)` at the top of `separate()`, in the Python
+  sidecar and (as documentation of intent) in the original. Runs become
+  reproducible; a re-run of the same song returns the same `.lrc`. Cost: it
+  changes the original's behaviour, so the Python app is no longer a bit-exact
+  reference for GPU cases — it becomes an *equally seeded* reference.
+- **(b) Do not seed; scope the bar.** GPU output is recorded once into a stable
+  fixture and the bar applies from the cached stem onward. A first run per song
+  stays non-reproducible, exactly as it is today. Cost: no GPU case can be
+  byte-for-byte, and "the same song twice" is not a promise the app can keep.
+
+**Recommendation: (a).** A lyrics generator whose output changes between runs of
+the same file is a defect on its own terms — the user proofreads and nudges a
+sheet, re-runs, and gets different text. Seeding is one line, it preserves the
+statistical intent of the shift trick (the offset is still arbitrary, just
+fixed), and it is the only option under which the byte-for-byte bar (ADR-004)
+can hold end to end.
+
+**Consequences.** Under (a), every GPU recorded case is reproducible and the
+sidecar must seed identically; the existing `work/cache` digests still match
+because the digest hashes the *upload*, not the stem. Under (b), GPU cases live
+outside `app-cases/` as fixtures, and `replay` covers the text pipeline only.
+
+## ADR-014: `SequenceMatcher` is called with `autojunk` off in `align`, on in `romaji`
+
+**Status:** accepted. **Context.** `rust/research/align-semantics.md` §4 found
+that the two call sites disagree, and it is not cosmetic.
+
+`difflib.SequenceMatcher` treats an element as "popular" — junk, removed before
+matching — once a sequence is longer than 200 items and the element occurs in more
+than 1% of positions. `align.py:447` passes `autojunk=False`; `romaji.py:217` uses
+the default, `True`. Above 200 characters the difference is not subtle: measured
+ratio on the same pair collapses 0.95 → 0.05 once the popular-character filter
+engages, because a Japanese line is mostly one or two repeated kana.
+
+**Decision.** Reproduce the asymmetry. `align` builds its matcher with the junk
+filter off, `romaji` with it on, exactly as the original does.
+
+**Why not normalise.** Fixing "the bug" changes behaviour a user can see: a
+`--romaji` run over a long line would begin matching that it currently rejects,
+and `similarity()` feeds the twin-matching threshold (`0.72`) that decides whether
+a romaji line is recognised as already present. Changing the filter would silently
+start matching twins it currently leaves alone, i.e. change which lines get
+rewritten — inside the byte-for-byte bar (ADR-004). It is a contract detail, not a
+style choice, so the port copies it and `rust/GLOSSARY.md` names it.
+
+**Consequences.** The hand-written `SequenceMatcher` (ADR-012) takes the junk
+filter as a constructor flag rather than a global. The recorded `romaji` cases
+cover lines long enough to cross the 200-item threshold, and the `align` recording
+carries a 40-word Latin line whose anchoring depends on `autojunk=False`.
+
+## ADR-015: Record dataclass-returning units through a plain-data adapter
+
+**Status:** accepted. **Context.** `rust-anything record` writes a Python result by
+walking `__dict__` (`harness_py.rs:230` of rust-anything 2.0.2). Every result type
+this app returns is `@dataclass(slots=True)`, which has no `__dict__`. The encoder
+falls through to `{"$repr": "Segment"}` — the *type name*, not the value.
+
+Measured on the first recordings: `align` recorded 43/43 values as a bare type
+name, `lines` 236/292, `lrc.parse` 4/177, `audio` 12/12. A gate built on those
+passes as long as the Rust port also returns something the encoder cannot read,
+which proves nothing about the port.
+
+Two smaller defects in the same mechanism, both found while fixing it:
+
+- Generated arguments are relative paths, and `record` runs inside its crate
+  directory, so `lrc.read(":")` returned `[Line]` on a dirty tree and raised
+  `FileNotFoundError` on a clean one. The recording depended on leftover files.
+- `audio.preview` returns its destination untouched when a file over 1 KB already
+  exists, so a leftover target made the case pass without transcoding anything.
+
+**Decision.** Add `rust/recording/adapters.py`: thin wrappers that forward every
+argument unchanged to the unit and convert only the result to plain dicts, lists
+and digests. Trap arguments therefore still reach the original and still raise the
+original's own exception, so error text stays authentic. Case inputs come from
+`make_inputs.py`, which reuses the arguments the unit recordings already collected
+(so the exercise set does not shrink) and adds hand-authored cases for what a
+generator cannot invent. All paths in a recording are absolute.
+
+**Consequences.** `align`, `lines`, `lrc` and `audio` are gated by
+`rust/recording/units/adapters/cases.jsonl`, not by their own recordings; the unit
+recordings remain as the argument source and as an error-text check.
+`audio.decode`/`audio.preview` record the output file's size and SHA-256 rather
+than a path, so the gate proves the same samples came out. `rust/recording/README.md`
+documents the mechanism and `replay.sh` re-records from a clean crate and fails if
+the tree copy drifted.
+
+**Rejected alternative.** Patch the vendored `harness_py.rs` to read
+`dataclasses.fields()`. It is the real bug and would fix every future Python port,
+but it is a change to a released tool outside this repo, and the adapter is
+self-contained, versionable with the recordings, and does not make the port depend
+on a patched binary.

@@ -1,0 +1,21 @@
+[..]                        language: ja (100%)
+2 romaji lines added to 2 Japanese lines
+Traceback (most recent call last):
+  File "/home/faiz/project/stt-to-lrc/.venv/bin/stt2lrc", line 10, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/faiz/project/stt-to-lrc/src/stt2lrc/cli.py", line 59, in main
+    return _romaji_mode(args)
+           ^^^^^^^^^^^^^^^^^^
+  File "/home/faiz/project/stt-to-lrc/src/stt2lrc/cli.py", line 112, in _romaji_mode
+    return _finish(args, job, engine, fallback=path.with_suffix(".romaji.lrc"))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/faiz/project/stt-to-lrc/src/stt2lrc/cli.py", line 152, in _finish
+    target.write_bytes(job.output.encode("utf-8"))
+  File "/home/faiz/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1036, in write_bytes
+    with self.open(mode='wb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "/home/faiz/.local/share/uv/python/cpython-3.12.14-linux-x86_64-gnu/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+IsADirectoryError: [Errno 21] Is a directory: '.'

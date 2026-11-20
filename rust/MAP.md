@@ -1,0 +1,127 @@
+# Port map — stt2lrc → Rust
+
+A whole-app port of `stt2lrc`. This file is the plan and the claims; the measured
+state lives in `PORT_MAP.md` (`rust-anything map --write`) and the last replay
+report. Nothing here is copied from the other files — follow the links.
+
+## Goal
+
+One standalone Rust binary that owns the CLI, the HTTP API and the entire text
+pipeline, with Demucs and faster-whisper isolated in a small Python sidecar. The
+7.6 GB venv leaves the serving path; the sidecar keeps only what the GPU stages
+need.
+
+Method: `rust-anything` whole-app flow — `~/.config/opencode/skills/rust-anything/whole-app.md`.
+Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
+
+## Read first, in this order
+
+1. `DECISIONS.md` — ADR-001..015, the source of truth for every choice.
+2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
+3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
+4. `research/` — read a topic before porting any unit it covers.
+5. `recording/README.md` — how the gates were recorded, and the three ways a
+   recording can silently prove nothing.
+6. `HANDOFF.md` — only when resuming a stopped session.
+
+## Index of decisions
+
+| ADR | Subject |
+| --- | --- |
+| 001 | Target shape: Rust app + ML sidecar |
+| 002 | ASR engine: faster-whisper stays |
+| 003 | Romaji engine: lindera + UniDic in Rust |
+| 004 | Equivalence bar: byte-for-byte `.lrc` |
+| 005 | Scope: everything but ML stages and the UI file |
+| 006 | Checkpoints: stop after each wave |
+| 007 | Sidecar lifetime: warm daemon, ~10 min idle exit |
+| 008 | On-disk compatibility: cache and upload paths |
+| 009 | Whisper batching: opt-in, after cutover |
+| 010 | Cutover: direct, Python kept as reference |
+| 011 | numpy DP: hand-written in Rust, no `ndarray` |
+| 012 | difflib: hand-transcribed `SequenceMatcher` |
+| 013 | Demucs seeding (**proposed — needs an answer at Checkpoint 0**) |
+| 014 | `autojunk` differs between `align` and `romaji`; copy it, do not fix it |
+| 015 | Dataclass results are recorded through a plain-data adapter |
+
+## Units
+
+State is `open` | `claimed by <session> <date>` | `done`. A session claims one unit
+before starting and marks it done with its gate and replay results.
+
+Every unit below already has its recording and a green replay; what is missing is
+the Rust port. Gate column names the recording that actually decides it.
+
+| Unit | Source | Lines | Wave | Gate | State | Notes |
+| --- | --- | ---: | --- | --- | --- | --- |
+| `script` | `src/stt2lrc/script.py` | 56 | A | `units/script` 1009 | open | NFKC, katakana fold, charset tests |
+| `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` | open | Output contract; no trailing newline |
+| `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 341 | open | cp932/EUC-JP, lrc/srt stripping |
+| `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/adapters` 692 | open | Grouping, split, collapse; pure |
+| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 692 | open | DP + difflib fallback; hardest unit |
+| `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1398 | open | lindera; `fill` idempotency in CLI cases |
+| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 692 | open | ffprobe/ffmpeg subprocesses, `preview` |
+| `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | open | Engine, stages, cache, romaji branch |
+| `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | open | clap; three modes |
+| `api` | `src/stt2lrc/api.py` | 199 | C | `app-cases` 537 | open | axum; 9 routes, 3 upload shapes |
+| `transcribe` | `src/stt2lrc/transcribe.py` | 260 | — | keep (Python) | — | Moves to the sidecar |
+| `web/index.html` | `web/index.html` | ~1,600 | — | keep (asset) | — | Served unchanged by axum |
+| `tools/eval.py` | `tools/eval.py` | 72 | — | keep (dev tool) | — | Stays Python |
+| `tests/` | `tests/*.py` | — | — | keep (reference) | — | The recording source for every unit |
+
+## Out of scope
+
+- Any Rust reimplementation of Demucs, faster-whisper, CTranslate2 or torch.
+- A Rust replacement for `web/index.html`; it is an asset, not code to port.
+- Changing the `.lrc` contract, the cache layout, or any HTTP body.
+- `tools/eval.py`; it validates the post-cutover `--batched` flag and stays Python.
+
+## Gates
+
+Three recordings, all green, all replayable from the tree:
+
+| Gate | Command | Cases | Covers |
+| --- | --- | ---: | --- |
+| CLI | `./rust/app-cases/replay.sh` | 253 | The binary end to end, stdout/stderr/exit/files |
+| HTTP | `./rust/app-cases/replay.sh` | 284 | Every route, status code and body |
+| Units | `./rust/recording/replay.sh` | 4,849 | Each module's functions, value by value |
+
+`rust-anything` keeps exactly one recording config per repo and the CLI and HTTP
+halves need different `run` commands, so both live as
+`rust/app-cases/rust-anything.{cli,http}.json` and `replay.sh` swaps the live
+config in before each half.
+
+The unit recordings carry three known blind spots, all documented in
+`recording/README.md`: a slots dataclass encodes as a type name (ADR-015), a
+relative path makes a case depend on leftover files, and `audio.preview`'s
+short-circuit passes if a target is already present. `./rust/recording/replay.sh`
+now catches all three; a recording made without the venv is caught too, because
+it is full of `ModuleNotFoundError`.
+
+## Open questions
+
+1. **Whisper model reuse in the sidecar.** The current Python frees the Demucs
+   model and calls `torch.cuda.empty_cache()`, but caches the Whisper model in a
+   module dict. Whether a single long-lived daemon can keep both resident on this
+   card is unmeasured until the sidecar exists (`rust/research/sidecar-protocol.md`
+   §7 has the VRAM numbers and recommends sequential load/unload).
+2. ~~**lindera normalisation.**~~ **Answered** in `rust/research/lindera-unidic.md`
+   §4c: normalisation is off by default; the blocking finding is that
+   `feature.kana` does not exist in lindera's UniDic at all (21 CSV columns vs
+   `unidic-lite`'s 26 binary features). `details()[9]` (pron) is the substitute,
+   87.3% identical; `details()[6]` must never be used because it breaks the
+   テ/デ branch that decides whether a 接続助詞 merges. Two other real 6.2.0
+   divergences need patches: ASCII runs split per character, and U+3000 is tagged
+   名詞 rather than 空白.
+3. **The m2-ja GPU recording** costs one real run (minutes). Its stem is already
+   cached and hashed (`work/cache/38/388d…wav`) and Whisper is stable on it across
+   three runs, so the only non-determinism is Demucs — which is what ADR-013 asks
+   the user to settle.
+
+## Where the port stands
+
+Phase 0 — ground truth, complete except for the ADR-013 answer. Nothing is ported;
+`rust/app` does not exist. Every gate a port must pass is recorded and green.
+
+Checkpoint 0 asks for one decision (ADR-013) and approval of Wave A.
+See `HANDOFF.md` for the resumable state.

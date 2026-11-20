@@ -1,0 +1,21 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = """
+------stt2lrcHttpBoundary\r
+Content-Disposition: form-data; name="lyrics"; filename="notes.pdf"\r
+Content-Type: application/pdf\r
+\r
+x
+\r
+------stt2lrcHttpBoundary--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 400
+
+[response.headers]
+content-type = "application/json"

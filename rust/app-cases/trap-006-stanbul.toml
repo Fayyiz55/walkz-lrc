@@ -1,0 +1,4 @@
+bin.name = "stt2lrc"
+args = ["İstanbul"]
+status.code = 2
+fs.sandbox = true

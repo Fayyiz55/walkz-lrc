@@ -1,0 +1,4 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "ılık ırmak", "-o", "words-romaji.lrc"]
+status.code = 2
+fs.sandbox = true

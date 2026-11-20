@@ -1,0 +1,25 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = """
+------stt2lrcHttpBoundary\r
+Content-Disposition: form-data; name="mode"\r
+\r
+romaji\r
+------stt2lrcHttpBoundary\r
+Content-Disposition: form-data; name="audio"; filename="song.mp3"\r
+Content-Type: audio/mpeg\r
+\r
+ID3 not really audio
+\r
+------stt2lrcHttpBoundary--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 400
+
+[response.headers]
+content-type = "application/json"

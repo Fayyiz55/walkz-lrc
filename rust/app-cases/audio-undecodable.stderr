@@ -1,0 +1,2 @@
+error: ffprobe could not read broken.mp3: [mp3 @ [..]] Failed to find two consecutive MPEG audio frames.
+broken.mp3: Invalid data found when processing input

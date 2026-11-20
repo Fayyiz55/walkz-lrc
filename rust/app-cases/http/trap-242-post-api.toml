@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = """
+日本語 テキスト\r
+line two\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 400
+
+[response.headers]
+content-type = "application/json"

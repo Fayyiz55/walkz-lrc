@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "emoji.lrc", "-o", "👍🏽 thumbs"]
+status.code = 0
+fs.sandbox = true
+fs.base = "trap-129-romaji.in"

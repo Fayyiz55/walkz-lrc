@@ -1,0 +1,4 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "words.lrc", "-o", "👨‍👩‍👧 family"]
+status.code = 2
+fs.sandbox = true

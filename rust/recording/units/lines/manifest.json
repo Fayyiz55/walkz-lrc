@@ -1,0 +1,71 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/lines.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "lines-rs",
+  "exports": [
+    {
+      "name": "build_lines",
+      "file": "src/stt2lrc/lines.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "Word[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lead_in",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "-0.2",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Segment[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "collapse_repeats",
+      "file": "src/stt2lrc/lines.py",
+      "line": 173,
+      "params": [
+        {
+          "name": "lines",
+          "ts_type": "Segment[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "_MAX_REPEAT",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Segment[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Segment",
+      "file": "src/stt2lrc/lines.py",
+      "line": 40,
+      "reason": "class: decorated with `@dataclass`, public class attribute `end`, public class attribute `start`, public class attribute `text`"
+    }
+  ]
+}

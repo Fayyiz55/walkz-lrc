@@ -1,0 +1,17 @@
+# Recordings and scratch state from `rust-anything`
+# The recordings themselves are checked in; these are rebuild artefacts.
+
+# the CLI/case sandbox and diff trend log
+app-cases/.rust-anything/
+app-cases/replay-report.*.md
+**/cases.jsonl.new
+
+# a bridge crate, if one is ever made in tree
+/rust/app/
+target/
+*.so
+*.dylib
+*.dll
+
+__pycache__/
+*.pyc

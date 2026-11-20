@@ -1,0 +1,21 @@
+{"name": "romaji-fully-paired-round-trip", "args": ["--romaji", "paired.lrc", "-o", "out.lrc"], "files": {"paired.lrc": "[00:01.00]待って\n[00:01.00]matte\n[00:02.50]わかってよ\n[00:02.50]wakatte yo\n[00:04.00]And the tide keeps turning\n"}}
+{"name": "romaji-missing-twins", "args": ["--romaji", "mixed.lrc", "-o", "out.lrc"], "files": {"mixed.lrc": "[00:01.00]待って\n[00:02.50]わかってよ\n[00:04.00]And the tide keeps turning\n[00:05.50]僕の歌を\n"}}
+{"name": "romaji-replace", "args": ["--romaji", "wrong.lrc", "--replace", "-o", "out.lrc"], "files": {"wrong.lrc": "[00:01.00]待って\n[00:01.00]matte\n[00:02.00]わかってよ\n[00:02.00]WRONG romaji here\n"}}
+{"name": "romaji-idempotent", "args": ["--romaji", "filled.lrc", "-o", "out.lrc"], "files": {"filled.lrc": "[00:01.00]待って\n[00:01.00]matte\n[00:02.50]わかってよ\n[00:02.50]wakatte yo\n[00:04.00]And the tide keeps turning\n[00:05.50]僕の歌を\n[00:05.50]boku no uta o\n"}}
+{"name": "romaji-no-timestamps", "args": ["--romaji", "notimed.lrc", "-o", "out.lrc"], "files": {"notimed.lrc": "待って\nわかってよ\n僕の歌を\n"}}
+{"name": "romaji-no-japanese", "args": ["--romaji", "english.lrc", "-o", "out.lrc"], "files": {"english.lrc": "[00:01.00]hello world\n[00:02.00]plain english\n"}}
+{"name": "romaji-emoji-and-wide", "args": ["--romaji", "emoji.lrc", "-o", "out.lrc"], "files": {"emoji.lrc": "[00:01.00]待って👍🏽\n[00:02.00]日本語テスト\n[00:03.00]ＡＢＣ　ｄｅｆ\n"}}
+{"name": "romaji-multi-tag", "args": ["--romaji", "multi.lrc", "-o", "out.lrc"], "files": {"multi.lrc": "[00:01.00][00:03.00]待って\n[00:02.00]わかってよ\n"}}
+{"name": "romaji-centisecond-carry", "args": ["--romaji", "carry.lrc", "-o", "out.lrc"], "files": {"carry.lrc": "[00:59.999]待って\n[01:00.001]わかってよ\n[59:59.999]僕の歌を\n"}}
+{"name": "romaji-metadata-tags", "args": ["--romaji", "meta.lrc", "-o", "out.lrc"], "files": {"meta.lrc": "[ti:Tale of the Deep-sea Lily]\n[ar:Hatsune Miku]\n[offset:+120]\n[00:01.00]待って\n[00:02.00]わかってよ\n"}}
+{"name": "romaji-bad-suffix", "args": ["--romaji", "notes.pdf"], "files": {"notes.pdf": "not a lyric file\n"}}
+{"name": "romaji-missing-file", "args": ["--romaji", "absent.lrc"]}
+{"name": "romaji-srt-is-not-timed", "args": ["--romaji", "cues.srt", "-o", "out.lrc"], "files": {"cues.srt": "1\n00:00:01,000 --> 00:00:03,000\n待って\n\n2\n00:00:04,000 --> 00:00:06,000\nわかってよ\n"}}
+{"name": "romaji-stdout-flag-is-ignored", "args": ["--romaji", "mixed.lrc", "--stdout"], "files": {"mixed.lrc": "[00:01.00]待って\n"}}
+{"name": "audio-missing-file", "args": ["song.m4a"]}
+{"name": "audio-bad-suffix", "args": ["notes.pdf"], "files": {"notes.pdf": "not audio\n"}}
+{"name": "audio-undecodable", "args": ["broken.mp3"], "files": {"broken.mp3": "ID3 this is not really audio at all\n"}}
+{"name": "align-missing-lyric-file", "args": ["broken.mp3", "--lyrics", "absent.txt"], "files": {"broken.mp3": "ID3 not audio\n"}}
+{"name": "audio-and-romaji-romaji-wins", "args": ["broken.mp3", "--romaji", "mixed.lrc", "-o", "out.lrc"], "files": {"broken.mp3": "ID3 not audio\n", "mixed.lrc": "[00:01.00]待って\n"}}
+{"name": "romaji-lyrics-flag-is-ignored", "args": ["--romaji", "mixed.lrc", "--lyrics", "words.txt", "-o", "out.lrc"], "files": {"mixed.lrc": "[00:01.00]待って\n", "words.txt": "待って\n"}}
+{"name": "no-args"}

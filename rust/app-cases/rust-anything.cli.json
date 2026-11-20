@@ -1,0 +1,14 @@
+{
+  "schema": "rust-anything/app-cases@1",
+  "name": "stt2lrc",
+  "run": [
+    ".venv/bin/stt2lrc"
+  ],
+  "normalize": [
+    "timestamps"
+  ],
+  "timeout_secs": 120,
+  "normalizers": {
+    "progress": "(queued|decoding|separating|detecting|transcribing|aligning|building|done|failed) [0-9]+% *"
+  }
+}

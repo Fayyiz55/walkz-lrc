@@ -1,0 +1,85 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/align.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "align-rs",
+  "exports": [
+    {
+      "name": "align",
+      "file": "src/stt2lrc/align.py",
+      "line": 91,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "Word[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lead_in",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.08",
+          "keyword_only": true
+        },
+        {
+          "name": "min_confidence",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.35",
+          "keyword_only": true
+        },
+        {
+          "name": "min_coverage",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.4",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Alignment",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "NoMatchError",
+      "file": "src/stt2lrc/align.py",
+      "line": 47,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "Word",
+      "file": "src/stt2lrc/align.py",
+      "line": 52,
+      "reason": "class: decorated with `@dataclass`, public class attribute `end`, public class attribute `start`, public class attribute `text`"
+    },
+    {
+      "name": "AlignedLine",
+      "file": "src/stt2lrc/align.py",
+      "line": 59,
+      "reason": "class: decorated with `@dataclass`, public class attribute `anchored`, public class attribute `confidence`, public class attribute `end`, public class attribute `start`, public class attribute `text`"
+    },
+    {
+      "name": "Alignment",
+      "file": "src/stt2lrc/align.py",
+      "line": 68,
+      "reason": "class: `@property` method `total`, decorated with `@dataclass`, public class attribute `anchored`, public class attribute `asr_chars`, public class attribute `coverage`, public class attribute `interpolated`, public class attribute `lines`, public class attribute `lyric_chars`"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[request]
+method = "PUT"
+path = "/api/jobs/nosuchjob/rows"
+body = """
+日本語 テキスト\r
+line two\r
+"""
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 422
+
+[response.headers]
+content-type = "application/json"

@@ -1,0 +1,1398 @@
+{"fn": "needs_romaji", "args": [""], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["abc"], "ok": false}
+{"fn": "needs_romaji", "args": ["a..ba..b"], "ok": false}
+{"fn": "needs_romaji", "args": ["ésrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["key_name-1"], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mix"], "ok": false}
+{"fn": "needs_romaji", "args": ["src/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["日本語のテキストΣΊΣΥΦΟΣ"], "ok": true}
+{"fn": "needs_romaji", "args": ["ns:key.path"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} itemsabc"], "ok": false}
+{"fn": "needs_romaji", "args": ["ünïcödé"], "ok": false}
+{"fn": "needs_romaji", "args": ["İstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["a😀b😀c"], "ok": false}
+{"fn": "needs_romaji", "args": ["src/a/b.tsa:b:c"], "ok": false}
+{"fn": "needs_romaji", "args": ["😀:"], "ok": false}
+{"fn": "needs_romaji", "args": ["a..b"], "ok": false}
+{"fn": "needs_romaji", "args": ["hello world"], "ok": false}
+{"fn": "needs_romaji", "args": ["hello worldline1\nline2"], "ok": false}
+{"fn": "needs_romaji", "args": ["tab\tseparated"], "ok": false}
+{"fn": "needs_romaji", "args": [".leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿bom"], "ok": false}
+{"fn": "needs_romaji", "args": ["line1\nline2"], "ok": false}
+{"fn": "needs_romaji", "args": ["😀"], "ok": false}
+{"fn": "needs_romaji", "args": ["abcHello World"], "ok": false}
+{"fn": "needs_romaji", "args": [":"], "ok": false}
+{"fn": "needs_romaji", "args": ["日本語のテキスト"], "ok": true}
+{"fn": "needs_romaji", "args": ["é.leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["hello worldhello world"], "ok": false}
+{"fn": "needs_romaji", "args": ["hello"], "ok": false}
+{"fn": "needs_romaji", "args": ["ΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.json"], "ok": false}
+{"fn": "needs_romaji", "args": ["HELLO"], "ok": false}
+{"fn": "needs_romaji", "args": ["a:b:c"], "ok": false}
+{"fn": "needs_romaji", "args": ["ab"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.json  padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["ns:key.pathtrailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["hello worldsrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded  hello world"], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded    padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿boma..b"], "ok": false}
+{"fn": "needs_romaji", "args": ["Hello World"], "ok": false}
+{"fn": "needs_romaji", "args": ["ünïcödéHello World"], "ok": false}
+{"fn": "needs_romaji", "args": ["a.b.c"], "ok": false}
+{"fn": "needs_romaji", "args": ["tab\tseparated{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} items{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded  tab\tseparated"], "ok": false}
+{"fn": "needs_romaji", "args": ["a"], "ok": false}
+{"fn": "needs_romaji", "args": ["straße"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["helloa:b:c"], "ok": false}
+{"fn": "needs_romaji", "args": ["straße:"], "ok": false}
+{"fn": "needs_romaji", "args": ["İstanbulİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["trailing.ab"], "ok": false}
+{"fn": "needs_romaji", "args": ["trailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["abΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} items:"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.jsonİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["line1\nline2trailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["aHello World"], "ok": false}
+{"fn": "needs_romaji", "args": ["a😀b😀c{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["😀İstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["abline1\nline2"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.jsona😀b😀c"], "ok": false}
+{"fn": "needs_romaji", "args": [".leadingİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["İstanbul.leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["hello world日本語のテキスト"], "ok": true}
+{"fn": "needs_romaji", "args": ["tab\tseparateda"], "ok": false}
+{"fn": "needs_romaji", "args": ["HELLOtrailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.json:"], "ok": false}
+{"fn": "needs_romaji", "args": ["helloHELLO"], "ok": false}
+{"fn": "needs_romaji", "args": ["é"], "ok": false}
+{"fn": "needs_romaji", "args": ["ünïcödéab"], "ok": false}
+{"fn": "needs_romaji", "args": ["😀a..b"], "ok": false}
+{"fn": "needs_romaji", "args": ["Hello Worldé"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿boma"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿bomabc"], "ok": false}
+{"fn": "needs_romaji", "args": ["a.b.csrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["aba😀b😀c"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿bomİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["tab\tseparateda.b.c"], "ok": false}
+{"fn": "needs_romaji", "args": [":é"], "ok": false}
+{"fn": "needs_romaji", "args": ["trailing.tab\tseparated"], "ok": false}
+{"fn": "needs_romaji", "args": ["ahello world"], "ok": false}
+{"fn": "needs_romaji", "args": ["a..b😀"], "ok": false}
+{"fn": "needs_romaji", "args": ["trailing../x/**/*.json"], "ok": false}
+{"fn": "needs_romaji", "args": ["HELLOsrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["İstanbulabc"], "ok": false}
+{"fn": "needs_romaji", "args": ["a:b:cab"], "ok": false}
+{"fn": "needs_romaji", "args": ["key_name-1a"], "ok": false}
+{"fn": "needs_romaji", "args": [".leading.leading"], "ok": false}
+{"fn": "needs_romaji", "args": [":.leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["abc{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["a😀b😀cünïcödé"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.json.leading"], "ok": false}
+{"fn": "needs_romaji", "args": [".leading日本語のテキスト"], "ok": true}
+{"fn": "needs_romaji", "args": ["ünïcödéHELLO"], "ok": false}
+{"fn": "needs_romaji", "args": ["ns:key.pathab"], "ok": false}
+{"fn": "needs_romaji", "args": ["ünïcödé😀"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿bomHELLO"], "ok": false}
+{"fn": "needs_romaji", "args": ["Hello World:"], "ok": false}
+{"fn": "needs_romaji", "args": ["a:b:c日本語のテキスト"], "ok": true}
+{"fn": "needs_romaji", "args": ["trailing.{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": [":key_name-1"], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded  ./x/**/*.json"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.jsonns:key.path"], "ok": false}
+{"fn": "needs_romaji", "args": ["abkey_name-1"], "ok": false}
+{"fn": "needs_romaji", "args": ["absrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["  padded  a.b.c"], "ok": false}
+{"fn": "needs_romaji", "args": ["éİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["ünïcödéé"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} itemsİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["tab\tseparateda:b:c"], "ok": false}
+{"fn": "needs_romaji", "args": ["ab﻿bom"], "ok": false}
+{"fn": "needs_romaji", "args": ["ns:key.pathé"], "ok": false}
+{"fn": "needs_romaji", "args": ["😀  padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mix.leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["ns:key.pathİstanbul"], "ok": false}
+{"fn": "needs_romaji", "args": ["a😀b😀csrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["hellotrailing."], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mixé"], "ok": false}
+{"fn": "needs_romaji", "args": [":ab"], "ok": false}
+{"fn": "needs_romaji", "args": [":  padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["line1\nline2hello"], "ok": false}
+{"fn": "needs_romaji", "args": ["😀😀"], "ok": false}
+{"fn": "needs_romaji", "args": ["é﻿bom"], "ok": false}
+{"fn": "needs_romaji", "args": ["ΣΊΣΥΦΟΣHello World"], "ok": false}
+{"fn": "needs_romaji", "args": ["é{name} has {count} items"], "ok": false}
+{"fn": "needs_romaji", "args": ["line1\nline2.leading"], "ok": false}
+{"fn": "needs_romaji", "args": ["./x/**/*.jsonab"], "ok": false}
+{"fn": "needs_romaji", "args": ["abcemoji 👍🏽 mix"], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mixabc"], "ok": false}
+{"fn": "needs_romaji", "args": ["key_name-1HELLO"], "ok": false}
+{"fn": "needs_romaji", "args": ["trailing.abc"], "ok": false}
+{"fn": "needs_romaji", "args": [":hello world"], "ok": false}
+{"fn": "needs_romaji", "args": ["a..bns:key.path"], "ok": false}
+{"fn": "needs_romaji", "args": ["hellostraße"], "ok": false}
+{"fn": "needs_romaji", "args": ["Hello Worldünïcödé"], "ok": false}
+{"fn": "needs_romaji", "args": ["src/a/b.ts﻿bom"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": false}
+{"fn": "needs_romaji", "args": ["ab  padded  "], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mixΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "needs_romaji", "args": ["{name} has {count} items./x/**/*.json"], "ok": false}
+{"fn": "needs_romaji", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": false}
+{"fn": "needs_romaji", "args": ["line1\nline2tab\tseparated"], "ok": false}
+{"fn": "needs_romaji", "args": ["a:b:chello"], "ok": false}
+{"fn": "needs_romaji", "args": ["emoji 👍🏽 mixa.b.c"], "ok": false}
+{"fn": "needs_romaji", "args": ["﻿bom:"], "ok": false}
+{"fn": "needs_romaji", "args": ["a..bkey_name-1"], "ok": false}
+{"fn": "needs_romaji", "args": ["héllo wörld"], "ok": false}
+{"fn": "needs_romaji", "args": ["👍🏽 thumbs"], "ok": false}
+{"fn": "needs_romaji", "args": ["日本語"], "ok": true}
+{"fn": "needs_romaji", "args": ["ılık ırmak"], "ok": false}
+{"fn": "needs_romaji", "args": ["👨‍👩‍👧 family"], "ok": false}
+{"fn": "needs_romaji", "args": ["a b"], "ok": false}
+{"fn": "needs_romaji", "args": ["a😀b"], "ok": false}
+{"fn": "needs_romaji", "args": ["a²b x½ y①"], "ok": false}
+{"fn": "needs_romaji", "args": ["aⅠb Ⅻ"], "ok": false}
+{"fn": "needs_romaji", "args": ["a𐐀b 𝐀bc"], "ok": false}
+{"fn": "needs_romaji", "args": ["कि ٣٤"], "ok": false}
+{"fn": "needs_romaji", "args": ["Iı İi"], "ok": false}
+{"fn": "needs_romaji", "args": ["K K k"], "ok": false}
+{"fn": "needs_romaji", "args": ["ſ s S"], "ok": false}
+{"fn": "needs_romaji", "args": ["x‍y 👨‍👩‍👧"], "ok": false}
+{"fn": "needs_romaji", "args": ["a b c　d"], "ok": false}
+{"fn": "needs_romaji", "args": ["١٢٣ ٤٥"], "ok": false}
+{"fn": "needs_romaji", "args": ["𝟘𝟙 ²³"], "ok": false}
+{"fn": "needs_romaji", "args": ["snake_case foo-bar o'neil"], "ok": false}
+{"fn": "needs_romaji", "args": ["ǅungla Ǆ"], "ok": false}
+{"fn": "needs_romaji", "args": ["one\r\ntwo threefour"], "ok": false}
+{"fn": "needs_romaji", "args": ["café café"], "ok": false}
+{"fn": "needs_romaji", "args": ["ΣΑΣ σας ς"], "ok": false}
+{"fn": "romanize_kana", "args": [""], "ok": ""}
+{"fn": "romanize_kana", "args": ["abc日本語のテキスト"], "ok": "abc日本語notekisuto"}
+{"fn": "romanize_kana", "args": ["trailing."], "ok": "trailing."}
+{"fn": "romanize_kana", "args": ["a.b.cΣΊΣΥΦΟΣ"], "ok": "a.b.cΣΊΣΥΦΟΣ"}
+{"fn": "romanize_kana", "args": ["tab\tseparated"], "ok": "tabseparated"}
+{"fn": "romanize_kana", "args": ["{name} has {count} items"], "ok": "{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["a﻿bom"], "ok": "abom"}
+{"fn": "romanize_kana", "args": ["hello worldemoji 👍🏽 mix"], "ok": "hello worldemoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["a..b"], "ok": "a..b"}
+{"fn": "romanize_kana", "args": ["line1\nline2"], "ok": "line1line2"}
+{"fn": "romanize_kana", "args": ["a:b:c"], "ok": "a:b:c"}
+{"fn": "romanize_kana", "args": ["İstanbul"], "ok": "İstanbul"}
+{"fn": "romanize_kana", "args": [".leading"], "ok": ".leading"}
+{"fn": "romanize_kana", "args": ["﻿bom"], "ok": "bom"}
+{"fn": "romanize_kana", "args": ["a"], "ok": "a"}
+{"fn": "romanize_kana", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "romanize_kana", "args": ["éhello"], "ok": "éhello"}
+{"fn": "romanize_kana", "args": ["ünïcödé"], "ok": "ünïcödé"}
+{"fn": "romanize_kana", "args": ["key_name-1"], "ok": "key_name-1"}
+{"fn": "romanize_kana", "args": ["hello"], "ok": "hello"}
+{"fn": "romanize_kana", "args": ["ab"], "ok": "ab"}
+{"fn": "romanize_kana", "args": ["日本語のテキスト:"], "ok": "日本語notekisuto:"}
+{"fn": "romanize_kana", "args": ["😀"], "ok": "😀"}
+{"fn": "romanize_kana", "args": ["./x/**/*.json"], "ok": "./x/**/*.json"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ"}
+{"fn": "romanize_kana", "args": ["ns:key.path"], "ok": "ns:key.path"}
+{"fn": "romanize_kana", "args": ["hello world"], "ok": "hello world"}
+{"fn": "romanize_kana", "args": ["a😀b😀c"], "ok": "a😀b😀c"}
+{"fn": "romanize_kana", "args": [":"], "ok": ":"}
+{"fn": "romanize_kana", "args": ["src/a/b.ts"], "ok": "src/a/b.ts"}
+{"fn": "romanize_kana", "args": ["Hello Worldsrc/a/b.ts"], "ok": "Hello Worldsrc/a/b.ts"}
+{"fn": "romanize_kana", "args": ["hello﻿bom"], "ok": "hellobom"}
+{"fn": "romanize_kana", "args": ["straße"], "ok": "straße"}
+{"fn": "romanize_kana", "args": ["trailing.emoji 👍🏽 mix"], "ok": "trailing.emoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["éabc"], "ok": "éabc"}
+{"fn": "romanize_kana", "args": ["a😀b😀ca..b"], "ok": "a😀b😀ca..b"}
+{"fn": "romanize_kana", "args": [":HELLO"], "ok": ":HELLO"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": "ΣΊΣΥΦΟΣstraße"}
+{"fn": "romanize_kana", "args": ["a..btab\tseparated"], "ok": "a..btabseparated"}
+{"fn": "romanize_kana", "args": ["Hello World"], "ok": "Hello World"}
+{"fn": "romanize_kana", "args": ["é"], "ok": "é"}
+{"fn": "romanize_kana", "args": ["a.b.c"], "ok": "a.b.c"}
+{"fn": "romanize_kana", "args": ["abca:b:c"], "ok": "abca:b:c"}
+{"fn": "romanize_kana", "args": ["  padded  "], "ok": "  padded  "}
+{"fn": "romanize_kana", "args": ["日本語のテキスト"], "ok": "日本語notekisuto"}
+{"fn": "romanize_kana", "args": ["abc"], "ok": "abc"}
+{"fn": "romanize_kana", "args": ["ns:key.pathns:key.path"], "ok": "ns:key.pathns:key.path"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["日本語のテキストkey_name-1"], "ok": "日本語notekisutokey_name-1"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mixΣΊΣΥΦΟΣ"], "ok": "emoji 👍🏽 mixΣΊΣΥΦΟΣ"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": "ΣΊΣΥΦΟΣünïcödé"}
+{"fn": "romanize_kana", "args": ["a:b:cstraße"], "ok": "a:b:cstraße"}
+{"fn": "romanize_kana", "args": ["hello world😀"], "ok": "hello world😀"}
+{"fn": "romanize_kana", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": "日本語notekisutoemoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["HELLOa.b.c"], "ok": "HELLOa.b.c"}
+{"fn": "romanize_kana", "args": ["tab\tseparateda"], "ok": "tabseparateda"}
+{"fn": "romanize_kana", "args": ["src/a/b.tsİstanbul"], "ok": "src/a/b.tsİstanbul"}
+{"fn": "romanize_kana", "args": ["ns:key.pathabc"], "ok": "ns:key.pathabc"}
+{"fn": "romanize_kana", "args": ["ns:key.path.leading"], "ok": "ns:key.path.leading"}
+{"fn": "romanize_kana", "args": [".leadingemoji 👍🏽 mix"], "ok": ".leadingemoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["﻿bom.leading"], "ok": "bom.leading"}
+{"fn": "romanize_kana", "args": [".leading:"], "ok": ".leading:"}
+{"fn": "romanize_kana", "args": ["line1\nline2a"], "ok": "line1line2a"}
+{"fn": "romanize_kana", "args": ["a:b:ca..b"], "ok": "a:b:ca..b"}
+{"fn": "romanize_kana", "args": ["  padded  ns:key.path"], "ok": "  padded  ns:key.path"}
+{"fn": "romanize_kana", "args": ["helloa😀b😀c"], "ok": "helloa😀b😀c"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣabc"], "ok": "ΣΊΣΥΦΟΣabc"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mixhello"], "ok": "emoji 👍🏽 mixhello"}
+{"fn": "romanize_kana", "args": ["İstanbulé"], "ok": "İstanbulé"}
+{"fn": "romanize_kana", "args": ["Hello Worldhello world"], "ok": "Hello Worldhello world"}
+{"fn": "romanize_kana", "args": ["abstraße"], "ok": "abstraße"}
+{"fn": "romanize_kana", "args": ["日本語のテキストa.b.c"], "ok": "日本語notekisutoa.b.c"}
+{"fn": "romanize_kana", "args": ["ns:key.pathemoji 👍🏽 mix"], "ok": "ns:key.pathemoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["hello worldHello World"], "ok": "hello worldHello World"}
+{"fn": "romanize_kana", "args": ["trailing.é"], "ok": "trailing.é"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mixa.b.c"], "ok": "emoji 👍🏽 mixa.b.c"}
+{"fn": "romanize_kana", "args": ["tab\tseparated{name} has {count} items"], "ok": "tabseparated{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["hello.leading"], "ok": "hello.leading"}
+{"fn": "romanize_kana", "args": [".leading{name} has {count} items"], "ok": ".leading{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["straßea.b.c"], "ok": "straßea.b.c"}
+{"fn": "romanize_kana", "args": ["straßea:b:c"], "ok": "straßea:b:c"}
+{"fn": "romanize_kana", "args": ["tab\tseparated﻿bom"], "ok": "tabseparatedbom"}
+{"fn": "romanize_kana", "args": ["src/a/b.tsünïcödé"], "ok": "src/a/b.tsünïcödé"}
+{"fn": "romanize_kana", "args": ["line1\nline2ünïcödé"], "ok": "line1line2ünïcödé"}
+{"fn": "romanize_kana", "args": ["key_name-1ΣΊΣΥΦΟΣ"], "ok": "key_name-1ΣΊΣΥΦΟΣ"}
+{"fn": "romanize_kana", "args": ["étrailing."], "ok": "étrailing."}
+{"fn": "romanize_kana", "args": ["abc:"], "ok": "abc:"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mix  padded  "], "ok": "emoji 👍🏽 mix  padded  "}
+{"fn": "romanize_kana", "args": ["a😀b😀ctrailing."], "ok": "a😀b😀ctrailing."}
+{"fn": "romanize_kana", "args": ["key_name-1😀"], "ok": "key_name-1😀"}
+{"fn": "romanize_kana", "args": ["{name} has {count} itemsİstanbul"], "ok": "{name} has {count} itemsİstanbul"}
+{"fn": "romanize_kana", "args": ["tab\tseparatedİstanbul"], "ok": "tabseparatedİstanbul"}
+{"fn": "romanize_kana", "args": ["ab./x/**/*.json"], "ok": "ab./x/**/*.json"}
+{"fn": "romanize_kana", "args": ["straßesrc/a/b.ts"], "ok": "straßesrc/a/b.ts"}
+{"fn": "romanize_kana", "args": [".leading﻿bom"], "ok": ".leadingbom"}
+{"fn": "romanize_kana", "args": ["Hello Worldtab\tseparated"], "ok": "Hello Worldtabseparated"}
+{"fn": "romanize_kana", "args": ["::"], "ok": "::"}
+{"fn": "romanize_kana", "args": ["key_name-1emoji 👍🏽 mix"], "ok": "key_name-1emoji 👍🏽 mix"}
+{"fn": "romanize_kana", "args": ["Hello Worldabc"], "ok": "Hello Worldabc"}
+{"fn": "romanize_kana", "args": [".leadingİstanbul"], "ok": ".leadingİstanbul"}
+{"fn": "romanize_kana", "args": ["ünïcödéİstanbul"], "ok": "ünïcödéİstanbul"}
+{"fn": "romanize_kana", "args": ["./x/**/*.jsonİstanbul"], "ok": "./x/**/*.jsonİstanbul"}
+{"fn": "romanize_kana", "args": ["日本語のテキスト./x/**/*.json"], "ok": "日本語notekisuto./x/**/*.json"}
+{"fn": "romanize_kana", "args": ["  padded  é"], "ok": "  padded  é"}
+{"fn": "romanize_kana", "args": ["hello worldline1\nline2"], "ok": "hello worldline1line2"}
+{"fn": "romanize_kana", "args": ["éé"], "ok": "éé"}
+{"fn": "romanize_kana", "args": ["a😀b😀c  padded  "], "ok": "a😀b😀c  padded  "}
+{"fn": "romanize_kana", "args": ["a:b:c😀"], "ok": "a:b:c😀"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣa:b:c"], "ok": "ΣΊΣΥΦΟΣa:b:c"}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣhello world"], "ok": "ΣΊΣΥΦΟΣhello world"}
+{"fn": "romanize_kana", "args": [".leadingstraße"], "ok": ".leadingstraße"}
+{"fn": "romanize_kana", "args": ["aba.b.c"], "ok": "aba.b.c"}
+{"fn": "romanize_kana", "args": ["hello world  padded  "], "ok": "hello world  padded  "}
+{"fn": "romanize_kana", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": "ΣΊΣΥΦΟΣbom"}
+{"fn": "romanize_kana", "args": ["a.b.cHELLO"], "ok": "a.b.cHELLO"}
+{"fn": "romanize_kana", "args": ["line1\nline2straße"], "ok": "line1line2straße"}
+{"fn": "romanize_kana", "args": ["Hello WorldHELLO"], "ok": "Hello WorldHELLO"}
+{"fn": "romanize_kana", "args": ["hellosrc/a/b.ts"], "ok": "hellosrc/a/b.ts"}
+{"fn": "romanize_kana", "args": ["{name} has {count} itemstrailing."], "ok": "{name} has {count} itemstrailing."}
+{"fn": "romanize_kana", "args": ["key_name-1.leading"], "ok": "key_name-1.leading"}
+{"fn": "romanize_kana", "args": ["abcsrc/a/b.ts"], "ok": "abcsrc/a/b.ts"}
+{"fn": "romanize_kana", "args": ["HELLOns:key.path"], "ok": "HELLOns:key.path"}
+{"fn": "romanize_kana", "args": ["ns:key.pathsrc/a/b.ts"], "ok": "ns:key.pathsrc/a/b.ts"}
+{"fn": "romanize_kana", "args": ["abc﻿bom"], "ok": "abcbom"}
+{"fn": "romanize_kana", "args": ["abcns:key.path"], "ok": "abcns:key.path"}
+{"fn": "romanize_kana", "args": ["hello world{name} has {count} items"], "ok": "hello world{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["abctrailing."], "ok": "abctrailing."}
+{"fn": "romanize_kana", "args": ["é  padded  "], "ok": "é  padded  "}
+{"fn": "romanize_kana", "args": ["😀trailing."], "ok": "😀trailing."}
+{"fn": "romanize_kana", "args": ["HELLOtrailing."], "ok": "HELLOtrailing."}
+{"fn": "romanize_kana", "args": ["./x/**/*.jsonline1\nline2"], "ok": "./x/**/*.jsonline1line2"}
+{"fn": "romanize_kana", "args": ["./x/**/*.json{name} has {count} items"], "ok": "./x/**/*.json{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["a..b.leading"], "ok": "a..b.leading"}
+{"fn": "romanize_kana", "args": ["日本語のテキストHELLO"], "ok": "日本語notekisutoHELLO"}
+{"fn": "romanize_kana", "args": ["a..ba😀b😀c"], "ok": "a..ba😀b😀c"}
+{"fn": "romanize_kana", "args": ["src/a/b.ts./x/**/*.json"], "ok": "src/a/b.ts./x/**/*.json"}
+{"fn": "romanize_kana", "args": ["😀{name} has {count} items"], "ok": "😀{name} has {count} items"}
+{"fn": "romanize_kana", "args": ["straßekey_name-1"], "ok": "straßekey_name-1"}
+{"fn": "romanize_kana", "args": ["src/a/b.ts  padded  "], "ok": "src/a/b.ts  padded  "}
+{"fn": "romanize_kana", "args": [":  padded  "], "ok": ":  padded  "}
+{"fn": "romanize_kana", "args": ["line1\nline2key_name-1"], "ok": "line1line2key_name-1"}
+{"fn": "romanize_kana", "args": ["tab\tseparatedHello World"], "ok": "tabseparatedHello World"}
+{"fn": "romanize_kana", "args": ["emoji 👍🏽 mixHello World"], "ok": "emoji 👍🏽 mixHello World"}
+{"fn": "romanize_kana", "args": ["a😀b😀c﻿bom"], "ok": "a😀b😀cbom"}
+{"fn": "romanize_kana", "args": ["src/a/b.tsa..b"], "ok": "src/a/b.tsa..b"}
+{"fn": "romanize_kana", "args": ["ns:key.path:"], "ok": "ns:key.path:"}
+{"fn": "romanize_kana", "args": ["hello worldtrailing."], "ok": "hello worldtrailing."}
+{"fn": "romanize_kana", "args": ["ns:key.pathtrailing."], "ok": "ns:key.pathtrailing."}
+{"fn": "romanize_kana", "args": ["line1\nline2:"], "ok": "line1line2:"}
+{"fn": "romanize_kana", "args": ["  padded  a:b:c"], "ok": "  padded  a:b:c"}
+{"fn": "romanize_kana", "args": ["héllo wörld"], "ok": "héllo wörld"}
+{"fn": "romanize_kana", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs"}
+{"fn": "romanize_kana", "args": ["日本語"], "ok": "日本語"}
+{"fn": "romanize_kana", "args": ["ılık ırmak"], "ok": "ılık ırmak"}
+{"fn": "romanize_kana", "args": ["👨‍👩‍👧 family"], "ok": "👨👩👧 family"}
+{"fn": "romanize_kana", "args": ["a b"], "ok": "ab"}
+{"fn": "romanize_kana", "args": ["a😀b"], "ok": "a😀b"}
+{"fn": "romanize_kana", "args": ["a²b x½ y①"], "ok": "a²b x½ y①"}
+{"fn": "romanize_kana", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ"}
+{"fn": "romanize_kana", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc"}
+{"fn": "romanize_kana", "args": ["कि ٣٤"], "ok": "कि ٣٤"}
+{"fn": "romanize_kana", "args": ["Iı İi"], "ok": "Iı İi"}
+{"fn": "romanize_kana", "args": ["K K k"], "ok": "K K k"}
+{"fn": "romanize_kana", "args": ["ſ s S"], "ok": "ſ s S"}
+{"fn": "romanize_kana", "args": ["x‍y 👨‍👩‍👧"], "ok": "xy 👨👩👧"}
+{"fn": "romanize_kana", "args": ["a b c　d"], "ok": "abcd"}
+{"fn": "romanize_kana", "args": ["١٢٣ ٤٥"], "ok": "١٢٣ ٤٥"}
+{"fn": "romanize_kana", "args": ["𝟘𝟙 ²³"], "ok": "𝟘𝟙 ²³"}
+{"fn": "romanize_kana", "args": ["snake_case foo-bar o'neil"], "ok": "snake_case foo-bar o'neil"}
+{"fn": "romanize_kana", "args": ["ǅungla Ǆ"], "ok": "ǅungla Ǆ"}
+{"fn": "romanize_kana", "args": ["one\r\ntwo threefour"], "ok": "onetwothreefour"}
+{"fn": "romanize_kana", "args": ["café café"], "ok": "café café"}
+{"fn": "romanize_kana", "args": ["ΣΑΣ σας ς"], "ok": "ΣΑΣ σας ς"}
+{"fn": "to_romaji", "args": ["trailing.a"], "ok": "trailing. a"}
+{"fn": "to_romaji", "args": ["Hello World"], "ok": "Hello World"}
+{"fn": "to_romaji", "args": [""], "ok": ""}
+{"fn": "to_romaji", "args": ["ab./x/**/*.json"], "ok": "ab./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["a.b.ckey_name-1"], "ok": "a. b. ckey_ name- 1"}
+{"fn": "to_romaji", "args": ["HELLOa..b"], "ok": "HELLOa.. b"}
+{"fn": "to_romaji", "args": ["a..b"], "ok": "a.. b"}
+{"fn": "to_romaji", "args": ["İstanbul"], "ok": "İstanbul"}
+{"fn": "to_romaji", "args": [".leadingabc"], "ok": ". leadingabc"}
+{"fn": "to_romaji", "args": ["a"], "ok": "a"}
+{"fn": "to_romaji", "args": ["hello world"], "ok": "hello world"}
+{"fn": "to_romaji", "args": ["﻿bom"], "ok": "﻿bom"}
+{"fn": "to_romaji", "args": ["ünïcödé"], "ok": "ünïcödé"}
+{"fn": "to_romaji", "args": ["abc"], "ok": "abc"}
+{"fn": "to_romaji", "args": ["a..b:"], "ok": "a.. b:"}
+{"fn": "to_romaji", "args": ["é😀"], "ok": "é😀"}
+{"fn": "to_romaji", "args": ["HELLOtab\tseparated"], "ok": "HELLOtab separated"}
+{"fn": "to_romaji", "args": ["HELLO"], "ok": "HELLO"}
+{"fn": "to_romaji", "args": [".leading"], "ok": ". leading"}
+{"fn": "to_romaji", "args": ["Hello World  padded  "], "ok": "Hello World padded"}
+{"fn": "to_romaji", "args": ["ns:key.pathünïcödé"], "ok": "ns: key. pathünïcödé"}
+{"fn": "to_romaji", "args": ["emoji 👍🏽 mix"], "ok": "emoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["hello world.leading"], "ok": "hello world. leading"}
+{"fn": "to_romaji", "args": ["{name} has {count} items:"], "ok": "{ name} has{ count} items:"}
+{"fn": "to_romaji", "args": ["  padded  "], "ok": "padded"}
+{"fn": "to_romaji", "args": ["ab"], "ok": "ab"}
+{"fn": "to_romaji", "args": ["trailing."], "ok": "trailing."}
+{"fn": "to_romaji", "args": ["😀"], "ok": "😀"}
+{"fn": "to_romaji", "args": ["a.b.c"], "ok": "a. b. c"}
+{"fn": "to_romaji", "args": ["key_name-1"], "ok": "key_ name- 1"}
+{"fn": "to_romaji", "args": [".leadingab"], "ok": ". leadingab"}
+{"fn": "to_romaji", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ"}
+{"fn": "to_romaji", "args": ["a:b:c﻿bom"], "ok": "a: b: c﻿bom"}
+{"fn": "to_romaji", "args": ["﻿bomabc"], "ok": "﻿bomabc"}
+{"fn": "to_romaji", "args": ["key_name-1HELLO"], "ok": "key_ name- 1 HELLO"}
+{"fn": "to_romaji", "args": ["hello:"], "ok": "hello:"}
+{"fn": "to_romaji", "args": ["HELLOİstanbul"], "ok": "HELLOİstanbul"}
+{"fn": "to_romaji", "args": ["﻿boma.b.c"], "ok": "﻿boma. b. c"}
+{"fn": "to_romaji", "args": ["abctab\tseparated"], "ok": "abctab separated"}
+{"fn": "to_romaji", "args": ["{name} has {count} itemsa.b.c"], "ok": "{ name} has{ count} itemsa. b. c"}
+{"fn": "to_romaji", "args": ["tab\tseparated"], "ok": "tab separated"}
+{"fn": "to_romaji", "args": ["ns:key.pathemoji 👍🏽 mix"], "ok": "ns: key. pathemoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["a:b:c"], "ok": "a: b: c"}
+{"fn": "to_romaji", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": "ΣΊΣΥΦΟΣ ünïcödé"}
+{"fn": "to_romaji", "args": ["é"], "ok": "é"}
+{"fn": "to_romaji", "args": ["straße"], "ok": "straße"}
+{"fn": "to_romaji", "args": ["src/a/b.ts"], "ok": "src/ a/ b. ts"}
+{"fn": "to_romaji", "args": ["line1\nline2tab\tseparated"], "ok": "line 1 line 2 tab separated"}
+{"fn": "to_romaji", "args": ["line1\nline2"], "ok": "line 1 line 2"}
+{"fn": "to_romaji", "args": ["hello"], "ok": "hello"}
+{"fn": "to_romaji", "args": ["日本語のテキスト"], "ok": "nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["a😀b😀c"], "ok": "a😀b😀c"}
+{"fn": "to_romaji", "args": ["ns:key.path"], "ok": "ns: key. path"}
+{"fn": "to_romaji", "args": ["trailing.emoji 👍🏽 mix"], "ok": "trailing. emoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["absrc/a/b.ts"], "ok": "absrc/ a/ b. ts"}
+{"fn": "to_romaji", "args": ["key_name-1İstanbul"], "ok": "key_ name- 1 İstanbul"}
+{"fn": "to_romaji", "args": ["a..bhello"], "ok": "a.. bhello"}
+{"fn": "to_romaji", "args": ["a..bΣΊΣΥΦΟΣ"], "ok": "a.. b ΣΊΣΥΦΟΣ"}
+{"fn": "to_romaji", "args": ["tab\tseparatedΣΊΣΥΦΟΣ"], "ok": "tab separated ΣΊΣΥΦΟΣ"}
+{"fn": "to_romaji", "args": ["key_name-1é"], "ok": "key_ name- 1 é"}
+{"fn": "to_romaji", "args": ["key_name-1ns:key.path"], "ok": "key_ name- 1 ns: key. path"}
+{"fn": "to_romaji", "args": [":ab"], "ok": ": ab"}
+{"fn": "to_romaji", "args": ["straße日本語のテキスト"], "ok": "straße nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["😀ünïcödé"], "ok": "😀ünïcödé"}
+{"fn": "to_romaji", "args": [":hello world"], "ok": ": hello world"}
+{"fn": "to_romaji", "args": ["./x/**/*.json"], "ok": "./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["ahello"], "ok": "ahello"}
+{"fn": "to_romaji", "args": [".leading日本語のテキスト"], "ok": ". leading nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["straßetrailing."], "ok": "straßetrailing."}
+{"fn": "to_romaji", "args": ["a😀b😀csrc/a/b.ts"], "ok": "a😀b😀csrc/ a/ b. ts"}
+{"fn": "to_romaji", "args": ["{name} has {count} items"], "ok": "{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["hello﻿bom"], "ok": "hello﻿bom"}
+{"fn": "to_romaji", "args": ["hello{name} has {count} items"], "ok": "hello{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["ns:key.pathİstanbul"], "ok": "ns: key. pathİstanbul"}
+{"fn": "to_romaji", "args": ["{name} has {count} itemsline1\nline2"], "ok": "{ name} has{ count} itemsline 1 line 2"}
+{"fn": "to_romaji", "args": [":"], "ok": ":"}
+{"fn": "to_romaji", "args": ["hello  padded  "], "ok": "hello padded"}
+{"fn": "to_romaji", "args": ["a:b:cab"], "ok": "a: b: cab"}
+{"fn": "to_romaji", "args": ["😀src/a/b.ts"], "ok": "😀src/ a/ b. ts"}
+{"fn": "to_romaji", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "ok": "{ name} has{ count} itemsemoji👍🏽mix"}
+{"fn": "to_romaji", "args": [":emoji 👍🏽 mix"], "ok": ": emoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["tab\tseparated./x/**/*.json"], "ok": "tab separated./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["﻿bomhello world"], "ok": "﻿bomhello world"}
+{"fn": "to_romaji", "args": ["trailing.line1\nline2"], "ok": "trailing. line 1 line 2"}
+{"fn": "to_romaji", "args": ["😀{name} has {count} items"], "ok": "😀{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["ΣΊΣΥΦΟΣab"], "ok": "ΣΊΣΥΦΟΣ ab"}
+{"fn": "to_romaji", "args": ["ns:key.patha😀b😀c"], "ok": "ns: key. patha😀b😀c"}
+{"fn": "to_romaji", "args": ["Hello Worldé"], "ok": "Hello Worldé"}
+{"fn": "to_romaji", "args": ["a..bİstanbul"], "ok": "a.. bİstanbul"}
+{"fn": "to_romaji", "args": ["  padded  .leading"], "ok": "padded. leading"}
+{"fn": "to_romaji", "args": ["aa..b"], "ok": "aa.. b"}
+{"fn": "to_romaji", "args": ["./x/**/*.jsona"], "ok": "./ x/**/*. jsona"}
+{"fn": "to_romaji", "args": ["ns:key.patha:b:c"], "ok": "ns: key. patha: b: c"}
+{"fn": "to_romaji", "args": ["a:b:chello world"], "ok": "a: b: chello world"}
+{"fn": "to_romaji", "args": ["a:b:cHELLO"], "ok": "a: b: cHELLO"}
+{"fn": "to_romaji", "args": ["key_name-1tab\tseparated"], "ok": "key_ name- 1 tab separated"}
+{"fn": "to_romaji", "args": ["é日本語のテキスト"], "ok": "énippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["😀:"], "ok": "😀:"}
+{"fn": "to_romaji", "args": ["İstanbultrailing."], "ok": "İstanbultrailing."}
+{"fn": "to_romaji", "args": ["a..b日本語のテキスト"], "ok": "a.. b nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["trailing.İstanbul"], "ok": "trailing. İstanbul"}
+{"fn": "to_romaji", "args": ["  padded  key_name-1"], "ok": "padded key_ name- 1"}
+{"fn": "to_romaji", "args": ["ünïcödéhello"], "ok": "ünïcödéhello"}
+{"fn": "to_romaji", "args": ["日本語のテキストİstanbul"], "ok": "nippon go no tekisuto İstanbul"}
+{"fn": "to_romaji", "args": ["straßeHELLO"], "ok": "straßeHELLO"}
+{"fn": "to_romaji", "args": ["😀İstanbul"], "ok": "😀İstanbul"}
+{"fn": "to_romaji", "args": ["helloHello World"], "ok": "helloHello World"}
+{"fn": "to_romaji", "args": ["aba😀b😀c"], "ok": "aba😀b😀c"}
+{"fn": "to_romaji", "args": ["a..bsrc/a/b.ts"], "ok": "a.. bsrc/ a/ b. ts"}
+{"fn": "to_romaji", "args": ["a:b:c{name} has {count} items"], "ok": "a: b: c{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["İstanbul./x/**/*.json"], "ok": "İstanbul./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["  padded  line1\nline2"], "ok": "padded line 1 line 2"}
+{"fn": "to_romaji", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": "ΣΊΣΥΦΟΣ straße"}
+{"fn": "to_romaji", "args": ["line1\nline2ns:key.path"], "ok": "line 1 line 2 ns: key. path"}
+{"fn": "to_romaji", "args": ["./x/**/*.json  padded  "], "ok": "./ x/**/*. json padded"}
+{"fn": "to_romaji", "args": ["abc{name} has {count} items"], "ok": "abc{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["éé"], "ok": "éé"}
+{"fn": "to_romaji", "args": ["İstanbulstraße"], "ok": "İstanbulstraße"}
+{"fn": "to_romaji", "args": ["line1\nline2trailing."], "ok": "line 1 line 2 trailing."}
+{"fn": "to_romaji", "args": ["key_name-1a😀b😀c"], "ok": "key_ name- 1 a😀b😀c"}
+{"fn": "to_romaji", "args": ["日本語のテキスト{name} has {count} items"], "ok": "nippon go no tekisuto{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["key_name-1ünïcödé"], "ok": "key_ name- 1 ünïcödé"}
+{"fn": "to_romaji", "args": ["hellostraße"], "ok": "hellostraße"}
+{"fn": "to_romaji", "args": ["ns:key.path{name} has {count} items"], "ok": "ns: key. path{ name} has{ count} items"}
+{"fn": "to_romaji", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": "a😀b😀cemoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["./x/**/*.json./x/**/*.json"], "ok": "./ x/**/*. json./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["a.b.c./x/**/*.json"], "ok": "a. b. c./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["tab\tseparateda"], "ok": "tab separateda"}
+{"fn": "to_romaji", "args": ["ns:key.path﻿bom"], "ok": "ns: key. path﻿bom"}
+{"fn": "to_romaji", "args": ["İstanbulline1\nline2"], "ok": "İstanbulline 1 line 2"}
+{"fn": "to_romaji", "args": ["tab\tseparatedstraße"], "ok": "tab separatedstraße"}
+{"fn": "to_romaji", "args": ["ünïcödéhello world"], "ok": "ünïcödéhello world"}
+{"fn": "to_romaji", "args": ["abtab\tseparated"], "ok": "abtab separated"}
+{"fn": "to_romaji", "args": ["a..bkey_name-1"], "ok": "a.. bkey_ name- 1"}
+{"fn": "to_romaji", "args": ["Hello Worlda😀b😀c"], "ok": "Hello Worlda😀b😀c"}
+{"fn": "to_romaji", "args": ["abcab"], "ok": "abcab"}
+{"fn": "to_romaji", "args": [".leading😀"], "ok": ". leading😀"}
+{"fn": "to_romaji", "args": ["İstanbultab\tseparated"], "ok": "İstanbultab separated"}
+{"fn": "to_romaji", "args": ["éemoji 👍🏽 mix"], "ok": "éemoji👍🏽mix"}
+{"fn": "to_romaji", "args": ["line1\nline2ünïcödé"], "ok": "line 1 line 2 ünïcödé"}
+{"fn": "to_romaji", "args": ["ünïcödé./x/**/*.json"], "ok": "ünïcödé./ x/**/*. json"}
+{"fn": "to_romaji", "args": ["ünïcödé  padded  "], "ok": "ünïcödé padded"}
+{"fn": "to_romaji", "args": ["abctrailing."], "ok": "abctrailing."}
+{"fn": "to_romaji", "args": ["a😀b😀c日本語のテキスト"], "ok": "a😀b😀c nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["😀.leading"], "ok": "😀. leading"}
+{"fn": "to_romaji", "args": ["😀日本語のテキスト"], "ok": "😀nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["İstanbulhello world"], "ok": "İstanbulhello world"}
+{"fn": "to_romaji", "args": ["abcé"], "ok": "abcé"}
+{"fn": "to_romaji", "args": ["abc日本語のテキスト"], "ok": "abc nippon go no tekisuto"}
+{"fn": "to_romaji", "args": ["a..ba😀b😀c"], "ok": "a.. ba😀b😀c"}
+{"fn": "to_romaji", "args": ["héllo wörld"], "ok": "héllo wörld"}
+{"fn": "to_romaji", "args": ["👍🏽 thumbs"], "ok": "👍🏽thumbs"}
+{"fn": "to_romaji", "args": ["日本語"], "ok": "nippon go"}
+{"fn": "to_romaji", "args": ["ılık ırmak"], "ok": "ılık ırmak"}
+{"fn": "to_romaji", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧family"}
+{"fn": "to_romaji", "args": ["a b"], "ok": "a b"}
+{"fn": "to_romaji", "args": ["a😀b"], "ok": "a😀b"}
+{"fn": "to_romaji", "args": ["a²b x½ y①"], "ok": "a²b x½y①"}
+{"fn": "to_romaji", "args": ["aⅠb Ⅻ"], "ok": "a wan bⅫ"}
+{"fn": "to_romaji", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b𝐀bc"}
+{"fn": "to_romaji", "args": ["कि ٣٤"], "ok": "कि٣٤"}
+{"fn": "to_romaji", "args": ["Iı İi"], "ok": "Iı İi"}
+{"fn": "to_romaji", "args": ["K K k"], "ok": "KKk"}
+{"fn": "to_romaji", "args": ["ſ s S"], "ok": "ſ s S"}
+{"fn": "to_romaji", "args": ["x‍y 👨‍👩‍👧"], "ok": "x‍y👨‍👩‍👧"}
+{"fn": "to_romaji", "args": ["a b c　d"], "ok": "a b c d"}
+{"fn": "to_romaji", "args": ["١٢٣ ٤٥"], "ok": "١٢٣٤٥"}
+{"fn": "to_romaji", "args": ["𝟘𝟙 ²³"], "ok": "𝟘𝟙²³"}
+{"fn": "to_romaji", "args": ["snake_case foo-bar o'neil"], "ok": "snake_ case foo- bar o' neil"}
+{"fn": "to_romaji", "args": ["ǅungla Ǆ"], "ok": "ǅungla Ǆ"}
+{"fn": "to_romaji", "args": ["one\r\ntwo threefour"], "ok": "one two three four"}
+{"fn": "to_romaji", "args": ["café café"], "ok": "cafécafé"}
+{"fn": "to_romaji", "args": ["ΣΑΣ σας ς"], "ok": "ΣΑΣ σας ς"}
+{"fn": "similarity", "args": ["e", "é"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["ス", "日本語のテキスト"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["emoji 👍🏽 mix", "hello"], "ok": 0.3076923076923077}
+{"fn": "similarity", "args": ["hellotab\tseparated", "HELLO"], "ok": 0.45454545454545453}
+{"fn": "similarity", "args": ["tab\tseparated", "key_name-1"], "ok": 0.2}
+{"fn": "similarity", "args": ["﻿bom", ""], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["tab\tseparated", "line1\nline2src/a/b.ts"], "ok": 0.20689655172413793}
+{"fn": "similarity", "args": ["straße", "ΣΊΣΥΦΟΣsrc/a/b.ts"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["😀", "{name} has {count} items"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["trailing.", "tab\tseparatedab"], "ok": 0.2727272727272727}
+{"fn": "similarity", "args": ["﻿bom", "line1\nline2"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["trailing.", "key_name-1line1\nline2"], "ok": 0.3076923076923077}
+{"fn": "similarity", "args": ["a.b.c", "./x/**/*.jsonİstanbul"], "ok": 0.25}
+{"fn": "similarity", "args": ["c", "a.b.c"], "ok": 0.5}
+{"fn": "similarity", "args": ["abc", "trailing.src/a/b.ts"], "ok": 0.2222222222222222}
+{"fn": "similarity", "args": [".leading", "ns:key.path"], "ok": 0.25}
+{"fn": "similarity", "args": ["Hello World", "İstanbul"], "ok": 0.1111111111111111}
+{"fn": "similarity", "args": ["a:b:c", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["{name} has {count} items", ""], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "./x/**/*.json"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a😀b😀c", "a😀b😀c"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "abc"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["hello", "a..b"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["tab\tseparated", "emoji 👍🏽 mix"], "ok": 0.1}
+{"fn": "similarity", "args": ["", "src/a/b.tsİstanbul"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": [".", "a..b"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["coun", "{name} has {count} items"], "ok": 0.38095238095238093}
+{"fn": "similarity", "args": ["{name} has {count} items", "éünïcödé"], "ok": 0.19047619047619047}
+{"fn": "similarity", "args": ["./x/**/*.json", "key_name-1"], "ok": 0.15384615384615385}
+{"fn": "similarity", "args": ["İstanbul", "ns:key.path"], "ok": 0.23529411764705882}
+{"fn": "similarity", "args": ["ey.pat", "ns:key.path"], "ok": 0.7142857142857143}
+{"fn": "similarity", "args": ["abc", "trailing."], "ok": 0.18181818181818182}
+{"fn": "similarity", "args": ["a:b:cemoji 👍🏽 mix", "straße"], "ok": 0.25}
+{"fn": "similarity", "args": ["İstanbul", "ns:key.pathΣΊΣΥΦΟΣ"], "ok": 0.23529411764705882}
+{"fn": "similarity", "args": ["ns:key.path", "abctab\tseparated"], "ok": 0.4166666666666667}
+{"fn": "similarity", "args": ["./x/**/*.json", "Hello World"], "ok": 0.13333333333333333}
+{"fn": "similarity", "args": ["ns:key.path", "straße"], "ok": 0.2857142857142857}
+{"fn": "similarity", "args": ["key_name-1", "key_name-1"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["ne1\n", "helloline1\nline2"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["a:b:c", "a:b:"], "ok": 0.8}
+{"fn": "similarity", "args": ["tab\tseparated", "./x/**/*.json"], "ok": 0.11764705882352941}
+{"fn": "similarity", "args": [".", "trailing."], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["é", "a:b:c"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a.b.cabc", "hello"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "HELLO"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["abc", ":"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a.b.cİstanbul", "  padded  "], "ok": 0.11764705882352941}
+{"fn": "similarity", "args": ["ns:key.path", "ns:key.path"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["😀", "ünïcödé😀"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": [":KE", "ns:key.path"], "ok": 0.36363636363636365}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "tab\tseparated"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["src/a/b.ts", "ns:key.path"], "ok": 0.375}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "key_name-1"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["key_name-1", "line1\nline2"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": [":", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["😀", "abc"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["hello", "日本語のテキスト"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["A", "a"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["\tse", "tab\tseparated"], "ok": 0.2857142857142857}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "﻿bom"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["helloabc", "bc"], "ok": 0.4}
+{"fn": "similarity", "args": ["b", "﻿bom"], "ok": 0.5}
+{"fn": "similarity", "args": ["{name} has {count} items", "hello world"], "ok": 0.14814814814814814}
+{"fn": "similarity", "args": ["BC", "abc"], "ok": 0.8}
+{"fn": "similarity", "args": ["src/a/b.ts", "/a/b."], "ok": 0.4444444444444444}
+{"fn": "similarity", "args": ["trailing.", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["trailing.", "  padded  "], "ok": 0.14285714285714285}
+{"fn": "similarity", "args": ["é", "./x/**/*.jsonHELLO"], "ok": 0.18181818181818182}
+{"fn": "similarity", "args": ["👍🏽", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["hell", "hello"], "ok": 0.8888888888888888}
+{"fn": "similarity", "args": ["key_name-1﻿bom", "line1\nline2"], "ok": 0.2857142857142857}
+{"fn": "similarity", "args": ["ns:key.pathemoji 👍🏽 mix", "  padded  "], "ok": 0.2608695652173913}
+{"fn": "similarity", "args": ["abc", "c"], "ok": 0.5}
+{"fn": "similarity", "args": ["emoji 👍🏽 mix", "./x/**/*.json"], "ok": 0.15384615384615385}
+{"fn": "similarity", "args": [":", "src/a/b.ts"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a.b.ckey_name-1", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["1", "a😀b😀ckey_name-1"], "ok": 0.16666666666666666}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣünïcödé", "abab"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["src/a/b.ts", "tab\tseparated"], "ok": 0.3157894736842105}
+{"fn": "similarity", "args": ["ünïcödé", "trailing."], "ok": 0.18181818181818182}
+{"fn": "similarity", "args": ["emoji 👍🏽 mixa..b", "İstanbul"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["﻿bom", "hello"], "ok": 0.25}
+{"fn": "similarity", "args": ["abc", "hello"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a..ba.b.c", "  padded  "], "ok": 0.18181818181818182}
+{"fn": "similarity", "args": [":", ":"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["É", "é"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["a:b:c", "ünïcödé"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["straße", "  padded  "], "ok": 0.36363636363636365}
+{"fn": "similarity", "args": ["ab", "abcünïcödé"], "ok": 0.5}
+{"fn": "similarity", "args": ["ab", "  padded  "], "ok": 0.25}
+{"fn": "similarity", "args": ["ünïcödé", "NÏ"], "ok": 0.5}
+{"fn": "similarity", "args": ["straßeΣΊΣΥΦΟΣ", "raßeΣΊΣΥΦΟΣ"], "ok": 0.75}
+{"fn": "similarity", "args": ["trailing.", ":hello world"], "ok": 0.2222222222222222}
+{"fn": "similarity", "args": [" pa", "  padded  "], "ok": 0.5}
+{"fn": "similarity", "args": ["﻿bomhello world", "a:b:c:"], "ok": 0.125}
+{"fn": "similarity", "args": ["a..b", "trailing."], "ok": 0.2}
+{"fn": "similarity", "args": ["rc/", "src/a/b.tsΣΊΣΥΦΟΣ"], "ok": 0.4444444444444444}
+{"fn": "similarity", "args": ["a😀b😀c", "src/a/b.ts"], "ok": 0.4}
+{"fn": "similarity", "args": ["{name} has {count} items", "emoji 👍🏽 mix"], "ok": 0.16}
+{"fn": "similarity", "args": ["a..b", "hello world"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a:b:c", "c"], "ok": 0.5}
+{"fn": "similarity", "args": ["  padded  ", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a.b.c", "a:b:cHello World"], "ok": 0.375}
+{"fn": "similarity", "args": ["emoji 👍🏽 mix", "🏽 mix"], "ok": 0.5454545454545454}
+{"fn": "similarity", "args": ["a", "HELLO"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["trailing.", "😀"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣa:b:c", "﻿bom"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["./x/**/*.json", "  padded  "], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a😀b😀cİstanbul", "HELLO"], "ok": 0.125}
+{"fn": "similarity", "args": ["hello world", "hello world"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["Hello World", "hello"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["hello world", "éİstanbul"], "ok": 0.21052631578947367}
+{"fn": "similarity", "args": ["./x/**/*.json", "/x/**/*.jso"], "ok": 0.8888888888888888}
+{"fn": "similarity", "args": ["..b", "a..b"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["src/a/b.ts", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣa.b.c", ".leading"], "ok": 0.2}
+{"fn": "similarity", "args": ["trailing.", "trailing."], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["﻿bom", "ünïcödé﻿bom"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["hello world", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a😀b😀c", "a"], "ok": 0.5}
+{"fn": "similarity", "args": ["﻿bom", "./x/**/*.json"], "ok": 0.25}
+{"fn": "similarity", "args": ["a..b", "a"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["moji ", "emoji 👍🏽 mix"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["trailing.﻿bom", "ünïcödé"], "ok": 0.14285714285714285}
+{"fn": "similarity", "args": ["a.b.c", "B.C"], "ok": 0.8}
+{"fn": "similarity", "args": ["./x/**/*.json", ".leading"], "ok": 0.16666666666666666}
+{"fn": "similarity", "args": ["﻿bomline1\nline2", "\nLI"], "ok": 0.26666666666666666}
+{"fn": "similarity", "args": ["ns:key.path:", "ath:"], "ok": 0.5}
+{"fn": "similarity", "args": ["key_name-1HELLO", "é"], "ok": 0.14285714285714285}
+{"fn": "similarity", "args": ["line1\nline2", "hello world"], "ok": 0.2}
+{"fn": "similarity", "args": ["HELLO", "İstanbul"], "ok": 0.15384615384615385}
+{"fn": "similarity", "args": ["a:b:c", "HELLO"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["abc", "a:b:c"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["😀", "😀"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["{name} has {count} items", "ns:key.path😀"], "ok": 0.23076923076923078}
+{"fn": "similarity", "args": ["src/a/b.ts日本語のテキスト", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a😀b😀c", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a..b", "abc"], "ok": 0.8}
+{"fn": "similarity", "args": ["  padded  ", "日本語のテキスト"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["  padded  ", "trailing.İstanbul"], "ok": 0.09090909090909091}
+{"fn": "similarity", "args": ["hello", "İstanbul"], "ok": 0.15384615384615385}
+{"fn": "similarity", "args": ["", ".leading"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["./X/**/*", "./x/**/*.json"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["﻿bom", "a..b"], "ok": 0.4}
+{"fn": "similarity", "args": ["trailing.", "ns:key.path"], "ok": 0.11764705882352941}
+{"fn": "similarity", "args": ["straße", "Hello World"], "ok": 0.13333333333333333}
+{"fn": "similarity", "args": ["line1\nline2./x/**/*.json", "ab"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a:b:ca:b:c", "emoji 👍🏽 mix"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["hello", "HELLOstraße"], "ok": 0.6666666666666666}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "ns:key.path"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["héllo wörld", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["👍🏽 thumbs", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["日本語", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["é", "é"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["İstanbul", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["straße", "é"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["ılık ırmak", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["👨‍👩‍👧 family", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a b", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ΣΊΣΥΦΟΣ", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a😀b", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["﻿bom", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a²b x½ y①", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["aⅠb Ⅻ", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a𐐀b 𝐀bc", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["कि ٣٤", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["Iı İi", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["K K k", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["ſ s S", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["x‍y 👨‍👩‍👧", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["a b c　d", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["١٢٣ ٤٥", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["𝟘𝟙 ²³", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["snake_case foo-bar o'neil", "é"], "ok": 0.09523809523809523}
+{"fn": "similarity", "args": ["ǅungla Ǆ", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["one\r\ntwo threefour", "é"], "ok": 0.125}
+{"fn": "similarity", "args": ["café café", "é"], "ok": 0.25}
+{"fn": "similarity", "args": ["ΣΑΣ σας ς", "é"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "héllo wörld"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "👍🏽 thumbs"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "日本語"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", ""], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "İstanbul"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "straße"], "ok": 0.3333333333333333}
+{"fn": "similarity", "args": ["e", "ılık ırmak"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "👨‍👩‍👧 family"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "a b"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "ΣΊΣΥΦΟΣ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "a😀b"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "﻿bom"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "a²b x½ y①"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "aⅠb Ⅻ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "a𐐀b 𝐀bc"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "कि ٣٤"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "Iı İi"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "K K k"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "ſ s S"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "x‍y 👨‍👩‍👧"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "a b c　d"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "١٢٣ ٤٥"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "𝟘𝟙 ²³"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "snake_case foo-bar o'neil"], "ok": 0.09523809523809523}
+{"fn": "similarity", "args": ["e", "ǅungla Ǆ"], "ok": {"$float": "0.0"}}
+{"fn": "similarity", "args": ["e", "one\r\ntwo threefour"], "ok": 0.125}
+{"fn": "similarity", "args": ["e", "café café"], "ok": 0.25}
+{"fn": "similarity", "args": ["e", "ΣΑΣ σας ς"], "ok": {"$float": "0.0"}}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 0.5}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["tab\tseparated", "line1\nline2", "emoji 👍🏽 mix"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["tab\tseparated", null]}, {"$tuple": ["line1\nline2", null]}, {"$tuple": ["emoji 👍🏽 mix", null]}]}
+{"fn": "split_pairs", "args": [["a", ""]], "kwargs": {"threshold": 1000000.0}, "ok": [{"$tuple": ["a", null]}, {"$tuple": ["", null]}]}
+{"fn": "split_pairs", "args": [["ΣΊΣΥΦΟΣ", "./x/**/*.json"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["ΣΊΣΥΦΟΣ", null]}, {"$tuple": ["./x/**/*.json", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": []}
+{"fn": "split_pairs", "args": [[":", "{name} has {count} items", "İstanbul"]], "kwargs": {"threshold": 1000000.0}, "ok": [{"$tuple": [":", null]}, {"$tuple": ["{name} has {count} items", null]}, {"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 1.0}, "ok": []}
+{"fn": "split_pairs", "args": [["ab", "emoji 👍🏽 mixa:b:c"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["ab", null]}, {"$tuple": ["emoji 👍🏽 mixa:b:c", null]}]}
+{"fn": "split_pairs", "args": [["HELLO"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["tab\tseparated", "ns:key.path"]], "kwargs": {"threshold": 42.0}, "ok": [{"$tuple": ["tab\tseparated", null]}, {"$tuple": ["ns:key.path", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 100.0}, "ok": []}
+{"fn": "split_pairs", "args": [[".leading", "İstanbul", "a"]], "kwargs": {"threshold": 1000000}, "ok": [{"$tuple": [".leading", null]}, {"$tuple": ["İstanbul", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 2147483648.0}, "ok": []}
+{"fn": "split_pairs", "args": [[]], "kwargs": {}, "ok": []}
+{"fn": "split_pairs", "args": [[".leading", "./x/**/*.json", "ünïcödé"]], "kwargs": {"threshold": 42.0}, "ok": [{"$tuple": [".leading", null]}, {"$tuple": ["./x/**/*.json", null]}, {"$tuple": ["ünïcödé", null]}]}
+{"fn": "split_pairs", "args": [["ΣΊΣΥΦΟΣ", "ab"]], "kwargs": {"threshold": 0}, "ok": [{"$tuple": ["ΣΊΣΥΦΟΣ", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": []}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 0.5}, "ok": []}
+{"fn": "split_pairs", "args": [["src/a/b.ts", ":hello world"]], "kwargs": {"threshold": 42.0}, "ok": [{"$tuple": ["src/a/b.ts", null]}, {"$tuple": [":hello world", null]}]}
+{"fn": "split_pairs", "args": [["{name} has {count} items", "", "ab"]], "kwargs": {}, "ok": [{"$tuple": ["{name} has {count} items", null]}, {"$tuple": ["", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["emoji 👍🏽 mixline1\nline2"]], "kwargs": {"threshold": 1000.0}, "ok": [{"$tuple": ["emoji 👍🏽 mixline1\nline2", null]}]}
+{"fn": "split_pairs", "args": [["", "a😀b😀c"]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": [{"$tuple": ["", null]}, {"$tuple": ["a😀b😀c", null]}]}
+{"fn": "split_pairs", "args": [["key_name-1trailing.", "a", "abchello world"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["key_name-1trailing.", null]}, {"$tuple": ["a", null]}, {"$tuple": ["abchello world", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts", "a..b"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["src/a/b.ts", null]}, {"$tuple": ["a..b", null]}]}
+{"fn": "split_pairs", "args": [["hello", ":"]], "kwargs": {"threshold": 0.0}, "ok": [{"$tuple": ["hello", null]}, {"$tuple": [":", null]}]}
+{"fn": "split_pairs", "args": [["abc"]], "kwargs": {}, "ok": [{"$tuple": ["abc", null]}]}
+{"fn": "split_pairs", "args": [["a"]], "kwargs": {}, "ok": [{"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["é", "ab"]], "kwargs": {}, "ok": [{"$tuple": ["é", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["key_name-1", ".leading"]], "kwargs": {}, "ok": [{"$tuple": ["key_name-1", null]}, {"$tuple": [".leading", null]}]}
+{"fn": "split_pairs", "args": [[""]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["", null]}]}
+{"fn": "split_pairs", "args": [["ab", "日本語のテキスト", ".leading"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["ab", null]}, {"$tuple": ["日本語のテキスト", ".leading"]}]}
+{"fn": "split_pairs", "args": [["hello", "", "key_name-1"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["hello", null]}, {"$tuple": ["", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["abc", "ab"]], "kwargs": {"threshold": 0.0}, "ok": [{"$tuple": ["abc", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["trailing.", ""]], "kwargs": {"threshold": 2147483648.0}, "ok": [{"$tuple": ["trailing.", null]}, {"$tuple": ["", null]}]}
+{"fn": "split_pairs", "args": [["{name} has {count} items", "日本語のテキスト"]], "kwargs": {}, "ok": [{"$tuple": ["{name} has {count} items", null]}, {"$tuple": ["日本語のテキスト", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 3}, "ok": []}
+{"fn": "split_pairs", "args": [["key_name-1"]], "kwargs": {}, "ok": [{"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": -2.5}, "ok": []}
+{"fn": "split_pairs", "args": [["tab\tseparated"]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["tab\tseparated", null]}]}
+{"fn": "split_pairs", "args": [["ab"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["straße", "{name} has {count} items"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["straße", null]}, {"$tuple": ["{name} has {count} items", null]}]}
+{"fn": "split_pairs", "args": [["ns:key.path"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["ns:key.path", null]}]}
+{"fn": "split_pairs", "args": [["line1\nline2", ""]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["line1\nline2", null]}, {"$tuple": ["", null]}]}
+{"fn": "split_pairs", "args": [[":", "  padded  ./x/**/*.json"]], "kwargs": {"threshold": 0}, "ok": [{"$tuple": [":", null]}, {"$tuple": ["  padded  ./x/**/*.json", null]}]}
+{"fn": "split_pairs", "args": [["a..b", ".leadinga..b", "İstanbul"]], "kwargs": {"threshold": 2.0}, "ok": [{"$tuple": ["a..b", null]}, {"$tuple": [".leadinga..b", null]}, {"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["straße"]], "kwargs": {"threshold": 1000.0}, "ok": [{"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul", "a..b", "key_name-1"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["İstanbul", null]}, {"$tuple": ["a..b", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul"]], "kwargs": {"threshold": 1000}, "ok": [{"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts", "abc"]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": [{"$tuple": ["src/a/b.ts", null]}, {"$tuple": ["abc", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": []}
+{"fn": "split_pairs", "args": [["a"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["﻿bom"]], "kwargs": {}, "ok": [{"$tuple": ["﻿bom", null]}]}
+{"fn": "split_pairs", "args": [["a"]], "kwargs": {"threshold": 0.0}, "ok": [{"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["é"]], "kwargs": {}, "ok": [{"$tuple": ["é", null]}]}
+{"fn": "split_pairs", "args": [["éé", "ns:key.path  padded  ", "straßea..b"]], "kwargs": {"threshold": 1000.0}, "ok": [{"$tuple": ["éé", null]}, {"$tuple": ["ns:key.path  padded  ", null]}, {"$tuple": ["straßea..b", null]}]}
+{"fn": "split_pairs", "args": [["日本語のテキスト", "a😀b😀ckey_name-1"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["日本語のテキスト", null]}, {"$tuple": ["a😀b😀ckey_name-1", null]}]}
+{"fn": "split_pairs", "args": [["a"]], "kwargs": {"threshold": 1000000.0}, "ok": [{"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["hello world", "./x/**/*.jsona.b.c"]], "kwargs": {}, "ok": [{"$tuple": ["hello world", null]}, {"$tuple": ["./x/**/*.jsona.b.c", null]}]}
+{"fn": "split_pairs", "args": [["hello", "ns:key.path", "HELLO"]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["hello", null]}, {"$tuple": ["ns:key.path", null]}, {"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts", "  padded  ", ".leading"]], "kwargs": {"threshold": 0.5}, "ok": [{"$tuple": ["src/a/b.ts", null]}, {"$tuple": ["  padded  ", null]}, {"$tuple": [".leading", null]}]}
+{"fn": "split_pairs", "args": [["{name} has {count} items"]], "kwargs": {}, "ok": [{"$tuple": ["{name} has {count} items", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c", "abc", "src/a/b.ts"]], "kwargs": {"threshold": 1000.0}, "ok": [{"$tuple": ["a.b.c", null]}, {"$tuple": ["abc", null]}, {"$tuple": ["src/a/b.ts", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul", "😀"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["İstanbul", null]}, {"$tuple": ["😀", null]}]}
+{"fn": "split_pairs", "args": [[".leading:", "key_name-1", "HELLO"]], "kwargs": {"threshold": -2.5}, "ok": [{"$tuple": [".leading:", null]}, {"$tuple": ["key_name-1", null]}, {"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["emoji 👍🏽 mix"]], "kwargs": {}, "ok": [{"$tuple": ["emoji 👍🏽 mix", null]}]}
+{"fn": "split_pairs", "args": [["hello world", "﻿bom"]], "kwargs": {"threshold": 2.0}, "ok": [{"$tuple": ["hello world", null]}, {"$tuple": ["﻿bom", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c"]], "kwargs": {}, "ok": [{"$tuple": ["a.b.c", null]}]}
+{"fn": "split_pairs", "args": [["a"]], "kwargs": {"threshold": 3}, "ok": [{"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["ab", "straße"]], "kwargs": {}, "ok": [{"$tuple": ["ab", null]}, {"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["{name} has {count} itemsstraße"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["{name} has {count} itemsstraße", null]}]}
+{"fn": "split_pairs", "args": [["ünïcödé", "İstanbul"]], "kwargs": {}, "ok": [{"$tuple": ["ünïcödé", null]}, {"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul"]], "kwargs": {}, "ok": [{"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["key_name-1", "ünïcödé{name} has {count} items"]], "kwargs": {}, "ok": [{"$tuple": ["key_name-1", null]}, {"$tuple": ["ünïcödé{name} has {count} items", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 10.0}, "ok": []}
+{"fn": "split_pairs", "args": [["ns:key.pathΣΊΣΥΦΟΣ", "hello"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["ns:key.pathΣΊΣΥΦΟΣ", null]}, {"$tuple": ["hello", null]}]}
+{"fn": "split_pairs", "args": [["aba..b", "HELLO"]], "kwargs": {}, "ok": [{"$tuple": ["aba..b", null]}, {"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["HELLO", "日本語のテキスト"]], "kwargs": {}, "ok": [{"$tuple": ["HELLO", null]}, {"$tuple": ["日本語のテキスト", null]}]}
+{"fn": "split_pairs", "args": [["hello world﻿bom", "hello world"]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": [{"$tuple": ["hello world﻿bom", null]}, {"$tuple": ["hello world", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts", "key_name-1"]], "kwargs": {"threshold": 2.0}, "ok": [{"$tuple": ["src/a/b.ts", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c"]], "kwargs": {"threshold": -2.5}, "ok": [{"$tuple": ["a.b.c", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts"]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["src/a/b.ts", null]}]}
+{"fn": "split_pairs", "args": [["hello", ":  padded  "]], "kwargs": {}, "ok": [{"$tuple": ["hello", null]}, {"$tuple": [":  padded  ", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.tshello", "straße"]], "kwargs": {}, "ok": [{"$tuple": ["src/a/b.tshello", null]}, {"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["aba😀b😀c", "﻿bom"]], "kwargs": {"threshold": 1000000}, "ok": [{"$tuple": ["aba😀b😀c", null]}, {"$tuple": ["﻿bom", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c", "ns:key.path", "ΣΊΣΥΦΟΣ"]], "kwargs": {"threshold": 0.0}, "ok": [{"$tuple": ["a.b.c", null]}, {"$tuple": ["ns:key.path", null]}, {"$tuple": ["ΣΊΣΥΦΟΣ", null]}]}
+{"fn": "split_pairs", "args": [["日本語のテキスト", "é"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["日本語のテキスト", null]}, {"$tuple": ["é", null]}]}
+{"fn": "split_pairs", "args": [["straße", "a"]], "kwargs": {}, "ok": [{"$tuple": ["straße", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["trailing."]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": [{"$tuple": ["trailing.", null]}]}
+{"fn": "split_pairs", "args": [["aemoji 👍🏽 mix", "a.b.c", "hello world"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["aemoji 👍🏽 mix", null]}, {"$tuple": ["a.b.c", null]}, {"$tuple": ["hello world", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {}, "ok": []}
+{"fn": "split_pairs", "args": [["ünïcödé", "ünïcödé", "ünïcödé"]], "kwargs": {}, "ok": [{"$tuple": ["ünïcödé", null]}, {"$tuple": ["ünïcödé", null]}, {"$tuple": ["ünïcödé", null]}]}
+{"fn": "split_pairs", "args": [["./x/**/*.json", "ünïcödé﻿bom"]], "kwargs": {}, "ok": [{"$tuple": ["./x/**/*.json", null]}, {"$tuple": ["ünïcödé﻿bom", null]}]}
+{"fn": "split_pairs", "args": [[":"]], "kwargs": {}, "ok": [{"$tuple": [":", null]}]}
+{"fn": "split_pairs", "args": [["abc日本語のテキスト", "ünïcödé", "straße"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["abc日本語のテキスト", "ünïcödé"]}, {"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["é", "line1\nline2", "aΣΊΣΥΦΟΣ"]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["é", null]}, {"$tuple": ["line1\nline2", null]}, {"$tuple": ["aΣΊΣΥΦΟΣ", null]}]}
+{"fn": "split_pairs", "args": [[".leading"]], "kwargs": {"threshold": 1000}, "ok": [{"$tuple": [".leading", null]}]}
+{"fn": "split_pairs", "args": [["line1\nline2", "hello world", "ns:key.path"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["line1\nline2", null]}, {"$tuple": ["hello world", null]}, {"$tuple": ["ns:key.path", null]}]}
+{"fn": "split_pairs", "args": [["", "trailing.  padded  "]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["", null]}, {"$tuple": ["trailing.  padded  ", null]}]}
+{"fn": "split_pairs", "args": [["a😀b😀c", "./x/**/*.json日本語のテキスト"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["a😀b😀c", null]}, {"$tuple": ["./x/**/*.json日本語のテキスト", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": []}
+{"fn": "split_pairs", "args": [["{name} has {count} items", "日本語のテキスト"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "ok": [{"$tuple": ["{name} has {count} items", null]}, {"$tuple": ["日本語のテキスト", null]}]}
+{"fn": "split_pairs", "args": [["😀emoji 👍🏽 mix", "hello﻿bom", "{name} has {count} items"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["😀emoji 👍🏽 mix", null]}, {"$tuple": ["hello﻿bom", null]}, {"$tuple": ["{name} has {count} items", null]}]}
+{"fn": "split_pairs", "args": [["ab"]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [[":"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": [":", null]}]}
+{"fn": "split_pairs", "args": [["Hello World"]], "kwargs": {}, "ok": [{"$tuple": ["Hello World", null]}]}
+{"fn": "split_pairs", "args": [["hello world", ":", "key_name-1"]], "kwargs": {"threshold": 1000.0}, "ok": [{"$tuple": ["hello world", null]}, {"$tuple": [":", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["abHello World", "src/a/b.ts"]], "kwargs": {}, "ok": [{"$tuple": ["abHello World", null]}, {"$tuple": ["src/a/b.ts", null]}]}
+{"fn": "split_pairs", "args": [["Hello World", "İstanbul"]], "kwargs": {"threshold": 1000000}, "ok": [{"$tuple": ["Hello World", null]}, {"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["key_name-1", "a..b"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["key_name-1", null]}, {"$tuple": ["a..b", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c", "ab"]], "kwargs": {}, "ok": [{"$tuple": ["a.b.c", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["é", "ab"]], "kwargs": {}, "ok": [{"$tuple": ["é", null]}, {"$tuple": ["ab", null]}]}
+{"fn": "split_pairs", "args": [["aİstanbul", "Hello World"]], "kwargs": {"threshold": -2.5}, "ok": [{"$tuple": ["aİstanbul", null]}, {"$tuple": ["Hello World", null]}]}
+{"fn": "split_pairs", "args": [["日本語のテキスト"]], "kwargs": {}, "ok": [{"$tuple": ["日本語のテキスト", null]}]}
+{"fn": "split_pairs", "args": [["ab", "hello worldΣΊΣΥΦΟΣ"]], "kwargs": {"threshold": 100.0}, "ok": [{"$tuple": ["ab", null]}, {"$tuple": ["hello worldΣΊΣΥΦΟΣ", null]}]}
+{"fn": "split_pairs", "args": [["trailing.", "😀", "key_name-1"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["trailing.", null]}, {"$tuple": ["😀", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["ünïcödé"]], "kwargs": {"threshold": {"$num": "NaN"}}, "ok": [{"$tuple": ["ünïcödé", null]}]}
+{"fn": "split_pairs", "args": [["HELLO"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["abc", "helloemoji 👍🏽 mix", "a😀b😀c"]], "kwargs": {}, "ok": [{"$tuple": ["abc", null]}, {"$tuple": ["helloemoji 👍🏽 mix", null]}, {"$tuple": ["a😀b😀c", null]}]}
+{"fn": "split_pairs", "args": [["a..bé", "Hello World"]], "kwargs": {"threshold": 1000000.0}, "ok": [{"$tuple": ["a..bé", null]}, {"$tuple": ["Hello World", null]}]}
+{"fn": "split_pairs", "args": [[]], "kwargs": {"threshold": 1000}, "ok": []}
+{"fn": "split_pairs", "args": [["src/a/b.ts"]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["src/a/b.ts", null]}]}
+{"fn": "split_pairs", "args": [["a{name} has {count} items", "a.b.c"]], "kwargs": {"threshold": 2147483648.0}, "ok": [{"$tuple": ["a{name} has {count} items", null]}, {"$tuple": ["a.b.c", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c", "emoji 👍🏽 mix"]], "kwargs": {}, "ok": [{"$tuple": ["a.b.c", null]}, {"$tuple": ["emoji 👍🏽 mix", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul"]], "kwargs": {"threshold": 1}, "ok": [{"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["abc", "😀", "straße"]], "kwargs": {}, "ok": [{"$tuple": ["abc", null]}, {"$tuple": ["😀", null]}, {"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["tab\tseparatedHello World"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["tab\tseparatedHello World", null]}]}
+{"fn": "split_pairs", "args": [["HELLO"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul", "a.b.c"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["İstanbul", null]}, {"$tuple": ["a.b.c", null]}]}
+{"fn": "split_pairs", "args": [["İstanbul"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["İstanbul", null]}]}
+{"fn": "split_pairs", "args": [["src/a/b.ts"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["src/a/b.ts", null]}]}
+{"fn": "split_pairs", "args": [["tab\tseparated"]], "kwargs": {}, "ok": [{"$tuple": ["tab\tseparated", null]}]}
+{"fn": "split_pairs", "args": [["straße"]], "kwargs": {}, "ok": [{"$tuple": ["straße", null]}]}
+{"fn": "split_pairs", "args": [["é", "a.b.cline1\nline2"]], "kwargs": {}, "ok": [{"$tuple": ["é", null]}, {"$tuple": ["a.b.cline1\nline2", null]}]}
+{"fn": "split_pairs", "args": [["Hello World"]], "kwargs": {"threshold": -1.0}, "ok": [{"$tuple": ["Hello World", null]}]}
+{"fn": "split_pairs", "args": [["line1\nline2", "é日本語のテキスト", "a..b"]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["line1\nline2", null]}, {"$tuple": ["é日本語のテキスト", null]}, {"$tuple": ["a..b", null]}]}
+{"fn": "split_pairs", "args": [["emoji 👍🏽 mix"]], "kwargs": {"threshold": -2.5}, "ok": [{"$tuple": ["emoji 👍🏽 mix", null]}]}
+{"fn": "split_pairs", "args": [["./x/**/*.json", "a.b.c", "tab\tseparateda😀b😀c"]], "kwargs": {}, "ok": [{"$tuple": ["./x/**/*.json", null]}, {"$tuple": ["a.b.c", null]}, {"$tuple": ["tab\tseparateda😀b😀c", null]}]}
+{"fn": "split_pairs", "args": [["a..b"]], "kwargs": {"threshold": 42.0}, "ok": [{"$tuple": ["a..b", null]}]}
+{"fn": "split_pairs", "args": [["{name} has {count} items"]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["{name} has {count} items", null]}]}
+{"fn": "split_pairs", "args": [["hello"]], "kwargs": {"threshold": 2}, "ok": [{"$tuple": ["hello", null]}]}
+{"fn": "split_pairs", "args": [["a😀b😀c", "é", "ünïcödé"]], "kwargs": {"threshold": -2.5}, "ok": [{"$tuple": ["a😀b😀c", null]}, {"$tuple": ["é", null]}, {"$tuple": ["ünïcödé", null]}]}
+{"fn": "split_pairs", "args": [["helloline1\nline2", "a"]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["helloline1\nline2", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["abca😀b😀c"]], "kwargs": {}, "ok": [{"$tuple": ["abca😀b😀c", null]}]}
+{"fn": "split_pairs", "args": [["﻿bom", ".leading"]], "kwargs": {"threshold": 0.5}, "ok": [{"$tuple": ["﻿bom", null]}, {"$tuple": [".leading", null]}]}
+{"fn": "split_pairs", "args": [["./x/**/*.json", "HELLO"]], "kwargs": {}, "ok": [{"$tuple": ["./x/**/*.json", null]}, {"$tuple": ["HELLO", null]}]}
+{"fn": "split_pairs", "args": [["a.b.c"]], "kwargs": {"threshold": 0.5}, "ok": [{"$tuple": ["a.b.c", null]}]}
+{"fn": "split_pairs", "args": [["  padded  ", "a.b.c", "key_name-1"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["  padded  ", null]}, {"$tuple": ["a.b.c", null]}, {"$tuple": ["key_name-1", null]}]}
+{"fn": "split_pairs", "args": [["key_name-1", "ns:key.path", "emoji 👍🏽 mixa"]], "kwargs": {"threshold": 1}, "ok": [{"$tuple": ["key_name-1", null]}, {"$tuple": ["ns:key.path", null]}, {"$tuple": ["emoji 👍🏽 mixa", null]}]}
+{"fn": "split_pairs", "args": [["ab", "emoji 👍🏽 mix", "😀"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["ab", null]}, {"$tuple": ["emoji 👍🏽 mix", null]}, {"$tuple": ["😀", null]}]}
+{"fn": "split_pairs", "args": [["ns:key.path", "😀"]], "kwargs": {"threshold": 1.0}, "ok": [{"$tuple": ["ns:key.path", null]}, {"$tuple": ["😀", null]}]}
+{"fn": "split_pairs", "args": [["b", "a", "B", "é", "10", "9", "a"]], "kwargs": {"threshold": 0.5}, "ok": [{"$tuple": ["b", null]}, {"$tuple": ["a", null]}, {"$tuple": ["B", null]}, {"$tuple": ["é", null]}, {"$tuple": ["10", null]}, {"$tuple": ["9", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": -7.5}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 0.1}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 0.30000000000000004}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 1e+21}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 1e-07}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 5e-324}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 1.7976931348623157e+308}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": 9007199254740992.0}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "split_pairs", "args": [["😀", "a"]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": [{"$tuple": ["😀", null]}, {"$tuple": ["a", null]}]}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": -2.5}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[null, null]], "kwargs": {"replace": false, "threshold": {"$num": "-0"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[["a", 1], [], null]], "kwargs": {"replace": false}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[true, {"a": "b"}]], "kwargs": {"replace": true, "threshold": -2.5}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"threshold": 9007199254740992.0}, "ok": []}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}, "x"]], "kwargs": {"replace": false, "threshold": 2147483648.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": -2.5}, "ok": []}
+{"fn": "fill", "args": [[null, {"a": "b"}, "x"]], "kwargs": {"threshold": {"$num": "-Infinity"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [["a", 1]], "kwargs": {"replace": false}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": ["x"], "kwargs": {"threshold": {"$num": "Infinity"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[["a", 1], null, 0]], "kwargs": {"replace": false}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[{}, true, null]], "kwargs": {"replace": false, "threshold": 10}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[true]], "kwargs": {"replace": false, "threshold": -2.5}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [["x"]], "kwargs": {"threshold": -1.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [["x", "x"]], "kwargs": {"replace": true, "threshold": {"$num": "Infinity"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[null, [], []]], "kwargs": {"replace": false, "threshold": {"$num": "NaN"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"threshold": 100.0}, "ok": []}
+{"fn": "fill", "args": ["x"], "kwargs": {"replace": false}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": {"$num": "-Infinity"}}, "ok": []}
+{"fn": "fill", "args": [[null, "x", true]], "kwargs": {"replace": false, "threshold": {"$num": "NaN"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[0, "x", ["a", 1]]], "kwargs": {"replace": false, "threshold": 1000.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[null, ["a", 1]]], "kwargs": {}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": 42.0}, "ok": []}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": true, "threshold": {"$num": "Infinity"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{}, "x", null]], "kwargs": {"replace": true, "threshold": 0.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [["x"]], "kwargs": {"threshold": {"$num": "-0"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[true, [], true]], "kwargs": {"replace": false, "threshold": 42.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}, "x", "x"]], "kwargs": {"replace": false, "threshold": 42}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [["x", true]], "kwargs": {"replace": false, "threshold": 9007199254740992.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": ["x"], "kwargs": {"replace": true, "threshold": 1000000.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"threshold": 42.0}, "ok": []}
+{"fn": "fill", "args": [0], "kwargs": {"replace": true}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[{}, {"a": "b"}, null]], "kwargs": {"replace": true}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": -1.0}, "ok": []}
+{"fn": "fill", "args": [["x", {"a": {"b": "c"}}, {"a": "b"}]], "kwargs": {"replace": true, "threshold": 1000000}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": -2.5}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}, "x", "x"]], "kwargs": {"threshold": {"$num": "NaN"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [true], "kwargs": {"replace": true}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{"a": "b"}, {"a": {"b": "c"}}, 0]], "kwargs": {"threshold": 100}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[true, 0]], "kwargs": {"replace": false, "threshold": 0.5}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": false}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": "b"}]], "kwargs": {"replace": false}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}, {"a": "b"}, []]], "kwargs": {"replace": true}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[[], {"a": "b"}]], "kwargs": {"replace": true, "threshold": 3.0}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 100.0}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true}, "ok": []}
+{"fn": "fill", "args": [[["a", 1], ["a", 1], 0]], "kwargs": {"threshold": 42}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[["a", 1], {"a": "b"}, {"a": "b"}]], "kwargs": {"threshold": 9007199254740992.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [["x", null, {"a": {"b": "c"}}]], "kwargs": {"replace": true, "threshold": {"$num": "-0"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[0, "x"]], "kwargs": {"threshold": {"$num": "-0"}}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[true, {"a": "b"}]], "kwargs": {"replace": false, "threshold": {"$num": "-0"}}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[true, []]], "kwargs": {"replace": false, "threshold": 1000000.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 2147483648.0}, "ok": []}
+{"fn": "fill", "args": [[0, 0, {"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 10.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0]], "kwargs": {"replace": false}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[{}, 0, {"a": "b"}]], "kwargs": {"replace": true}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": 1.0}, "ok": []}
+{"fn": "fill", "args": [[null]], "kwargs": {"replace": false, "threshold": 0.5}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[{"a": "b"}, {}, ["a", 1]]], "kwargs": {}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[[], 0, null]], "kwargs": {"replace": false, "threshold": {"$num": "Infinity"}}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[[]]], "kwargs": {"replace": true}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [{"a": {"b": "c"}}], "kwargs": {"replace": true, "threshold": {"$num": "-Infinity"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 2}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[[], null]], "kwargs": {"threshold": {"$num": "Infinity"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 0.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"threshold": 10.0}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": {"$num": "NaN"}}, "ok": []}
+{"fn": "fill", "args": [0], "kwargs": {"replace": true, "threshold": 2.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [["a", 1]], "kwargs": {"replace": true, "threshold": 1000.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[{}]], "kwargs": {"replace": false, "threshold": {"$num": "NaN"}}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[]], "kwargs": {"threshold": {"$num": "-0"}}, "ok": []}
+{"fn": "fill", "args": [[true, 0]], "kwargs": {"replace": false, "threshold": {"$num": "-0"}}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[null]], "kwargs": {"replace": true, "threshold": 100.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": {"$num": "NaN"}}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 9007199254740992.0}, "ok": []}
+{"fn": "fill", "args": [[0, 0]], "kwargs": {"replace": false}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[null]], "kwargs": {"replace": false}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [["x"]], "kwargs": {"replace": false, "threshold": 1000.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[["a", 1], "x"]], "kwargs": {"replace": true}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false}, "ok": []}
+{"fn": "fill", "args": [[[]]], "kwargs": {"replace": true, "threshold": 100.0}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 0.0}, "ok": []}
+{"fn": "fill", "args": [[[], {}, []]], "kwargs": {"replace": true, "threshold": 0}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[["a", 1], {"a": {"b": "c"}}, []]], "kwargs": {"threshold": 0.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [["x"]], "kwargs": {"replace": false}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": 2.0}, "ok": []}
+{"fn": "fill", "args": [[["a", 1]]], "kwargs": {"replace": true, "threshold": {"$num": "-Infinity"}}, "ok": [{"$tuple": ["a", 1]}]}
+{"fn": "fill", "args": [[{"a": "b"}, ["a", 1], ["a", 1]]], "kwargs": {"replace": false, "threshold": 1000.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": "b"}]], "kwargs": {"threshold": 1.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[0, ["a", 1], {"a": "b"}]], "kwargs": {}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[true, null]], "kwargs": {"threshold": -2.5}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[true, [], {"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": {"$num": "-Infinity"}}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [["x"]], "kwargs": {"replace": false, "threshold": 3.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"threshold": 2.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 3.0}, "ok": []}
+{"fn": "fill", "args": [[["a", 1], true, {"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 1000.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[null, true, true]], "kwargs": {"replace": true, "threshold": 2.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 42}, "ok": []}
+{"fn": "fill", "args": [["a", 1]], "kwargs": {"replace": true, "threshold": 9007199254740992.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [{"a": "b"}], "kwargs": {}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[null]], "kwargs": {"replace": true, "threshold": {"$num": "-Infinity"}}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [["x", null, {"a": "b"}]], "kwargs": {"replace": true}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [["x", {}, ["a", 1]]], "kwargs": {"replace": false, "threshold": 1000.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[["a", 1], true, 0]], "kwargs": {"threshold": 1.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 2147483648.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [{"a": {"b": "c"}}], "kwargs": {"replace": true, "threshold": 2}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}, []]], "kwargs": {"threshold": {"$num": "-0"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [{}], "kwargs": {"replace": false, "threshold": -2.5}, "ok": []}
+{"fn": "fill", "args": [[true, 0]], "kwargs": {"replace": false, "threshold": 0.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [{"a": {"b": "c"}}], "kwargs": {"threshold": -2.5}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": {"$num": "-Infinity"}}, "ok": []}
+{"fn": "fill", "args": [[["a", 1], {"a": "b"}, ["a", 1]]], "kwargs": {"replace": false, "threshold": 3.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[true]], "kwargs": {}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{}, [], {"a": "b"}]], "kwargs": {}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [["x"]], "kwargs": {}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 0.5}, "ok": []}
+{"fn": "fill", "args": [true], "kwargs": {"replace": true, "threshold": 9007199254740992.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{"a": "b"}, []]], "kwargs": {"replace": false, "threshold": {"$num": "-0"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[{}]], "kwargs": {"replace": false, "threshold": 2147483648.0}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[null]], "kwargs": {"replace": true, "threshold": 10.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[{"a": "b"}, {}, 0]], "kwargs": {"replace": true, "threshold": 2147483648.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[null, {"a": "b"}, true]], "kwargs": {"threshold": 1000000}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[true, null, null]], "kwargs": {"replace": false, "threshold": 0.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[null, {"a": {"b": "c"}}]], "kwargs": {"replace": true, "threshold": 0.5}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[[], []]], "kwargs": {"replace": true}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[[], {"a": {"b": "c"}}, ["a", 1]]], "kwargs": {"replace": false, "threshold": 0.5}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[true, null, ["a", 1]]], "kwargs": {"replace": true, "threshold": 1000000.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[true]], "kwargs": {"replace": false}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": -1.0}, "ok": []}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": false, "threshold": {"$num": "Infinity"}}, "ok": []}
+{"fn": "fill", "args": [true], "kwargs": {"replace": true, "threshold": 10.0}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "fill", "args": [[{}, ["a", 1], {"a": {"b": "c"}}]], "kwargs": {"replace": false, "threshold": 2.0}, "error": "ValueError: not enough values to unpack (expected 2, got 0)"}
+{"fn": "fill", "args": [[["a", 1]]], "kwargs": {"threshold": 3.0}, "ok": [{"$tuple": ["a", 1]}]}
+{"fn": "fill", "args": [["x"]], "kwargs": {"threshold": {"$num": "Infinity"}}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [["a", 1]], "kwargs": {}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": true, "threshold": -2.5}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[null, ["a", 1], ["a", 1]]], "kwargs": {"replace": false, "threshold": 3.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[["a", 1]]], "kwargs": {}, "ok": [{"$tuple": ["a", 1]}]}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"threshold": 9007199254740992.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, null, "x"]], "kwargs": {"replace": true}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [{"a": "b"}], "kwargs": {"replace": false, "threshold": 2147483648.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[0, {"a": {"b": "c"}}]], "kwargs": {"replace": true, "threshold": 2147483648}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[{"a": "b"}]], "kwargs": {"replace": false, "threshold": 9007199254740992.0}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[0]], "kwargs": {"replace": true, "threshold": 0.5}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[]], "kwargs": {"replace": true, "threshold": 10.0}, "ok": []}
+{"fn": "fill", "args": [[["a", 1], ["a", 1], {"a": {"b": "c"}}]], "kwargs": {"replace": false}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[null, true, {"a": "b"}]], "kwargs": {"replace": false, "threshold": 10.0}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "fill", "args": [[{"a": {"b": "c"}}]], "kwargs": {"replace": true}, "error": "ValueError: not enough values to unpack (expected 2, got 1)"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"threshold": -2.5}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": -7.5}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 0.1}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 0.30000000000000004}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 1e+21}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 1e-07}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 5e-324}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 1.7976931348623157e+308}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": 9007199254740992.0}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "fill", "args": [[0, true, true]], "kwargs": {"replace": false, "threshold": {"$num": "-0"}}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "romanize_kana", "args": ["まって"], "ok": "matte"}
+{"fn": "romanize_kana", "args": ["て"], "ok": "te"}
+{"fn": "romanize_kana", "args": ["わかってよ"], "ok": "wakatteyo"}
+{"fn": "romanize_kana", "args": ["てよ"], "ok": "teyo"}
+{"fn": "romanize_kana", "args": ["くうちゅう"], "ok": "kuuchuu"}
+{"fn": "romanize_kana", "args": ["ふぃーるど"], "ok": "fiirudo"}
+{"fn": "romanize_kana", "args": ["とおい"], "ok": "tooi"}
+{"fn": "romanize_kana", "args": ["まっちゃ"], "ok": "matcha"}
+{"fn": "romanize_kana", "args": ["ちゃ"], "ok": "cha"}
+{"fn": "romanize_kana", "args": ["がっこう"], "ok": "gakkou"}
+{"fn": "romanize_kana", "args": ["こう"], "ok": "kou"}
+{"fn": "romanize_kana", "args": ["しんぶん"], "ok": "shinbun"}
+{"fn": "romanize_kana", "args": ["せんぱい"], "ok": "senpai"}
+{"fn": "romanize_kana", "args": ["ぎゅうにゅう"], "ok": "gyuunyuu"}
+{"fn": "romanize_kana", "args": ["そーら"], "ok": "soura"}
+{"fn": "romanize_kana", "args": ["もーど"], "ok": "moudo"}
+{"fn": "to_romaji", "args": ["待って わかってよ"], "ok": "matte wakatte yo"}
+{"fn": "romanize_kana", "args": ["わかって"], "ok": "wakatte"}
+{"fn": "romanize_kana", "args": ["よ"], "ok": "yo"}
+{"fn": "to_romaji", "args": ["空中散歩のSOS"], "ok": "kuuchuu sanpo no SOS"}
+{"fn": "romanize_kana", "args": ["さんぽ"], "ok": "sanpo"}
+{"fn": "romanize_kana", "args": ["の"], "ok": "no"}
+{"fn": "to_romaji", "args": ["僕は僕は僕は"], "ok": "boku wa boku wa boku wa"}
+{"fn": "romanize_kana", "args": ["ぼく"], "ok": "boku"}
+{"fn": "romanize_kana", "args": ["は"], "ok": "ha"}
+{"fn": "to_romaji", "args": ["歌を歌う"], "ok": "uta o utau"}
+{"fn": "romanize_kana", "args": ["うた"], "ok": "uta"}
+{"fn": "romanize_kana", "args": ["を"], "ok": "o"}
+{"fn": "romanize_kana", "args": ["うたう"], "ok": "utau"}
+{"fn": "to_romaji", "args": ["フィールドの向こう"], "ok": "fiirudo no mukou"}
+{"fn": "romanize_kana", "args": ["むこう"], "ok": "mukou"}
+{"fn": "to_romaji", "args": ["「なんて」"], "ok": "「nante」"}
+{"fn": "romanize_kana", "args": ["なんて"], "ok": "nante"}
+{"fn": "needs_romaji", "args": ["待って"], "ok": true}
+{"fn": "needs_romaji", "args": ["Don't Stop!"], "ok": false}
+{"fn": "needs_romaji", "args": ["Don't Stop！待って"], "ok": true}
+{"fn": "split_pairs", "args": [["待って わかってよ", "matte wakatte yo", "何でもないから僕の歌を笑わないで", "nandemonai kara boku no uta o warawanai de", "空中散歩のSOS", "kuuchuu sanpo no SOS", "僕は僕は僕は", "boku wa boku wa boku wa", "今 灰に塗れてく", "ima hai ni mamireteku", "海の底 息を飲み干す夢を見た", "umi no soko iki o nomihosu yume o mita", "ただ 揺らぎの中 空を眺める", "tada yuragi no naka sora o nagameru", "僕の手を遮った", "boku no te o saegitta", "夢の跡が 君の嗚咽が", "yume no ato ga kimi no oetsu ga", "吐き出せない泡沫の庭の隅を", "hakidasenai utakata no niwa no sumi o", "光の泳ぐ空にさざめく", "hikari no oyogu sora ni sazameku", "文字の奥 波の狭間で", "moji no oku nami no hazama de", "君が遠のいただけ", "kimi ga tounoita dake", "「なんて」", "「nante」", "もっと縋ってよ 知ってしまうから", "motto sugatte yo shitte shimau kara", "僕の歌を笑わないで", "boku no uta o warawanaide", "海中列車に遠のいた", "kaichuu ressha ni toonoita", "涙なんて なんて", "namida nante nante", "取り去ってしまってよ", "torisatte shimatte yo", "行ってしまうなら", "itte shimau nara", "君はここに戻らないで", "kimi wa koko ni modoranai de", "空中散歩と四拍子", "kuuchuu sanpo to yonbyoushi", "僕は僕は僕は", "boku wa boku wa boku wa", "ただ藍に呑まれてく", "tada ai ni nomareteku", "空の底 灰の中で夢を描いた", "sora no soko hai no naka de yume o egaita", "今心の奥", "ima kokoro no oku", "消える光が君の背を掻き消した", "kieru hikari ga kimi no se o kakikeshita", "触れる跡が 夢の続きが", "fureru ato ga yume no tsuzuki ga", "始まらない 僕はまだ忘れないのに", "hajimaranai boku wa mada wasurenai noni", "光に届く 波に揺らめく 夜の奥", "hikari ni todoku nami ni yurameku yoru no oku", "僕の心に 君が手を振っただけ", "boku no kokoro ni kimi ga te o futta dake", "「なんて」", "「nante」", "そっと塞いでよもういらないから", "sotto fusaide yo mou iranai kara", "そんな嘘を歌わないで", "sonna uso o utawanaide", "信じてたって笑うような", "shinjite tatte warau youna", "ハッピーエンドなんて", "happy end nante", "逆らってしまってよこんな世界なら", "sakaratte shimatte yo konna sekai nara", "君はここで止まらないで", "kimi wa koko de tomaranai de", "泣いて笑ってよ一等星", "naite waratte yo ittousei", "愛は愛は愛は", "ai wa ai wa ai wa", "消えない君を描いた", "kienai kimi o egaita", "僕にもっと", "boku ni motto", "知らない人の吸った", "shiranai hito no sutta", "愛を", "ai o", "僕を殺しちゃった", "boku o koroshichatta", "期待の言葉とか", "kitai no kotoba toka", "聞こえないように笑ってんの", "kikoenai you ni waratten no", "もっと縋ってよ", "motto sugatte yo", "もういらないからさ", "mou iranai kara sa", "ねぇ", "nee", "そっと塞いでよ", "sotto fusaide yo", "僕らの曖昧な愛で", "bokura no aimai na ai de", "「なんて」", "「nante」", "待って わかってよ", "matte wakatte yo", "何でもないから 僕の夢を笑わないで", "nandemonai kara boku no yume o warawanai de", "海中列車に遠のいた", "kaichuu ressha ni toonoita", "涙なんて なんて", "namida nante nante", "消え去ってしまってよ", "kiesatte shimatte yo", "行ってしまうなら", "itte shimau nara", "僕はここで止まらないで", "boku wa koko de tomaranai de", "泣いて笑ってよSOS", "naite waratte yo SOS", "僕は 君は 僕は", "boku wa kimi wa boku wa", "最終列車と泣き止んだ", "saishuu ressha to nakiyanda", "あの空に溺れていく", "ano sora ni oboreteiku"]], "ok": [{"$tuple": ["待って わかってよ", "matte wakatte yo"]}, {"$tuple": ["何でもないから僕の歌を笑わないで", "nandemonai kara boku no uta o warawanai de"]}, {"$tuple": ["空中散歩のSOS", "kuuchuu sanpo no SOS"]}, {"$tuple": ["僕は僕は僕は", "boku wa boku wa boku wa"]}, {"$tuple": ["今 灰に塗れてく", "ima hai ni mamireteku"]}, {"$tuple": ["海の底 息を飲み干す夢を見た", "umi no soko iki o nomihosu yume o mita"]}, {"$tuple": ["ただ 揺らぎの中 空を眺める", "tada yuragi no naka sora o nagameru"]}, {"$tuple": ["僕の手を遮った", "boku no te o saegitta"]}, {"$tuple": ["夢の跡が 君の嗚咽が", "yume no ato ga kimi no oetsu ga"]}, {"$tuple": ["吐き出せない泡沫の庭の隅を", "hakidasenai utakata no niwa no sumi o"]}, {"$tuple": ["光の泳ぐ空にさざめく", "hikari no oyogu sora ni sazameku"]}, {"$tuple": ["文字の奥 波の狭間で", "moji no oku nami no hazama de"]}, {"$tuple": ["君が遠のいただけ", "kimi ga tounoita dake"]}, {"$tuple": ["「なんて」", "「nante」"]}, {"$tuple": ["もっと縋ってよ 知ってしまうから", "motto sugatte yo shitte shimau kara"]}, {"$tuple": ["僕の歌を笑わないで", "boku no uta o warawanaide"]}, {"$tuple": ["海中列車に遠のいた", "kaichuu ressha ni toonoita"]}, {"$tuple": ["涙なんて なんて", "namida nante nante"]}, {"$tuple": ["取り去ってしまってよ", "torisatte shimatte yo"]}, {"$tuple": ["行ってしまうなら", "itte shimau nara"]}, {"$tuple": ["君はここに戻らないで", "kimi wa koko ni modoranai de"]}, {"$tuple": ["空中散歩と四拍子", "kuuchuu sanpo to yonbyoushi"]}, {"$tuple": ["僕は僕は僕は", "boku wa boku wa boku wa"]}, {"$tuple": ["ただ藍に呑まれてく", "tada ai ni nomareteku"]}, {"$tuple": ["空の底 灰の中で夢を描いた", "sora no soko hai no naka de yume o egaita"]}, {"$tuple": ["今心の奥", "ima kokoro no oku"]}, {"$tuple": ["消える光が君の背を掻き消した", "kieru hikari ga kimi no se o kakikeshita"]}, {"$tuple": ["触れる跡が 夢の続きが", "fureru ato ga yume no tsuzuki ga"]}, {"$tuple": ["始まらない 僕はまだ忘れないのに", "hajimaranai boku wa mada wasurenai noni"]}, {"$tuple": ["光に届く 波に揺らめく 夜の奥", "hikari ni todoku nami ni yurameku yoru no oku"]}, {"$tuple": ["僕の心に 君が手を振っただけ", "boku no kokoro ni kimi ga te o futta dake"]}, {"$tuple": ["「なんて」", "「nante」"]}, {"$tuple": ["そっと塞いでよもういらないから", "sotto fusaide yo mou iranai kara"]}, {"$tuple": ["そんな嘘を歌わないで", "sonna uso o utawanaide"]}, {"$tuple": ["信じてたって笑うような", "shinjite tatte warau youna"]}, {"$tuple": ["ハッピーエンドなんて", "happy end nante"]}, {"$tuple": ["逆らってしまってよこんな世界なら", "sakaratte shimatte yo konna sekai nara"]}, {"$tuple": ["君はここで止まらないで", "kimi wa koko de tomaranai de"]}, {"$tuple": ["泣いて笑ってよ一等星", "naite waratte yo ittousei"]}, {"$tuple": ["愛は愛は愛は", "ai wa ai wa ai wa"]}, {"$tuple": ["消えない君を描いた", "kienai kimi o egaita"]}, {"$tuple": ["僕にもっと", "boku ni motto"]}, {"$tuple": ["知らない人の吸った", "shiranai hito no sutta"]}, {"$tuple": ["愛を", "ai o"]}, {"$tuple": ["僕を殺しちゃった", "boku o koroshichatta"]}, {"$tuple": ["期待の言葉とか", "kitai no kotoba toka"]}, {"$tuple": ["聞こえないように笑ってんの", "kikoenai you ni waratten no"]}, {"$tuple": ["もっと縋ってよ", "motto sugatte yo"]}, {"$tuple": ["もういらないからさ", "mou iranai kara sa"]}, {"$tuple": ["ねぇ", "nee"]}, {"$tuple": ["そっと塞いでよ", "sotto fusaide yo"]}, {"$tuple": ["僕らの曖昧な愛で", "bokura no aimai na ai de"]}, {"$tuple": ["「なんて」", "「nante」"]}, {"$tuple": ["待って わかってよ", "matte wakatte yo"]}, {"$tuple": ["何でもないから 僕の夢を笑わないで", "nandemonai kara boku no yume o warawanai de"]}, {"$tuple": ["海中列車に遠のいた", "kaichuu ressha ni toonoita"]}, {"$tuple": ["涙なんて なんて", "namida nante nante"]}, {"$tuple": ["消え去ってしまってよ", "kiesatte shimatte yo"]}, {"$tuple": ["行ってしまうなら", "itte shimau nara"]}, {"$tuple": ["僕はここで止まらないで", "boku wa koko de tomaranai de"]}, {"$tuple": ["泣いて笑ってよSOS", "naite waratte yo SOS"]}, {"$tuple": ["僕は 君は 僕は", "boku wa kimi wa boku wa"]}, {"$tuple": ["最終列車と泣き止んだ", "saishuu ressha to nakiyanda"]}, {"$tuple": ["あの空に溺れていく", "ano sora ni oboreteiku"]}]}
+{"fn": "similarity", "args": ["待って わかってよ", "matte wakatte yo"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["何でもないから僕の歌を笑わないで", "nandemonai kara boku no uta o warawanai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["何でもないから僕の歌を笑わないで"], "ok": "nan de mo nai kara boku no uta o warawanai de"}
+{"fn": "romanize_kana", "args": ["なん"], "ok": "nan"}
+{"fn": "romanize_kana", "args": ["で"], "ok": "de"}
+{"fn": "romanize_kana", "args": ["も"], "ok": "mo"}
+{"fn": "romanize_kana", "args": ["ない"], "ok": "nai"}
+{"fn": "romanize_kana", "args": ["から"], "ok": "kara"}
+{"fn": "romanize_kana", "args": ["わらわない"], "ok": "warawanai"}
+{"fn": "similarity", "args": ["空中散歩のSOS", "kuuchuu sanpo no SOS"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["僕は僕は僕は", "boku wa boku wa boku wa"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["今 灰に塗れてく", "ima hai ni mamireteku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["今 灰に塗れてく"], "ok": "ima hai ni mamireteku"}
+{"fn": "romanize_kana", "args": ["いま"], "ok": "ima"}
+{"fn": "romanize_kana", "args": ["はい"], "ok": "hai"}
+{"fn": "romanize_kana", "args": ["に"], "ok": "ni"}
+{"fn": "romanize_kana", "args": ["まみれてく"], "ok": "mamireteku"}
+{"fn": "similarity", "args": ["海の底 息を飲み干す夢を見た", "umi no soko iki o nomihosu yume o mita"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["海の底 息を飲み干す夢を見た"], "ok": "umi no soko iki o nomihosu yume o mita"}
+{"fn": "romanize_kana", "args": ["うみ"], "ok": "umi"}
+{"fn": "romanize_kana", "args": ["そこ"], "ok": "soko"}
+{"fn": "romanize_kana", "args": ["いき"], "ok": "iki"}
+{"fn": "romanize_kana", "args": ["のみほす"], "ok": "nomihosu"}
+{"fn": "romanize_kana", "args": ["ゆめ"], "ok": "yume"}
+{"fn": "romanize_kana", "args": ["みた"], "ok": "mita"}
+{"fn": "similarity", "args": ["ただ 揺らぎの中 空を眺める", "tada yuragi no naka sora o nagameru"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["ただ 揺らぎの中 空を眺める"], "ok": "tada yuragi no naka sora o nagameru"}
+{"fn": "romanize_kana", "args": ["ただ"], "ok": "tada"}
+{"fn": "romanize_kana", "args": ["ゆらぎ"], "ok": "yuragi"}
+{"fn": "romanize_kana", "args": ["なか"], "ok": "naka"}
+{"fn": "romanize_kana", "args": ["そら"], "ok": "sora"}
+{"fn": "romanize_kana", "args": ["ながめる"], "ok": "nagameru"}
+{"fn": "similarity", "args": ["僕の手を遮った", "boku no te o saegitta"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕の手を遮った"], "ok": "boku no te o saegitta"}
+{"fn": "romanize_kana", "args": ["さえぎった"], "ok": "saegitta"}
+{"fn": "romanize_kana", "args": ["た"], "ok": "ta"}
+{"fn": "similarity", "args": ["夢の跡が 君の嗚咽が", "yume no ato ga kimi no oetsu ga"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["夢の跡が 君の嗚咽が"], "ok": "yume no ato ga kimi no oetsu ga"}
+{"fn": "romanize_kana", "args": ["あと"], "ok": "ato"}
+{"fn": "romanize_kana", "args": ["が"], "ok": "ga"}
+{"fn": "romanize_kana", "args": ["きみ"], "ok": "kimi"}
+{"fn": "romanize_kana", "args": ["おえつ"], "ok": "oetsu"}
+{"fn": "similarity", "args": ["吐き出せない泡沫の庭の隅を", "hakidasenai utakata no niwa no sumi o"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["吐き出せない泡沫の庭の隅を"], "ok": "hakidasenai utakata no niwa no sumi o"}
+{"fn": "romanize_kana", "args": ["はきだせない"], "ok": "hakidasenai"}
+{"fn": "romanize_kana", "args": ["うたかた"], "ok": "utakata"}
+{"fn": "romanize_kana", "args": ["にわ"], "ok": "niwa"}
+{"fn": "romanize_kana", "args": ["すみ"], "ok": "sumi"}
+{"fn": "similarity", "args": ["光の泳ぐ空にさざめく", "hikari no oyogu sora ni sazameku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["光の泳ぐ空にさざめく"], "ok": "hikari no oyogu sora ni sazameku"}
+{"fn": "romanize_kana", "args": ["ひかり"], "ok": "hikari"}
+{"fn": "romanize_kana", "args": ["およぐ"], "ok": "oyogu"}
+{"fn": "romanize_kana", "args": ["さざめく"], "ok": "sazameku"}
+{"fn": "similarity", "args": ["文字の奥 波の狭間で", "moji no oku nami no hazama de"], "ok": 0.9090909090909091}
+{"fn": "to_romaji", "args": ["文字の奥 波の狭間で"], "ok": "moji no oku ha no hazamade"}
+{"fn": "romanize_kana", "args": ["もじ"], "ok": "moji"}
+{"fn": "romanize_kana", "args": ["おく"], "ok": "oku"}
+{"fn": "romanize_kana", "args": ["はざまで"], "ok": "hazamade"}
+{"fn": "similarity", "args": ["君が遠のいただけ", "kimi ga tounoita dake"], "ok": 0.9444444444444444}
+{"fn": "to_romaji", "args": ["君が遠のいただけ"], "ok": "kimi ga toonoita dake"}
+{"fn": "romanize_kana", "args": ["とおのいた"], "ok": "toonoita"}
+{"fn": "romanize_kana", "args": ["だけ"], "ok": "dake"}
+{"fn": "similarity", "args": ["「なんて」", "「nante」"], "ok": {"$float": "1.0"}}
+{"fn": "similarity", "args": ["もっと縋ってよ 知ってしまうから", "motto sugatte yo shitte shimau kara"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["もっと縋ってよ 知ってしまうから"], "ok": "motto sugatte yo shitte shimau kara"}
+{"fn": "romanize_kana", "args": ["もっと"], "ok": "motto"}
+{"fn": "romanize_kana", "args": ["と"], "ok": "to"}
+{"fn": "romanize_kana", "args": ["すがって"], "ok": "sugatte"}
+{"fn": "romanize_kana", "args": ["しって"], "ok": "shitte"}
+{"fn": "romanize_kana", "args": ["しまう"], "ok": "shimau"}
+{"fn": "similarity", "args": ["僕の歌を笑わないで", "boku no uta o warawanaide"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕の歌を笑わないで"], "ok": "boku no uta o warawanai de"}
+{"fn": "similarity", "args": ["海中列車に遠のいた", "kaichuu ressha ni toonoita"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["海中列車に遠のいた"], "ok": "kaichuu ressha ni toonoita"}
+{"fn": "romanize_kana", "args": ["かいちゅう"], "ok": "kaichuu"}
+{"fn": "romanize_kana", "args": ["れっしゃ"], "ok": "ressha"}
+{"fn": "romanize_kana", "args": ["しゃ"], "ok": "sha"}
+{"fn": "similarity", "args": ["涙なんて なんて", "namida nante nante"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["涙なんて なんて"], "ok": "namida nante nante"}
+{"fn": "romanize_kana", "args": ["なみだ"], "ok": "namida"}
+{"fn": "similarity", "args": ["取り去ってしまってよ", "torisatte shimatte yo"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["取り去ってしまってよ"], "ok": "torisatte shimatte yo"}
+{"fn": "romanize_kana", "args": ["とりさって"], "ok": "torisatte"}
+{"fn": "romanize_kana", "args": ["しまって"], "ok": "shimatte"}
+{"fn": "similarity", "args": ["行ってしまうなら", "itte shimau nara"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["行ってしまうなら"], "ok": "itte shimaunara"}
+{"fn": "romanize_kana", "args": ["いって"], "ok": "itte"}
+{"fn": "romanize_kana", "args": ["しまうなら"], "ok": "shimaunara"}
+{"fn": "similarity", "args": ["君はここに戻らないで", "kimi wa koko ni modoranai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["君はここに戻らないで"], "ok": "kimi wa koko ni modoranai de"}
+{"fn": "romanize_kana", "args": ["ここ"], "ok": "koko"}
+{"fn": "romanize_kana", "args": ["もどらない"], "ok": "modoranai"}
+{"fn": "similarity", "args": ["空中散歩と四拍子", "kuuchuu sanpo to yonbyoushi"], "ok": 0.9583333333333334}
+{"fn": "to_romaji", "args": ["空中散歩と四拍子"], "ok": "kuuchuu sanpo to yon hyoushi"}
+{"fn": "romanize_kana", "args": ["よん"], "ok": "yon"}
+{"fn": "romanize_kana", "args": ["ひょうし"], "ok": "hyoushi"}
+{"fn": "similarity", "args": ["ただ藍に呑まれてく", "tada ai ni nomareteku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["ただ藍に呑まれてく"], "ok": "tada ai ni nomareteku"}
+{"fn": "romanize_kana", "args": ["あい"], "ok": "ai"}
+{"fn": "romanize_kana", "args": ["のまれてく"], "ok": "nomareteku"}
+{"fn": "similarity", "args": ["空の底 灰の中で夢を描いた", "sora no soko hai no naka de yume o egaita"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["空の底 灰の中で夢を描いた"], "ok": "sora no soko hai no naka de yume o egaita"}
+{"fn": "romanize_kana", "args": ["えがいた"], "ok": "egaita"}
+{"fn": "similarity", "args": ["今心の奥", "ima kokoro no oku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["今心の奥"], "ok": "ima kokoro no oku"}
+{"fn": "romanize_kana", "args": ["こころ"], "ok": "kokoro"}
+{"fn": "similarity", "args": ["消える光が君の背を掻き消した", "kieru hikari ga kimi no se o kakikeshita"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["消える光が君の背を掻き消した"], "ok": "kieru hikari ga kimi no se o kakikeshita"}
+{"fn": "romanize_kana", "args": ["きえる"], "ok": "kieru"}
+{"fn": "romanize_kana", "args": ["せ"], "ok": "se"}
+{"fn": "romanize_kana", "args": ["かきけした"], "ok": "kakikeshita"}
+{"fn": "similarity", "args": ["触れる跡が 夢の続きが", "fureru ato ga yume no tsuzuki ga"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["触れる跡が 夢の続きが"], "ok": "fureru ato ga yume no tsuzuki ga"}
+{"fn": "romanize_kana", "args": ["ふれる"], "ok": "fureru"}
+{"fn": "romanize_kana", "args": ["つづき"], "ok": "tsuzuki"}
+{"fn": "similarity", "args": ["始まらない 僕はまだ忘れないのに", "hajimaranai boku wa mada wasurenai noni"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["始まらない 僕はまだ忘れないのに"], "ok": "hajimaranai boku wa mada wasurenai no ni"}
+{"fn": "romanize_kana", "args": ["はじまらない"], "ok": "hajimaranai"}
+{"fn": "romanize_kana", "args": ["まだ"], "ok": "mada"}
+{"fn": "romanize_kana", "args": ["わすれない"], "ok": "wasurenai"}
+{"fn": "similarity", "args": ["光に届く 波に揺らめく 夜の奥", "hikari ni todoku nami ni yurameku yoru no oku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["光に届く 波に揺らめく 夜の奥"], "ok": "hikari ni todoku nami ni yurameku yoru no oku"}
+{"fn": "romanize_kana", "args": ["とどく"], "ok": "todoku"}
+{"fn": "romanize_kana", "args": ["なみ"], "ok": "nami"}
+{"fn": "romanize_kana", "args": ["ゆらめく"], "ok": "yurameku"}
+{"fn": "romanize_kana", "args": ["よる"], "ok": "yoru"}
+{"fn": "similarity", "args": ["僕の心に 君が手を振っただけ", "boku no kokoro ni kimi ga te o futta dake"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕の心に 君が手を振っただけ"], "ok": "boku no kokoro ni kimi ga te o futta dake"}
+{"fn": "romanize_kana", "args": ["ふった"], "ok": "futta"}
+{"fn": "similarity", "args": ["そっと塞いでよもういらないから", "sotto fusaide yo mou iranai kara"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["そっと塞いでよもういらないから"], "ok": "sotto fusai de yo mou iranai kara"}
+{"fn": "romanize_kana", "args": ["そっと"], "ok": "sotto"}
+{"fn": "romanize_kana", "args": ["ふさい"], "ok": "fusai"}
+{"fn": "romanize_kana", "args": ["もう"], "ok": "mou"}
+{"fn": "romanize_kana", "args": ["いらない"], "ok": "iranai"}
+{"fn": "similarity", "args": ["そんな嘘を歌わないで", "sonna uso o utawanaide"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["そんな嘘を歌わないで"], "ok": "sonna uso o utawanai de"}
+{"fn": "romanize_kana", "args": ["そんな"], "ok": "sonna"}
+{"fn": "romanize_kana", "args": ["うそ"], "ok": "uso"}
+{"fn": "romanize_kana", "args": ["うたわない"], "ok": "utawanai"}
+{"fn": "similarity", "args": ["信じてたって笑うような", "shinjite tatte warau youna"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["信じてたって笑うような"], "ok": "shinjiteta tte warau youna"}
+{"fn": "romanize_kana", "args": ["しんじてた"], "ok": "shinjiteta"}
+{"fn": "romanize_kana", "args": ["って"], "ok": "tte"}
+{"fn": "romanize_kana", "args": ["わらう"], "ok": "warau"}
+{"fn": "romanize_kana", "args": ["ような"], "ok": "youna"}
+{"fn": "similarity", "args": ["ハッピーエンドなんて", "happy end nante"], "ok": 0.8571428571428571}
+{"fn": "to_romaji", "args": ["ハッピーエンドなんて"], "ok": "happii endo nante"}
+{"fn": "romanize_kana", "args": ["はっぴー"], "ok": "happii"}
+{"fn": "romanize_kana", "args": ["ぴー"], "ok": "pii"}
+{"fn": "romanize_kana", "args": ["えんど"], "ok": "endo"}
+{"fn": "similarity", "args": ["逆らってしまってよこんな世界なら", "sakaratte shimatte yo konna sekai nara"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["逆らってしまってよこんな世界なら"], "ok": "sakaratte shimatte yo konna sekainara"}
+{"fn": "romanize_kana", "args": ["さからって"], "ok": "sakaratte"}
+{"fn": "romanize_kana", "args": ["こんな"], "ok": "konna"}
+{"fn": "romanize_kana", "args": ["せかいなら"], "ok": "sekainara"}
+{"fn": "similarity", "args": ["君はここで止まらないで", "kimi wa koko de tomaranai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["君はここで止まらないで"], "ok": "kimi wa koko de tomaranai de"}
+{"fn": "romanize_kana", "args": ["とまらない"], "ok": "tomaranai"}
+{"fn": "similarity", "args": ["泣いて笑ってよ一等星", "naite waratte yo ittousei"], "ok": 0.9130434782608695}
+{"fn": "to_romaji", "args": ["泣いて笑ってよ一等星"], "ok": "nai te waratte yo ichi tou sei"}
+{"fn": "romanize_kana", "args": ["わらって"], "ok": "waratte"}
+{"fn": "romanize_kana", "args": ["いち"], "ok": "ichi"}
+{"fn": "romanize_kana", "args": ["とう"], "ok": "tou"}
+{"fn": "romanize_kana", "args": ["せい"], "ok": "sei"}
+{"fn": "similarity", "args": ["愛は愛は愛は", "ai wa ai wa ai wa"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["愛は愛は愛は"], "ok": "ai wa ai wa ai wa"}
+{"fn": "similarity", "args": ["消えない君を描いた", "kienai kimi o egaita"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["消えない君を描いた"], "ok": "kienai kimi o egaita"}
+{"fn": "romanize_kana", "args": ["きえない"], "ok": "kienai"}
+{"fn": "similarity", "args": ["僕にもっと", "boku ni motto"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕にもっと"], "ok": "boku ni motto"}
+{"fn": "similarity", "args": ["知らない人の吸った", "shiranai hito no sutta"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["知らない人の吸った"], "ok": "shiranai hito no sutta"}
+{"fn": "romanize_kana", "args": ["しらない"], "ok": "shiranai"}
+{"fn": "romanize_kana", "args": ["ひと"], "ok": "hito"}
+{"fn": "romanize_kana", "args": ["すった"], "ok": "sutta"}
+{"fn": "similarity", "args": ["愛を", "ai o"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["愛を"], "ok": "ai o"}
+{"fn": "similarity", "args": ["僕を殺しちゃった", "boku o koroshichatta"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕を殺しちゃった"], "ok": "boku o koroshichatta"}
+{"fn": "romanize_kana", "args": ["ころしちゃった"], "ok": "koroshichatta"}
+{"fn": "similarity", "args": ["期待の言葉とか", "kitai no kotoba toka"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["期待の言葉とか"], "ok": "kitai no kotoba to ka"}
+{"fn": "romanize_kana", "args": ["きたい"], "ok": "kitai"}
+{"fn": "romanize_kana", "args": ["ことば"], "ok": "kotoba"}
+{"fn": "romanize_kana", "args": ["か"], "ok": "ka"}
+{"fn": "similarity", "args": ["聞こえないように笑ってんの", "kikoenai you ni waratten no"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["聞こえないように笑ってんの"], "ok": "kikoenai youni waratten no"}
+{"fn": "romanize_kana", "args": ["きこえない"], "ok": "kikoenai"}
+{"fn": "romanize_kana", "args": ["ように"], "ok": "youni"}
+{"fn": "romanize_kana", "args": ["わらってん"], "ok": "waratten"}
+{"fn": "romanize_kana", "args": ["てん"], "ok": "ten"}
+{"fn": "similarity", "args": ["もっと縋ってよ", "motto sugatte yo"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["もっと縋ってよ"], "ok": "motto sugatte yo"}
+{"fn": "similarity", "args": ["もういらないからさ", "mou iranai kara sa"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["もういらないからさ"], "ok": "mou iranai kara sa"}
+{"fn": "romanize_kana", "args": ["さ"], "ok": "sa"}
+{"fn": "similarity", "args": ["ねぇ", "nee"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["ねぇ"], "ok": "nee"}
+{"fn": "romanize_kana", "args": ["ねぇ"], "ok": "nee"}
+{"fn": "similarity", "args": ["そっと塞いでよ", "sotto fusaide yo"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["そっと塞いでよ"], "ok": "sotto fusai de yo"}
+{"fn": "similarity", "args": ["僕らの曖昧な愛で", "bokura no aimai na ai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕らの曖昧な愛で"], "ok": "boku ra no aimaina aide"}
+{"fn": "romanize_kana", "args": ["ら"], "ok": "ra"}
+{"fn": "romanize_kana", "args": ["あいまいな"], "ok": "aimaina"}
+{"fn": "romanize_kana", "args": ["あいで"], "ok": "aide"}
+{"fn": "similarity", "args": ["何でもないから 僕の夢を笑わないで", "nandemonai kara boku no yume o warawanai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["何でもないから 僕の夢を笑わないで"], "ok": "nan de mo nai kara boku no yume o warawanai de"}
+{"fn": "similarity", "args": ["消え去ってしまってよ", "kiesatte shimatte yo"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["消え去ってしまってよ"], "ok": "kiesatte shimatte yo"}
+{"fn": "romanize_kana", "args": ["きえさって"], "ok": "kiesatte"}
+{"fn": "similarity", "args": ["僕はここで止まらないで", "boku wa koko de tomaranai de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕はここで止まらないで"], "ok": "boku wa koko de tomaranai de"}
+{"fn": "similarity", "args": ["泣いて笑ってよSOS", "naite waratte yo SOS"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["泣いて笑ってよSOS"], "ok": "nai te waratte yo SOS"}
+{"fn": "similarity", "args": ["僕は 君は 僕は", "boku wa kimi wa boku wa"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["僕は 君は 僕は"], "ok": "boku wa kimi wa boku wa"}
+{"fn": "similarity", "args": ["最終列車と泣き止んだ", "saishuu ressha to nakiyanda"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["最終列車と泣き止んだ"], "ok": "saishuu ressha to nakiyanda"}
+{"fn": "romanize_kana", "args": ["さいしゅう"], "ok": "saishuu"}
+{"fn": "romanize_kana", "args": ["なきやんだ"], "ok": "nakiyanda"}
+{"fn": "similarity", "args": ["あの空に溺れていく", "ano sora ni oboreteiku"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["あの空に溺れていく"], "ok": "ano sora ni obore te iku"}
+{"fn": "romanize_kana", "args": ["あの"], "ok": "ano"}
+{"fn": "romanize_kana", "args": ["おぼれ"], "ok": "obore"}
+{"fn": "romanize_kana", "args": ["いく"], "ok": "iku"}
+{"fn": "split_pairs", "args": [["僕は僕は僕は", "boku wa boku wa boku wa", "Boys be ambitious", "待って"]], "ok": [{"$tuple": ["僕は僕は僕は", "boku wa boku wa boku wa"]}, {"$tuple": ["Boys be ambitious", null]}, {"$tuple": ["待って", null]}]}
+{"fn": "split_pairs", "args": [["待って わかってよ", "something else entirely"]], "ok": [{"$tuple": ["待って わかってよ", null]}, {"$tuple": ["something else entirely", null]}]}
+{"fn": "similarity", "args": ["待って わかってよ", "something else entirely"], "ok": 0.2857142857142857}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["わかってよ", 2.5]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["わかってよ", 2.5]}, {"$tuple": ["wakatte yo", 2.5]}]}
+{"fn": "to_romaji", "args": ["待って"], "ok": "matte"}
+{"fn": "needs_romaji", "args": ["わかってよ"], "ok": true}
+{"fn": "to_romaji", "args": ["わかってよ"], "ok": "wakatte yo"}
+{"fn": "fill", "args": [[{"$tuple": ["Boys back in town", {"$float": "1.0"}]}, {"$tuple": ["待って", {"$float": "2.0"}]}]], "ok": [{"$tuple": ["Boys back in town", {"$float": "1.0"}]}, {"$tuple": ["待って", {"$float": "2.0"}]}, {"$tuple": ["matte", {"$float": "2.0"}]}]}
+{"fn": "needs_romaji", "args": ["Boys back in town"], "ok": false}
+{"fn": "fill", "args": [[{"$tuple": ["波の狭間で", {"$float": "1.0"}]}, {"$tuple": ["nami no hazama de", {"$float": "1.0"}]}]], "ok": [{"$tuple": ["波の狭間で", {"$float": "1.0"}]}, {"$tuple": ["nami no hazama de", {"$float": "1.0"}]}]}
+{"fn": "needs_romaji", "args": ["波の狭間で"], "ok": true}
+{"fn": "needs_romaji", "args": ["nami no hazama de"], "ok": false}
+{"fn": "similarity", "args": ["波の狭間で", "nami no hazama de"], "ok": {"$float": "1.0"}}
+{"fn": "to_romaji", "args": ["波の狭間で"], "ok": "nami no hazamade"}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["Boys", {"$float": "2.0"}]}, {"$tuple": ["僕の歌", {"$float": "3.0"}]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["Boys", {"$float": "2.0"}]}, {"$tuple": ["僕の歌", {"$float": "3.0"}]}, {"$tuple": ["boku no uta", {"$float": "3.0"}]}]}
+{"fn": "needs_romaji", "args": ["Boys"], "ok": false}
+{"fn": "needs_romaji", "args": ["僕の歌"], "ok": true}
+{"fn": "to_romaji", "args": ["僕の歌"], "ok": "boku no uta"}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["Boys", {"$float": "2.0"}]}, {"$tuple": ["僕の歌", {"$float": "3.0"}]}, {"$tuple": ["boku no uta", {"$float": "3.0"}]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["Boys", {"$float": "2.0"}]}, {"$tuple": ["僕の歌", {"$float": "3.0"}]}, {"$tuple": ["boku no uta", {"$float": "3.0"}]}]}
+{"fn": "needs_romaji", "args": ["matte"], "ok": false}
+{"fn": "similarity", "args": ["待って", "matte"], "ok": {"$float": "1.0"}}
+{"fn": "needs_romaji", "args": ["boku no uta"], "ok": false}
+{"fn": "similarity", "args": ["僕の歌", "boku no uta"], "ok": {"$float": "1.0"}}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["わかってよ", {"$float": "1.0"}]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["わかってよ", {"$float": "1.0"}]}, {"$tuple": ["wakatte yo", {"$float": "1.0"}]}]}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "9.0"}]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "9.0"}]}]}
+{"fn": "needs_romaji", "args": ["Boys back"], "ok": false}
+{"fn": "needs_romaji", "args": ["僕の歌を笑わないで"], "ok": true}
+{"fn": "needs_romaji", "args": ["in town"], "ok": false}
+{"fn": "needs_romaji", "args": ["何でもないから僕の歌を笑わないで"], "ok": true}
+{"fn": "needs_romaji", "args": ["nandemonai kara boku no uta o warawanai de"], "ok": false}
+{"fn": "fill", "args": [[{"$tuple": ["何でもないから僕の歌を笑わないで", 3.44]}, {"$tuple": ["nandemonai kara boku no uta o warawanai de", 3.44]}]], "ok": [{"$tuple": ["何でもないから僕の歌を笑わないで", 3.44]}, {"$tuple": ["nandemonai kara boku no uta o warawanai de", 3.44]}]}
+{"fn": "fill", "args": [[{"$tuple": ["何でもないから僕の歌を笑わないで", 3.44]}, {"$tuple": ["nandemonai kara boku no uta o warawanai de", 3.44]}, {"$tuple": ["僕の歌", {"$float": "9.0"}]}]], "ok": [{"$tuple": ["何でもないから僕の歌を笑わないで", 3.44]}, {"$tuple": ["nandemonai kara boku no uta o warawanai de", 3.44]}, {"$tuple": ["僕の歌", {"$float": "9.0"}]}, {"$tuple": ["boku no uta", {"$float": "9.0"}]}]}
+{"fn": "fill", "args": [[{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}]], "ok": [{"$tuple": ["待って", {"$float": "1.0"}]}, {"$tuple": ["matte", {"$float": "1.0"}]}]}
+{"fn": "romanize_kana", "args": ["あ"], "ok": "a"}
+{"fn": "romanize_kana", "args": ["い"], "ok": "i"}
+{"fn": "romanize_kana", "args": ["う"], "ok": "u"}
+{"fn": "romanize_kana", "args": ["え"], "ok": "e"}
+{"fn": "romanize_kana", "args": ["お"], "ok": "o"}
+{"fn": "romanize_kana", "args": ["き"], "ok": "ki"}
+{"fn": "romanize_kana", "args": ["く"], "ok": "ku"}
+{"fn": "romanize_kana", "args": ["け"], "ok": "ke"}
+{"fn": "romanize_kana", "args": ["こ"], "ok": "ko"}
+{"fn": "romanize_kana", "args": ["し"], "ok": "shi"}
+{"fn": "romanize_kana", "args": ["す"], "ok": "su"}
+{"fn": "romanize_kana", "args": ["そ"], "ok": "so"}
+{"fn": "romanize_kana", "args": ["ち"], "ok": "chi"}
+{"fn": "romanize_kana", "args": ["つ"], "ok": "tsu"}
+{"fn": "romanize_kana", "args": ["な"], "ok": "na"}
+{"fn": "romanize_kana", "args": ["ぬ"], "ok": "nu"}
+{"fn": "romanize_kana", "args": ["ね"], "ok": "ne"}
+{"fn": "romanize_kana", "args": ["ひ"], "ok": "hi"}
+{"fn": "romanize_kana", "args": ["ふ"], "ok": "fu"}
+{"fn": "romanize_kana", "args": ["へ"], "ok": "he"}
+{"fn": "romanize_kana", "args": ["ほ"], "ok": "ho"}
+{"fn": "romanize_kana", "args": ["ま"], "ok": "ma"}
+{"fn": "romanize_kana", "args": ["み"], "ok": "mi"}
+{"fn": "romanize_kana", "args": ["む"], "ok": "mu"}
+{"fn": "romanize_kana", "args": ["め"], "ok": "me"}
+{"fn": "romanize_kana", "args": ["や"], "ok": "ya"}
+{"fn": "romanize_kana", "args": ["ゆ"], "ok": "yu"}
+{"fn": "romanize_kana", "args": ["り"], "ok": "ri"}
+{"fn": "romanize_kana", "args": ["る"], "ok": "ru"}
+{"fn": "romanize_kana", "args": ["れ"], "ok": "re"}
+{"fn": "romanize_kana", "args": ["ろ"], "ok": "ro"}
+{"fn": "romanize_kana", "args": ["わ"], "ok": "wa"}
+{"fn": "romanize_kana", "args": ["ん"], "ok": "n"}
+{"fn": "romanize_kana", "args": ["きって"], "ok": "kitte"}
+{"fn": "romanize_kana", "args": ["ざっし"], "ok": "zasshi"}
+{"fn": "romanize_kana", "args": ["きょうしつ"], "ok": "kyoushitsu"}
+{"fn": "romanize_kana", "args": ["せんせい"], "ok": "sensei"}
+{"fn": "romanize_kana", "args": ["でんしゃ"], "ok": "densha"}
+{"fn": "romanize_kana", "args": ["じどうしゃ"], "ok": "jidousha"}
+{"fn": "romanize_kana", "args": ["ぎんこう"], "ok": "ginkou"}
+{"fn": "romanize_kana", "args": ["えんぴつ"], "ok": "enpitsu"}
+{"fn": "romanize_kana", "args": ["コンビニ"], "ok": "konbini"}
+{"fn": "romanize_kana", "args": ["ビール"], "ok": "biiru"}
+{"fn": "romanize_kana", "args": ["デパート"], "ok": "depaato"}
+{"fn": "romanize_kana", "args": ["コート"], "ok": "kouto"}
+{"fn": "romanize_kana", "args": ["ノート"], "ok": "nouto"}
+{"fn": "to_romaji", "args": ["さえぎった"], "ok": "saegitta"}
+{"fn": "to_romaji", "args": ["待って、わかってよ。"], "ok": "matte、wakatte yo。"}
+{"fn": "to_romaji", "args": ["愛を…そして"], "ok": "ai o…soshite"}
+{"fn": "romanize_kana", "args": ["そして"], "ok": "soshite"}
+{"fn": "to_romaji", "args": ["Hello, world"], "ok": "Hello, world"}
+{"fn": "to_romaji", "args": ["「なんて」もっと"], "ok": "「nante」motto"}

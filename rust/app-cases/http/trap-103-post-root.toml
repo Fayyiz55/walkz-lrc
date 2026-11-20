@@ -1,0 +1,14 @@
+[request]
+method = "POST"
+path = "/"
+body = """
+  spaced   out  
+
+"""
+
+[response]
+status = 405
+
+[response.headers]
+allow = "GET"
+content-type = "application/json"

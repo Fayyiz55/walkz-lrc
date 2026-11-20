@@ -1,0 +1,13 @@
+[request]
+method = "PUT"
+path = "/api/jobs/e%CC%81/rows"
+body = "{bad"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 422
+
+[response.headers]
+content-type = "application/json"

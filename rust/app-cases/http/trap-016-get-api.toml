@@ -1,0 +1,9 @@
+[request]
+method = "GET"
+path = "/api/%C4%B0stanbul/nosuchjob"
+
+[response]
+status = 404
+
+[response.headers]
+content-type = "application/json"

@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "mixed.lrc", "--stdout"]
+status.code = 0
+fs.sandbox = true
+fs.base = "romaji-stdout-flag-is-ignored.in"

@@ -1,0 +1,4 @@
+bin.name = "stt2lrc"
+args = ["song.m4a", "--lyrics", "héllo wörld", "-o", "words.lrc"]
+status.code = 2
+fs.sandbox = true

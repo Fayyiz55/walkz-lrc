@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["missing-input.txt", "--lyrics", "absent.txt"]
+status.code = 2
+fs.sandbox = true
+fs.base = "trap-196-missing-input-txt.in"

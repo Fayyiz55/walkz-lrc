@@ -1,0 +1,13 @@
+[request]
+method = "PUT"
+path = "/api/stra%C3%9Fe/nosuchjob/rows"
+body = "{bad"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 404
+
+[response.headers]
+content-type = "application/json"

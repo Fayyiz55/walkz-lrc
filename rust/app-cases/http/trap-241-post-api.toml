@@ -1,0 +1,13 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = ""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 400
+
+[response.headers]
+content-type = "application/json"

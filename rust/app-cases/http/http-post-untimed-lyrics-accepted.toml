@@ -1,0 +1,22 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = """
+------stt2lrcHttpBoundary\r
+Content-Disposition: form-data; name="lyrics"; filename="untimed.txt"\r
+Content-Type: text/plain\r
+\r
+待って
+わかってよ
+\r
+------stt2lrcHttpBoundary--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 202
+
+[response.headers]
+content-type = "application/json"

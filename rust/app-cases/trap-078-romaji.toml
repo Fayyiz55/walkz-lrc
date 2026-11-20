@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "mixed.lrc", "-o", "İstanbul"]
+status.code = 0
+fs.sandbox = true
+fs.base = "trap-078-romaji.in"

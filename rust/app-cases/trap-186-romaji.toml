@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "cues.srt", "-o", ""]
+status.code = 2
+fs.sandbox = true
+fs.base = "trap-186-romaji.in"

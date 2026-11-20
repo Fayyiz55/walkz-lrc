@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "missing-input.txt", "-o", "out.lrc"]
+status.code = 2
+fs.sandbox = true
+fs.base = "trap-094-romaji.in"

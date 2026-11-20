@@ -1,0 +1,5 @@
+bin.name = "stt2lrc"
+args = ["--romaji", "mixed.lrc", "--lyrics", "words.txt", "-o", "straße"]
+status.code = 0
+fs.sandbox = true
+fs.base = "trap-227-romaji.in"

@@ -1,0 +1,13 @@
+{"fn": "probe_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/silence.mp3"]}
+{"fn": "probe_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.flac"]}
+{"fn": "probe_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.m4a"]}
+{"fn": "probe_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/alac.m4a"]}
+{"fn": "decode_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/silence.mp3", "/tmp/opencode/stt2lrc-recording-out/silence.mp3.wav"]}
+{"fn": "decode_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.flac", "/tmp/opencode/stt2lrc-recording-out/tone.flac.wav"]}
+{"fn": "decode_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.m4a", "/tmp/opencode/stt2lrc-recording-out/tone.m4a.wav"]}
+{"fn": "decode_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/alac.m4a", "/tmp/opencode/stt2lrc-recording-out/alac.m4a.wav"]}
+{"fn": "preview_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/silence.mp3", "/tmp/opencode/stt2lrc-recording-out/silence.mp3.mp3"]}
+{"fn": "preview_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.flac", "/tmp/opencode/stt2lrc-recording-out/tone.flac.mp3"]}
+{"fn": "preview_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.m4a", "/tmp/opencode/stt2lrc-recording-out/tone.m4a.mp3"]}
+{"fn": "preview_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/alac.m4a", "/tmp/opencode/stt2lrc-recording-out/alac.m4a.mp3"]}
+{"fn": "preview_existing_fields", "args": ["/home/faiz/project/stt-to-lrc/rust/app-fixtures/audio/tone.flac", "/tmp/opencode/stt2lrc-recording-out/stale.mp3"]}
