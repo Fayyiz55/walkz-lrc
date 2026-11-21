@@ -1,0 +1,50 @@
+# stt2lrc (Rust port) as a Podman quadlet — source of truth.
+#
+# Install: copy this file to ~/.config/containers/systemd/stt2lrc.container,
+# then `systemctl --user daemon-reload`. The path inside it is this checkout, so
+# edit that before installing if the repo lives somewhere else.
+#
+# Quadlets are enabled by the generator: the unit appears in default.target as
+# soon as the file exists, so `systemctl --user enable` correctly refuses with
+# "transient or generated". Do not try to fix that.
+#
+# Two things here are deliberate and explained in CONTAINER-RUST.md (ADR-025,
+# ADR-026):
+#   * PublishPort is loopback-only. The binary inside binds 0.0.0.0 (the image
+#     sets STT2LRC_HOST) because otherwise the published port could not reach it.
+#   * /models is the host's warm Hugging Face cache, read-only. HF_HUB_OFFLINE=1
+#     means the sidecar only reads it (ADR-023).
+# No `:Z` on either volume: this host has no SELinux.
+
+[Unit]
+Description=stt2lrc (Rust port) — transcription web UI
+Documentation=file:///home/faiz/project/stt-to-lrc/rust/CONTAINER-RUST.md
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# The image built from Containerfile.rust: the Rust binary plus the ML sidecar.
+# Rebuild it with `podman build -f Containerfile.rust --format docker -t stt2lrc-rust .`
+Image=localhost/stt2lrc-rust:latest
+ContainerName=stt2lrc
+
+# Published on loopback only. The binary inside the container binds 0.0.0.0
+# (STT2LRC_HOST is set in the image) so the published port can reach it; this
+# host-side address is what decides who can connect from outside.
+PublishPort=127.0.0.1:8000:8000
+
+# The real work directory, same one the bare-metal CLI uses.
+Volume=/home/faiz/project/stt-to-lrc/work:/work
+# The warm model cache. Read-only: HF_HUB_OFFLINE=1 means the sidecar only reads
+# it, and a read-only mount keeps a container from corrupting 3 GB of weights.
+Volume=/home/faiz/.cache/huggingface:/models:ro
+
+[Service]
+Restart=always
+RestartSec=3
+# How long `systemctl --user stop` waits for the graceful shutdown (SIGTERM is
+# handled: the server drains, the sidecar is killed as its own process group).
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

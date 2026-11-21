@@ -269,7 +269,9 @@ is fine at lyric-file sizes.
 ## ADR-013: Seed the separator, or accept a first-run-only difference
 
 Status: accepted 2026-11-21, option (a) — seed it. Supersedes the "proposed"
-status; the options and the measurement below are unchanged.
+status; the options and the measurement below are unchanged. One inference — that
+the cross-device spread comes only from Demucs — is superseded by ADR-027; the
+decision itself is untouched.
 
 **Context.** Measured on `rust/app-fixtures/clip25.mp3`, twice per configuration:
 
@@ -988,3 +990,70 @@ generate systemd` from a running container* — the unit then records whatever f
 that container happened to have, and drifts when the image changes; a quadlet is
 the source of truth. (c) *Restart the `/tmp` smoke servers properly* — they were
 never the real thing; their work directories were empty.
+
+## ADR-027: Cross-device output differs in whisper too, not only in Demucs
+
+Status: accepted (2026-11-21)
+
+**Context.** ADR-013 measured that the separator is not device-stable, and closed
+with: "Whisper itself is stable on a fixed stem (three runs, one hash), so the
+whole spread comes from Demucs." The first clause is true — on one device. The
+second clause is what the port's own container run contradicted.
+
+Two runs of the same song differed by 88 of 91 lines, and the container job's note
+said `stem reused from cache`, so the comparison was confounded: the container had
+reused an **older** stem written on Nov 16, not one it had just made. That made it
+impossible to tell a Demucs difference from a whisper difference.
+
+**Measurement.** One stem file, `388d049f…`, copied identically into two work
+directories, so no decode and no Demucs runs in either (`stem reused from cache` in
+both logs). Then only the device differs:
+
+| Run | Device | Wall time | Output |
+| --- | --- | --- | --- |
+| container, pre-seeded stem | CPU (4 threads) | 234.6 s | 91 lines, `1367fae1` |
+| bare metal, same pre-seeded stem | CUDA | 28.4 s | 93 lines, `35286e22` |
+
+50 lines differ, and stripping the `[mm:ss.xx]` prefix still leaves 12 differences:
+
+```
+< をのみ干す夢を見たただ          > を飲み干す夢を見たただ
+< 僕は君と僕は…                   > 僕は君の僕は…
+< ご視聴                         > ご視 / 聴
+```
+
+So whisper's greedy decode itself diverges across devices: different kanji
+(`のみ`/`飲み`), a different particle (`と`/`の`), and a different token split
+(`ご視聴` as one line versus `ご視` + `聴`). This is a dependency-level property of
+CUDA versus CPU kernels, not a defect in the port — the same whisper build is used
+on both sides, and `rust/app-cases` never runs the ML stages, so no gate claims
+otherwise.
+
+**Decision.** Treat CPU and GPU as **separate output domains**, and record it rather
+than promise parity:
+
+* Each domain is internally reproducible: same stem, same device, same file. Proven
+  twice per device (CPU `42a0308c` twice on a fresh stem; and the quadlet-served
+  job `1367fae1` is byte-identical to a *separately launched* container CLI run on
+  the same pre-seeded stem — 235 s each, different processes, different work dirs).
+* Crossing domains is not reproducible and is not a bug to chase. A `.lrc` made on
+  CPU is valid and format-correct; it is just not the file the GPU would have made.
+* The stem cache is **device-contaminated by design**: it is keyed by upload digest
+  only, so a stem that the GPU separated will be silently reused by a CPU run and
+  vice versa. That is desirable for speed (a job after the other path is fast) and
+  it does not create the divergence above, which persists on an identical stem.
+
+**Consequences.** The container's ~7.3x slowdown and its different text are two
+different costs of the same choice, and both are now documented (`CONTAINER-RUST.md`)
+instead of only the timing. ADR-013's conclusion — seed `separate()` so a song is
+repeatable — still stands and is unaffected; it was a statement about *one* device.
+
+**Rejected alternatives.** (a) *Pin the container to a GPU image so both paths
+match.* No `nvidia-ctk`/CDI on this host, so it would not run here at all; and it
+would trade the container's whole reason for existing (deployability) for parity
+that `rust/app-cases` does not require. (b) *Key the stem cache by device* so the
+two can never share a stem. It would hide the divergence rather than fix it (the
+divergence survives an identical stem), and it doubles Demucs work whenever the
+same song is run through both paths. (c) *Amend ADR-013's sentence in place.* ADRs
+are never rewritten; this supersedes only that one inference, and ADR-013's decision
+is untouched.

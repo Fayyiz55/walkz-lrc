@@ -16,7 +16,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 
 ## Read first, in this order
 
-1. `DECISIONS.md` — ADR-001..024, the source of truth for every choice.
+1. `DECISIONS.md` — ADR-001..027, the source of truth for every choice.
 2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
 3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
 4. `research/` — read a topic before porting any unit it covers.
@@ -52,6 +52,9 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 022 | The lift is applied by hand, because `app lift` would rewrite the router |
 | 023 | `Containerfile.rust` ships with `/models` as a volume, and a cold volume is a documented first-run step |
 | 024 | The mutation audit measures both gates, and the real score is 16/16 |
+| 025 | The server binds loopback by default; the container overrides it |
+| 026 | The canonical server runs as a Podman quadlet, on the CPU image |
+| 027 | CPU and GPU are separate output domains — whisper diverges too, not only Demucs |
 
 ## Units
 
@@ -99,6 +102,22 @@ Three recordings, all green, all replayable from the tree:
 halves need different `run` commands, so both live as
 `rust/app-cases/rust-anything.{cli,http}.json` and `replay.sh` swaps the live
 config in before each half.
+
+**Pass `--build` to gate the Rust binary.** Without it the script uses the config as
+committed, and the HTTP half's `run` is `rust/app-fixtures/serve.sh`, which starts the
+*Python* app. A run that omits `--build` passes 284/284 against the original and proves
+nothing about the port — it happened during this work, and the giveaway is one line in
+the report:
+
+```
+Build: `rust/app-fixtures/serve.sh`
+Fallback rate: not reported by this build
+```
+
+A real port run says `Build: rust/app/target/release/stt2lrc` and
+`Fallback rate: 0.0% (0/284)`. Both halves also need port 8000 free, so stop the
+quadlet first (`systemctl --user stop stt2lrc.service`) — the HTTP half starts its own
+server there.
 
 The unit recordings carry three known blind spots, all documented in
 `recording/README.md`: a slots dataclass encodes as a type name (ADR-015), a
@@ -169,12 +188,13 @@ A plain Rust binary can call `align` natively through the `Sound` trait, checked
 building an out-of-tree binary against the crate — so wiring `align` does not need
 Python in the process, only the client for `to_romaji`.
 
-**Next** — the cutover (`rust/cutover.sh`, dry run clean) and the Rust container image,
-which is built and verified (`Containerfile.rust` + `.containerignore` at the repo root):
-2.24 GB, healthy, both halves answering, a recorded `.lrc` reproduced byte for byte, and a
-full song transcribed end to end (ADR-023 has the cold-`/models` trap). The lift's
-substance is done by hand and recorded as ADR-022: the kill switch and `reqwest` are gone,
-the binary links no PyO3, and `rust/app/tests/app_cases.rs` runs the recorded CLI cases
-under `cargo test`. The one open gate item is ADR-020: eight more `align` cases to take
-its mutation audit, which ADR-024 closed at 16/16 (ADR-020's 9/17 measured only one of
-the crate's two gates). See `HANDOFF.md` for the resumable state.
+**Next** — done, and the app runs as a service. The cutover (`rust/cutover.sh`) and the
+Rust container image are built and verified (`Containerfile.rust` + `.containerignore` at
+the repo root): 2.24 GB, healthy, both halves answering, a recorded `.lrc` reproduced
+byte for byte, and a full song transcribed end to end (ADR-023 has the cold-`/models`
+trap). The lift's substance is done by hand and recorded as ADR-022: the kill switch and
+`reqwest` are gone, the binary links no PyO3, and `rust/app/tests/app_cases.rs` runs the
+recorded CLI cases under `cargo test`. ADR-024 closed ADR-020 at 16/16 (the 9/17 had
+measured only one of the crate's two gates). The running service is the quadlet
+`~/.config/containers/systemd/stt2lrc.container` (ADR-026), published on loopback only
+(ADR-025). See `HANDOFF.md` for the resumable state.

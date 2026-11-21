@@ -12,8 +12,8 @@ text ops (ADR-019).
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| CLI | `./rust/app-cases/replay.sh` | **253/253**, 0% fallback |
-| HTTP | `./rust/app-cases/replay.sh` | **284/284**, **fallback rate 0.0%** |
+| CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
+| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **284/284**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
@@ -102,12 +102,16 @@ stack — only the sidecar's venv.
    a file `cmp`-identical to the recording, so step 5 works as printed.
    What is left is only the human part — `install -m755 ... /usr/local/bin/stt2lrc`,
    and the image rebuild (done; see 3).
-3. **The Rust image — built and run.** `Containerfile.rust` and `.containerignore` are
-   at the repo root, so cutover step 4's commands work as printed. Verified on this
-   machine: 2.24 GB, `Up (healthy)`, `/api/health` and `/` answer, a `--romaji` run
-   reproduces the recorded `.lrc` byte for byte, and a full `samples/m2-ja` song
-   transcribes end to end. The one operational trap is the cold `/models` volume
-   (ADR-023) — `rust/CONTAINER-RUST.md` has the fix.
+3. **The Rust image — built and run, and now the way it runs.** `Containerfile.rust`
+   and `.containerignore` are at the repo root. Verified on this machine: 2.24 GB,
+   `Up (healthy)`, `/api/health` and `/` answer, a `--romaji` run reproduces the
+   recorded `.lrc` byte for byte, and a full `samples/m2-ja` song transcribes end to
+   end. It now runs as the quadlet `~/.config/containers/systemd/stt2lrc.container`
+   (ADR-026), published on `127.0.0.1:8000` only, restarting on boot and failure. The
+   one operational trap is the cold `/models` volume (ADR-023); the quadlet sidesteps
+   it by mounting the host's warm Hugging Face cache read-only. Measured cost of the
+   CPU image on this GPU machine: 370 s vs 50 s for the same song (ADR-026,
+   `CONTAINER-RUST.md`).
 4. **ADR-020 is closed by ADR-024** — 16/16 caught, 0 survivors, after measuring the
    crate's own tests alongside the adapter corpus and adding three cases recorded from
    the Python original (a gap-vs-substitution sheet, a two-cluster sheet, and a sheet of
@@ -243,6 +247,12 @@ These are the ones a resuming session would otherwise rediscover.
 - **The fallback log is read as a line count.** A build prints `0/284 … match` only
   if it created the log and wrote nothing, so `report_fallbacks()` must run before
   the listener. Deleting it would make the next regression silently uncounted.
+- **`replay.sh` without `--build` gates the Python app, not the port.** The HTTP half's
+  `run` in `rust-anything.http.json` is `rust/app-fixtures/serve.sh`, which starts
+  uvicorn. Such a run passes 284/284 and proves nothing; the tell is
+  `Build: rust/app-fixtures/serve.sh` and `Fallback rate: not reported by this
+  build` in `replay-report.md`. Always pass
+  `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 283/284 until re-recorded.
 - Building the PyO3 `.so` for a Python-side check needs a manual copy:
