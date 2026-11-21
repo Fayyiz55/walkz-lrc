@@ -313,7 +313,10 @@ pub fn py_name(path: &Path) -> String {
         }
         parts.push(part);
     }
-    parts.last().map(|part| (*part).to_string()).unwrap_or_default()
+    parts
+        .last()
+        .map(|part| (*part).to_string())
+        .unwrap_or_default()
 }
 
 /// Python's `str.isspace()`, and so what `.strip()` removes.
@@ -395,9 +398,7 @@ pub fn round(value: f64, digits: usize) -> f64 {
     if !value.is_finite() {
         return value;
     }
-    format!("{value:.digits$}")
-        .parse::<f64>()
-        .unwrap_or(value)
+    format!("{value:.digits$}").parse::<f64>().unwrap_or(value)
 }
 
 /// An opaque 12-hex-character job id.
@@ -434,8 +435,8 @@ fn random_bytes(count: usize) -> Vec<u8> {
 /// Port of `_digest` (`src/stt2lrc/jobs.py:419`). A path is not the key, so a moved
 /// file still hits the cache and an edited one does not.
 pub fn digest(path: &Path) -> Result<String, JobError> {
-    use std::io::Read;
     use sha2::Digest;
+    use std::io::Read;
     let mut hasher = sha2::Sha256::new();
     let mut file = std::fs::File::open(path)
         .map_err(|error| JobError(format!("could not read {}: {error}", path.display())))?;
@@ -516,8 +517,7 @@ pub fn latin_ratio(text: &str) -> f64 {
 /// `json.dumps(job.as_dict(), ensure_ascii=False, indent=2)`, which is what `dump`
 /// and `--keep-rows` write.
 pub fn dump(job: &Job) -> String {
-    serde_json::to_string_pretty(&job.as_dict(true))
-        .unwrap_or_else(|_| "{}".to_string())
+    serde_json::to_string_pretty(&job.as_dict(true)).unwrap_or_else(|_| "{}".to_string())
 }
 
 pub mod engine;
@@ -560,8 +560,7 @@ pub trait Text: Send + Sync {
     /// `split_pairs`, with the source's default threshold.
     fn split_pairs(&self, lines: &[String]) -> Result<Vec<(String, Option<String>)>, String>;
     /// `fill`, with `replace` deciding what happens to a twin already present.
-    fn fill(&self, lines: &[(String, f64)], replace: bool)
-    -> Result<Vec<(String, f64)>, String>;
+    fn fill(&self, lines: &[(String, f64)], replace: bool) -> Result<Vec<(String, f64)>, String>;
     /// `lrc.read`: the lines of a `.lrc`.
     fn read_lrc(&self, path: &Path) -> Result<Vec<Line>, String>;
     /// `lyrics.parse_path`.

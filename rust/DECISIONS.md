@@ -763,3 +763,47 @@ whole checklist passes, and its checklist includes the stripped-crate build, so 
 repair would be applied to a tree whose gate no longer runs.
 (c) *Strip the units but keep `python/` as a prebuilt artifact.* Then the gate loads
 a stale `.so` unrelated to the `port.rs` it claims to test — worse than no gate.
+
+## ADR-023: `Containerfile.rust` ships with `/models` as a volume, and a cold volume is a documented first-run step
+
+**Status.** Accepted, after building and running the image end to end.
+
+**Context.** The image mounts `/models` as a volume and sets `HF_HOME`/`TORCH_HOME` to it,
+so a rebuild does not re-download the weights (ADR-008's shared layout). The sidecar then
+sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` before importing torch
+(`protocol.py:configure_libraries`), because on a warm machine the two weight sets are
+already cached and the offline path is faster and silent.
+
+Those two choices are each right and together produce a bad first run: a fresh volume has
+nothing in it, the sidecar refuses to fetch, and the job dies with
+
+```
+LocalEntryNotFoundError: Cannot find an appropriate cached snapshot folder ...
+outgoing traffic has been disabled
+```
+
+which names neither the mount nor the offline switch. Measured on this machine with a
+fresh `/models`: exit 2, no `.lrc`, after Demucs had already run.
+
+**Decision.** Keep both. The image is CPU-by-default and the model cache is a volume
+because 3.0 GB does not belong in a layer, and a sidecar that phones the Hub on every load
+is the wrong default for the case that matters (a warm machine serving requests). What
+changes is the documentation and the recipe: `rust/CONTAINER-RUST.md` carries the
+first-run section, the `-e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0` command that
+populates the volume, and the two-line error so it is greppable. `cutover.sh`'s step 4
+points at the same file.
+
+**Consequences.**
+
+* A first run on a cold volume still fails, by design, but no longer silently: the
+  failure is documented with its exact text and the one-command fix.
+* A warm run is offline, silent and fast — the property the switch was added for.
+* Seeding `/models` from a warm machine works unchanged, because the layout is HF's own
+  and ADR-008 keeps it identical between the Python and Rust stacks.
+
+**Rejected alternatives.** (a) *Default `HF_HUB_OFFLINE=0`.* Every start-up on a warm
+machine would then take a Hub round trip, and an air-gapped deployment would break in a
+different way. (b) *Bake the weights into the image.* 3 GB per layer, re-downloaded on
+every rebuild, and the volume exists precisely to avoid that. (c) *Download the weights at
+build time into `/models`.* A build step that reaches the network and writes into a volume
+populated at run time does nothing: the volume shadows it.

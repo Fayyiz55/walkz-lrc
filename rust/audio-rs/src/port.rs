@@ -185,7 +185,9 @@ pub fn decode(name: &str, source: &str, target: &str) -> Result<String, DecodeEr
 
     // `returncode != 0 or not exists() or st_size < 1024`. The size check is not
     // paranoia: a failed decode leaves a file that passes `exists()`.
-    let size = std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0);
+    let size = std::fs::metadata(target)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
     if !output.status.success() || size < MIN_OUTPUT_BYTES {
         let _ = std::fs::remove_file(target);
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -201,7 +203,9 @@ pub fn decode(name: &str, source: &str, target: &str) -> Result<String, DecodeEr
 pub fn preview(name: &str, source: &str, target: &str) -> Result<String, DecodeError> {
     // An existing destination above the floor is returned untouched: no probe, no
     // transcode. `preview_existing_fields` is the case that pins this.
-    let existing = std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0);
+    let existing = std::fs::metadata(target)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
     if existing > MIN_OUTPUT_BYTES {
         return Ok(target.to_string());
     }
@@ -247,7 +251,9 @@ pub fn preview(name: &str, source: &str, target: &str) -> Result<String, DecodeE
         .output()
         .map_err(|error| DecodeError(format!("ffmpeg could not run: {error}")))?;
 
-    let size = std::fs::metadata(target).map(|meta| meta.len()).unwrap_or(0);
+    let size = std::fs::metadata(target)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
     if !output.status.success() || size < MIN_OUTPUT_BYTES {
         let _ = std::fs::remove_file(target);
         let stderr = String::from_utf8_lossy(&output.stderr);

@@ -107,9 +107,11 @@ Observed:
 * A `--romaji` run inside the container reproduces the recorded
   `rust/app-cases/romaji-missing-twins.out/out.lrc` **byte for byte** (md5
   `eb6ec4aa04f7cc1d30d9849be77e4906`).
-* The sidecar spawns and works in the container: a full `samples/m2-ja` job runs Demucs
-  at 300% CPU on the four threads `OMP_NUM_THREADS=4` asks for, then downloads the
-  whisper weights, then transcribes and aligns.
+* The sidecar spawns and works in the container: a full `samples/m2-ja` song runs Demucs
+  at 300% CPU on the four threads `OMP_NUM_THREADS=4` asks for, downloads the 3.0 GB
+  whisper weights, and finishes with `92 lines -> /tmp/song.lrc`, exit 0. The `.lrc` is
+  UTF-8, `[mm:ss.xx]`, and has no trailing newline — the format contract, checked on
+  the bytes (`tail -c 20 | od -c`) rather than by eye.
 * On a fresh `/models` volume the first job fails with `LocalEntryNotFoundError` because
   the sidecar forces offline mode — see the section above. That is expected behaviour of
   a warm-machine design meeting a cold volume, not an image defect, but it is not

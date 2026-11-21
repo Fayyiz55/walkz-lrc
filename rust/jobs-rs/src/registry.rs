@@ -31,7 +31,9 @@ use crate::{Job, JobError};
 /// panics mid-publish leaves the data in a state the next reader can still read:
 /// this table holds values, never an invariant across two of them.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 struct Table {
@@ -86,8 +88,7 @@ impl Registry {
 
     /// One job, cloned.
     pub fn get(&self, job_id: &str) -> Option<Job> {
-        self.handle(job_id)
-            .map(|job| lock(&job).clone())
+        self.handle(job_id).map(|job| lock(&job).clone())
     }
 
     /// The job's slot, for a caller that wants to publish into it.
@@ -217,8 +218,14 @@ mod tests {
         let (a, b) = (first.id.clone(), second.id.clone());
         registry.submit(first);
         registry.submit(second);
-        assert_eq!(registry.pop().map(|job| job.id).as_deref(), Some(a.as_str()));
-        assert_eq!(registry.pop().map(|job| job.id).as_deref(), Some(b.as_str()));
+        assert_eq!(
+            registry.pop().map(|job| job.id).as_deref(),
+            Some(a.as_str())
+        );
+        assert_eq!(
+            registry.pop().map(|job| job.id).as_deref(),
+            Some(b.as_str())
+        );
         assert!(registry.pop().is_none());
     }
 

@@ -28,7 +28,7 @@ use lrc_rs::port::{self as lrc, Line};
 use crate::registry::Registry;
 use crate::{
     CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, Gpu, Job, JobError, MIN_STEM_BYTES, Mode, SpokenWord,
-    Stage, Text, TextSound, lead_in, latin_ratio,
+    Stage, Text, TextSound, latin_ratio, lead_in,
 };
 
 /// One placed word, as `align` reads it.
@@ -142,13 +142,7 @@ impl<'a> Engine<'a> {
         text: &'a dyn Text,
         cache_cap_gb: f64,
     ) -> Result<Self, JobError> {
-        Self::build(
-            workdir,
-            gpu,
-            text,
-            cache_cap_gb,
-            Arc::new(Registry::new()),
-        )
+        Self::build(workdir, gpu, text, cache_cap_gb, Arc::new(Registry::new()))
     }
 
     fn build(
@@ -322,7 +316,8 @@ impl<'a> Engine<'a> {
         }
         if japanese == 0 {
             return Err(JobError(
-                "no Japanese lines were found in that file, so there is no romaji to add".to_string(),
+                "no Japanese lines were found in that file, so there is no romaji to add"
+                    .to_string(),
             ));
         }
 
@@ -390,7 +385,9 @@ impl<'a> Engine<'a> {
             .ok_or_else(|| JobError("this mode needs a song".to_string()))?;
         let key = crate::digest(&source)?;
         let cached = self.cache_dir.join(&key[..2]).join(format!("{key}.wav"));
-        let size = std::fs::metadata(&cached).map(|meta| meta.len()).unwrap_or(0);
+        let size = std::fs::metadata(&cached)
+            .map(|meta| meta.len())
+            .unwrap_or(0);
         if size > MIN_STEM_BYTES {
             job.note = "stem reused from cache".to_string();
             return Ok(cached);
@@ -604,7 +601,10 @@ fn collect_wavs(dir: &Path, out: &mut Vec<(std::time::SystemTime, PathBuf, u64)>
         let Ok(meta) = entry.metadata() else { continue };
         if meta.is_dir() {
             collect_wavs(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "wav" && meta.is_file()) {
+        } else if path
+            .extension()
+            .is_some_and(|ext| ext == "wav" && meta.is_file())
+        {
             let stamp = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
             out.push((stamp, path, meta.len()));
         }
@@ -646,7 +646,9 @@ fn tempdir(workdir: &Path) -> Result<PathBuf, JobError> {
             }
         }
     }
-    Err(JobError("could not find a free work directory name".to_string()))
+    Err(JobError(
+        "could not find a free work directory name".to_string(),
+    ))
 }
 
 /// `f"{value:.0%}"`, which Python formats as a rounded whole percent.

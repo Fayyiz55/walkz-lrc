@@ -79,9 +79,10 @@ pin behaviour that no framework reproduces by accident. What is now in `rust/app
 data. Only a transcription of `_internal_write` reproduces both. It is diffed against
 the real parser on 687 fuzzed bodies; if it is ever edited, re-run that comparison.
 
-**The proxy is gone** (ADR-021). `original.rs` now holds only the fallback-log
-handshake and the shutdown handler. Nothing spawns, imports or forwards to Python
-from the server, so `CONTAINER-RUST.md` no longer carries `src/` or the web stack.
+**The proxy is gone** (ADR-021). `original.rs` is now `lifecycle.rs` and holds only the
+fallback-log handshake and the shutdown handler. Nothing spawns, imports or forwards to
+Python from the server, so `Containerfile.rust` carries neither `src/` nor the web
+stack — only the sidecar's venv.
 
 ## What to do next
 
@@ -95,9 +96,13 @@ from the server, so `CONTAINER-RUST.md` no longer carries `src/` or the web stac
    under `cargo test`. Do not re-run `app lift`.
 2. **Cut over** — `sh rust/cutover.sh` (it checks prerequisites, proves the CLI on a
    recorded case, proves the server on 8000, then prints the two steps only a human
-   can take). Dry run with `--yes`.
-3. **The Rust image** — `rust/CONTAINER-RUST.md`; save its block as
-   `Containerfile.rust` and build with `podman build -f Containerfile.rust .`.
+   can take). Dry run with `--yes`. The dry run is clean as of this writing.
+3. **The Rust image — built and run.** `Containerfile.rust` and `.containerignore` are
+   at the repo root, so cutover step 4's commands work as printed. Verified on this
+   machine: 2.24 GB, `Up (healthy)`, `/api/health` and `/` answer, a `--romaji` run
+   reproduces the recorded `.lrc` byte for byte, and a full `samples/m2-ja` song
+   transcribes end to end. The one operational trap is the cold `/models` volume
+   (ADR-023) — `rust/CONTAINER-RUST.md` has the fix.
 4. **Close ADR-020** — eight new `align` cases for the surviving mutations. That is a
    recording job, deliberately not done here: a recording made to fit the port would
    prove nothing about it.

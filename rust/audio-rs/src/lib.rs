@@ -46,7 +46,12 @@ use pynum::Num;
 // of its own and re-raises CPython's for the rest, so there is no `TypeName:
 // message` string to split.
 
-create_exception!(_native, DecodeError, PyRuntimeError, "The input is not decodable audio, or is outside the supported range.");
+create_exception!(
+    _native,
+    DecodeError,
+    PyRuntimeError,
+    "The input is not decodable audio, or is outside the supported range."
+);
 
 impl From<port::DecodeError> for PyErr {
     /// The port's error is this unit's error, so it crosses as its own type rather
@@ -76,13 +81,7 @@ pub struct AudioInfo {
 impl AudioInfo {
     #[new]
     #[pyo3(signature = (duration, sample_rate, channels, codec, has_cover))]
-    fn new(
-        duration: f64,
-        sample_rate: i64,
-        channels: i64,
-        codec: String,
-        has_cover: bool,
-    ) -> Self {
+    fn new(duration: f64, sample_rate: i64, channels: i64, codec: String, has_cover: bool) -> Self {
         Self {
             duration,
             sample_rate,
@@ -199,10 +198,10 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("PREVIEW_BITRATE", port::PREVIEW_BITRATE)?;
     m.add("SAMPLE_RATE", port::SAMPLE_RATE)?;
     m.add("MAX_SECONDS", port::MAX_SECONDS)?;
-    m.add("PLAYABLE_CODECS", PyList::new(m.py(), port::PLAYABLE_CODECS)?)?;
     m.add(
-        "AUDIO_SUFFIXES",
-        PyList::new(m.py(), port::AUDIO_SUFFIXES)?,
+        "PLAYABLE_CODECS",
+        PyList::new(m.py(), port::PLAYABLE_CODECS)?,
     )?;
+    m.add("AUDIO_SUFFIXES", PyList::new(m.py(), port::AUDIO_SUFFIXES)?)?;
     Ok(())
 }
