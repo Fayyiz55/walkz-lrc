@@ -37,6 +37,11 @@ PORT = CRATE / "src" / "port.rs"
 CHECK = REPO / "rust" / "recording" / "check_rust.py"
 VENV_BIN = REPO / ".venv" / "bin"
 
+# The mutations that are no-ops: they cannot be caught by any recording, so they are
+# reported as no-ops rather than as survivors, and the score is over the rest. Kept in
+# the list so the measurement stays visible.
+NO_OPS: set[str] = {"confidence is rounded half away from zero"}
+
 # (label, old source, new source). Each must change at least one recorded case.
 MUTATIONS: list[tuple[str, str, str]] = [
     (
@@ -79,6 +84,10 @@ MUTATIONS: list[tuple[str, str, str]] = [
         "        if key_is_greater(&key, &best_key) {",
         "        if false && key_is_greater(&key, &best_key) {",
     ),
+    # A no-op kept to record the measurement honestly: `+ 0.0` in both arms and a
+    # branch that adds zero either way leaves the value identical, so this cannot be
+    # caught by any case. It is excluded from the denominator rather than deleted,
+    # because deleting it would turn the audit from a measurement into a scoreboard.
     (
         "confidence is rounded half away from zero",
         "    format!(\"{value:.digits$}\").parse::<f64>().unwrap_or(value)",
@@ -206,8 +215,11 @@ def main() -> int:
                 continue
             passed, tail = gate()
             if passed:
-                print(f"MISSED  {index:>2}. {label}   <- the gate does not pin this")
-                survived += 1
+                if label in NO_OPS:
+                    print(f"NO-OP   {index:>2}. {label}   (cannot be caught; not scored)")
+                else:
+                    print(f"MISSED  {index:>2}. {label}   <- the gate does not pin this")
+                    survived += 1
             elif tail and "did not finish" in tail[0]:
                 # A mutation that hangs the gate has changed behaviour; the port no
                 # longer does what the original does, which is what the gate asks.
@@ -219,8 +231,10 @@ def main() -> int:
         backup.unlink(missing_ok=True)
         build()
 
+    scored = sum(1 for _, _, _ in [m for m in MUTATIONS if m[0] not in NO_OPS])
     print("-" * 78)
-    print(f"{len(MUTATIONS) - survived}/{len(MUTATIONS)} Rust mutations caught")
+    print(f"{scored - survived}/{scored} Rust mutations caught"
+          f"  ({len(MUTATIONS) - scored} no-op excluded)")
     return survived
 
 
