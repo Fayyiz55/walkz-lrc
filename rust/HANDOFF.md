@@ -55,9 +55,16 @@ resuming session does not rediscover them.
 - **`autojunk` is inverted between call sites**: `align.py:447` passes
   `autojunk=False`, `romaji.py:217` uses the default `True`. Past 200 characters
   the ratio collapses 0.95 → 0.05. ADR-014 says copy it, do not fix it.
-- **`100vw` is a latent bug** in `web/index.html`: headless Chrome gives overlay
-  scrollbars so overflow probes pass, but a classic 15px scrollbar would add
-  horizontal scroll. The glass bar uses `width: 100%` deliberately.
+- **`100vw` was a real bug** in `web/index.html:1131`, now fixed. The Sakuga
+  overlay was `width:100vw;height:100vh` while `size()` gives the bitmap
+  `innerWidth × innerHeight`; on a classic 15px scrollbar the CSS box is 15px
+  wider than the bitmap and every effect is scaled non-uniformly. Headless Chrome
+  gives overlay scrollbars, so overflow probes passed and hid it. The glass bar
+  uses `width: 100%` for the same reason.
+- **A recording can be sharp on one rule and blind on the next**, and only a
+  mutation audit shows which. `rust/recording/mutation_audit.py` found that
+  dropping `parse_text`'s CR normalisation welded two lyric lines into one with
+  no case objecting; ADR-016 has the method and the two holes it closed.
 - The Sakuga canvas overlay is `position: fixed; z-index: 2147483000`, so it paints
   **over** the glass bar. Its `paintedBoxes()`/`emptySpot()` use absolute page
   rects, so the sticky bar shifted lettering placement and that was not re-verified

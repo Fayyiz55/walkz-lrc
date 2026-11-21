@@ -203,6 +203,18 @@ ALIGN = [
         ["ああああああああああ", "ああああああああああ"],
         {"lead_in": 0.0},
     ),
+    # Must be hand-authored, not derived: `tests/test_align.py` has the same case,
+    # but `record` writes its `Word` arguments as `{"$repr": "Word"}` (the
+    # dataclass has no `__dict__`), so the derived copy is unusable — every
+    # `$object` is missing and the adapter rejects it. This is the only case that
+    # reaches `_map_with_blocks`, and so the only thing gating its `autojunk=False`
+    # (ADR-014). `len(asr) * len(lyric)` must stay above `align.MAX_DP_CELLS`.
+    (
+        [word(token, i * 0.22, i * 0.22 + 0.2)
+         for i, token in enumerate(("la li " * 700 + "matte wakatte yo " * 200).split())],
+        ["la li"] * 500 + ["matte wakatte yo"] * 150,
+        {"lead_in": 0.0},
+    ),
 ]
 
 BUILD_LINES = [
@@ -279,10 +291,23 @@ PARSE_TEXT = [
 
 def write_jsonl(name: str, cases: list[dict]) -> None:
     path = HERE / name
+    # De-duplicate by content, keeping the first occurrence. A derived case and a
+    # hand-authored one can describe the same call (the long-song fallback case
+    # arrives both ways), and recording it twice only doubles the replay time.
+    seen: set[str] = set()
+    unique: list[dict] = []
+    for case in cases:
+        key = json.dumps(case, sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(case)
     path.write_text(
-        "\n".join(json.dumps(c, ensure_ascii=False) for c in cases) + "\n", "utf-8"
+        "\n".join(json.dumps(c, ensure_ascii=False) for c in unique) + "\n", "utf-8"
     )
-    print(f"{len(cases):5d} cases -> rust/recording/{name}")
+    dropped = len(cases) - len(unique)
+    note = f" ({dropped} duplicate{'s' if dropped != 1 else ''} dropped)" if dropped else ""
+    print(f"{len(unique):5d} cases -> rust/recording/{name}{note}")
 
 
 def main() -> int:

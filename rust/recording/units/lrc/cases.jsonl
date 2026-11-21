@@ -673,6 +673,10 @@
 {"fn": "format_timestamp", "args": [{"$float": "0.0"}], "ok": "[00:00.00]"}
 {"fn": "format_timestamp", "args": [0.004], "ok": "[00:00.00]"}
 {"fn": "format_timestamp", "args": [0.005], "ok": "[00:00.01]"}
+{"fn": "format_timestamp", "args": [0.125], "ok": "[00:00.13]"}
+{"fn": "format_timestamp", "args": [0.625], "ok": "[00:00.63]"}
+{"fn": "format_timestamp", "args": [2.625], "ok": "[00:02.63]"}
+{"fn": "format_timestamp", "args": [10.125], "ok": "[00:10.13]"}
 {"fn": "format_timestamp", "args": [2.4], "ok": "[00:02.40]"}
 {"fn": "format_timestamp", "args": [3.44], "ok": "[00:03.44]"}
 {"fn": "format_timestamp", "args": [59.994], "ok": "[00:59.99]"}

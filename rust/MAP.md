@@ -43,6 +43,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 013 | Demucs seeding (**proposed — needs an answer at Checkpoint 0**) |
 | 014 | `autojunk` differs between `align` and `romaji`; copy it, do not fix it |
 | 015 | Dataclass results are recorded through a plain-data adapter |
+| 016 | Gate strength is proven by a mutation audit; Checkpoint 0 stands |
 
 ## Units
 

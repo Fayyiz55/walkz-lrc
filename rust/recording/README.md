@@ -136,3 +136,48 @@ rust-anything diff /tmp/u/lrc    # this unit's Rust port against its recording
 - Generated arguments are synthetic: unmatchable strings, absurd times, `NaN`. They
   catch crashes and type errors, not musical correctness. The CLI and HTTP cases in
   `rust/app-cases/` are what gate real behaviour end to end.
+
+## Does the gate have teeth? (`mutation_audit.py`)
+
+A recording only proves something if a *wrong* implementation fails it. Every
+hole found so far was found by hand — `$repr` results, `audio.preview`'s
+short-circuit, a recording made without `fugashi` — so the question "is this
+gate actually sharp?" is asked mechanically:
+
+```sh
+.venv/bin/python rust/recording/mutation_audit.py            # all mutations
+.venv/bin/python rust/recording/mutation_audit.py --list     # names only
+.venv/bin/python rust/recording/mutation_audit.py lead_in    # one, by substring
+```
+
+It copies `src/` to a scratch tree, applies one small, plausible porting mistake,
+and replays the affected recordings against the mutant. A mutation that nothing
+catches is a hole, and the exit code is the number of holes.
+
+Two rules make the result honest, and both were learned the hard way:
+
+1. **A baseline runs first.** The unmutated original must reproduce every case
+   exactly, or "caught" could just mean the harness is broken. This caught three
+   bugs in the audit itself (float encodings, `NaN != NaN`, `$bytes`), each of
+   which had shown a false 100% catch rate.
+2. **`$repr` cases are excluded.** A case whose result holds the *type name* says
+   nothing about the value, so it is neither reproduced nor caught. `lines` is
+   75% such cases and `align` 32% — which is precisely why `adapters/` exists.
+   The baseline prints how many it dropped per recording.
+
+Point a mutation at every recording that must catch it, not just one. The `lrc`
+rounding mutation originally read as MISSED because it was aimed at `adapters`:
+`format_timestamp` returns `str`, so the `lrc` unit recording is what gates it.
+
+### Holes it has found
+
+| Found | Fix |
+| --- | --- |
+| `lyrics.parse_text` normalised CRLF but the recording had no lone-CR case, so dropping the `.replace("\r", "\n")` welded two lyric lines into one and nothing noticed | `tests/test_lyrics.py::test_lone_cr_is_a_line_break_not_whitespace`; the recording is now 345 cases |
+| `lrc._centiseconds` half-up rounding — `0.125` → `13` vs `int(round())` → `12` — looked uncaught when the mutation was aimed at the wrong recording | mutation re-aimed at `lrc`; the recording had no exact half-centisecond, so `tests/test_lrc.py` now pins `0.125`/`0.625`/`2.625`/`10.125` and it is caught by 5 cases instead of 1 |
+| **ADR-014 was ungated.** `align` passes `autojunk=False`, `romaji` uses the default `True`; flipping either passed every gate. The longest `romaji` argument was 48 chars (the cutoff is 200) and the largest `align` case was 28,560 DP cells against a 12,000,000 switch to the block fallback | one targeted case each: `tests/test_romaji.py::test_autojunk_is_on_here_and_off_in_align` and `tests/test_align.py::test_long_song_uses_the_block_fallback_with_autojunk_off`, the latter reaching `_map_with_blocks` on purpose |
+
+That last row is the one to remember. A recording is only as sharp as its
+arguments: 1,406 `romaji` cases gated nothing at all about the single most
+important decision in the port, because none of them was long enough to reach the
+code path where it matters.

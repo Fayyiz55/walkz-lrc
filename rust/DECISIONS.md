@@ -386,3 +386,70 @@ the tree copy drifted.
 but it is a change to a released tool outside this repo, and the adapter is
 self-contained, versionable with the recordings, and does not make the port depend
 on a patched binary.
+
+---
+
+## ADR-016: The Phase 0 gate is justified by a mutation audit, not by the adapter
+
+Status: accepted (2026-11-21)
+
+**Context.** ADR-015 gates `align`, `lines`, `lrc` and `audio` through
+`rust/recording/adapters.py`, a layer written by hand rather than by
+`rust-anything`'s own recorder. Checkpoint 0 asked whether that arrangement is
+strong enough to start Wave A, or whether it is self-referential: a gate that
+only proves the port returns *something* the adapter can read would justify
+nothing, because the four hardest units sit behind it.
+
+The objection is fair in principle. It was answered by measurement, not argument.
+
+**Decision.** The gate is accepted as sufficient for Wave A, on three properties
+that are now checked rather than asserted:
+
+1. **The adapter does not stand between the port and the behaviour.** Each wrapper
+   forwards its arguments unchanged and converts only the result, so a trap
+   argument still raises the *original's* exception and the recorded error text is
+   the original's. Every recorded case therefore names real behaviour, not
+   adapter behaviour.
+2. **A wrong port fails the gate.** `rust/recording/mutation_audit.py` applies one
+   plausible porting mistake at a time to the Python original and replays the
+   recordings against the mutant. Eleven mutations, each caught; the ones aimed at
+   `lines` are caught by tens of cases, not by one.
+3. **The measurement is controlled.** A baseline runs the *unmutated* original
+   first, and cases whose recorded result is only `{"$repr": ...}` are excluded
+   and counted. Without the baseline, three bugs in the audit itself had produced
+   a false 100% catch rate; without the exclusion, `lines` would have scored on
+   242 vacuous cases (75% of that recording).
+
+The audit found four real holes, all now closed:
+
+- `lyrics.parse_text` had no case where a lone CR breaks a line, so dropping the
+  normalisation welded two lyric lines into one and nothing objected.
+- The `lrc` half-up rounding check had been aimed at `adapters`, when
+  `format_timestamp` returns `str` and is gated by `lrc`. The recording also held
+  no exact half-centisecond value, so the mutation was caught by 1 case in 1,585
+  even once aimed correctly; the suite now pins `0.125`/`0.625`/`2.625`/`10.125`.
+- **ADR-014 was entirely ungated.** `align` passes `autojunk=False` and `romaji`
+  uses the default `True`, and nothing exercised the difference: `autojunk` only
+  matters past 200 elements, and the longest argument in the whole `romaji`
+  recording was 48 characters while the largest `align` case was 28,560 DP cells
+  against a 12,000,000 switch-over to the block fallback. Flipping either one
+  passed every gate. Both are now pinned by a targeted test each, and the `align`
+  case reaches `_map_with_blocks` on purpose.
+- `lines.collapse_repeats`'s off-by-one is caught by only 5 of 692 cases, and the
+  `0.0` floor drop by 56 — thin but real.
+
+**Consequences.** Checkpoint 0 stands, but with a named caveat: the gate is
+strongest where a mutation is caught by tens of cases and weakest where it is
+caught by one. The audit is a standing check, not a one-off — add a mutation
+whenever a unit's subtlest rule is identified, and re-run it after any change to
+`src/` or to an adapter. The ADR-014 finding is the reason: the most important
+decision in the port had no case behind it at all, and only a mutation exposed
+that. Treat a `caught 1/N` line as a signal to write a sharper case, not as
+proof.
+
+**Rejected alternatives.** (a) Trust the adapter on inspection — this is the
+objection being answered, and inspection missed the CR hole. (b) Record every
+unit twice, once raw and once adapted — doubles the recordings and still leaves
+the `$repr` cases vacuous without the exclusion rule. (c) Require a Rust port of
+one unit before trusting the gate — circular: the port's own failures would be
+indistinguishable from gate failures until both are trustworthy.
