@@ -31,7 +31,7 @@ mod multipart;
 mod pyjson;
 mod units;
 
-use std::net::SocketAddr;
+use std::net::ToSocketAddrs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -43,6 +43,11 @@ use crate::backend::SidecarBackend;
 
 /// `Containerfile` binds 8000, and that is the port a container has to answer on.
 const DEFAULT_PORT: u16 = 8000;
+/// Loopback by default, which is what `uvicorn` does without `--host` — the way the
+/// README starts the Python app. The container is the exception and says so:
+/// `Containerfile.rust` sets `STT2LRC_HOST=0.0.0.0`, because a published port
+/// (`-p 8000:8000`) cannot reach a process bound to the container's own loopback.
+const DEFAULT_HOST: &str = "127.0.0.1";
 /// `api.py`: `int(os.environ.get("STT2LRC_MAX_UPLOAD_MB", "80"))`.
 const DEFAULT_MAX_UPLOAD_MB: u64 = 80;
 
@@ -73,6 +78,26 @@ async fn main() {
         .ok()
         .and_then(|value| value.parse().ok())
         .unwrap_or(DEFAULT_PORT);
+    // Unset and empty both mean "the default". A value that does not resolve is a
+    // start-up failure rather than a silent fallback, because binding somewhere the
+    // operator did not ask for is how a service ends up exposed by accident.
+    let host: String = std::env::var("STT2LRC_HOST")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| DEFAULT_HOST.to_string());
+    let address = match (host.trim(), port).to_socket_addrs() {
+        Ok(mut addresses) => match addresses.next() {
+            Some(address) => address,
+            None => {
+                eprintln!("error: STT2LRC_HOST={host} resolved to no addresses");
+                std::process::exit(2);
+            }
+        },
+        Err(error) => {
+            eprintln!("error: STT2LRC_HOST={host} is not a usable host: {error}");
+            std::process::exit(2);
+        }
+    };
 
     let registry = Arc::new(Registry::new());
     // The engine is built before the listener so a work directory it cannot create
@@ -99,9 +124,9 @@ async fn main() {
         max_upload,
         port,
     };
-    let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))
+    let listener = tokio::net::TcpListener::bind(address)
         .await
-        .expect("binding the port");
+        .unwrap_or_else(|error| panic!("binding {address}: {error}"));
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });

@@ -32,13 +32,18 @@ RUN cargo build --release --manifest-path rust/app/Cargo.toml
 
 FROM python:3.12-slim-bookworm
 
+# `STT2LRC_HOST=0.0.0.0` is required, not decorative: the binary defaults to
+# `127.0.0.1` (the same default `uvicorn` has on bare metal), and a published port
+# (`-p 8000:8000`) cannot reach a process bound to the container's own loopback.
+# The Python image's `CMD` passes `--host 0.0.0.0` for the same reason.
 ENV PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=4 \
     STT2LRC_WORK=/work \
     HF_HOME=/models \
     TORCH_HOME=/models \
     STT2LRC_SIDECAR_PYTHON=/app/.venv/bin/python \
-    PORT=8000
+    PORT=8000 \
+    STT2LRC_HOST=0.0.0.0
 
 # ffmpeg decodes every container in the library (ALAC in MP4, DSD, WavPack);
 # Demucs and faster-whisper need it too.

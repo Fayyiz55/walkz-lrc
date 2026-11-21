@@ -904,3 +904,87 @@ the unit tests only know what their author asserted. (c) *Move the empty-sheet
 guard out of `lib.rs` so the adapter gate can see it.* That would break
 `align(0, [])`, which must succeed without reading `words`; the duplication is the
 correct behaviour, not the defect.
+
+## ADR-025: The server binds loopback by default; the container overrides it
+
+Status: accepted (2026-11-21)
+
+**Context.** `rust/app/src/main.rs` bound `0.0.0.0` unconditionally, with no way to
+change it. That was inherited from the Python *container's* `CMD`
+(`--host 0.0.0.0`), but the Rust binary has no separate container CMD — one binary
+is both entry points (ADR-018), so the container's requirement leaked onto bare
+metal. On a laptop it meant the transcription UI was reachable from every device on
+the LAN.
+
+The Python app on bare metal does **not** behave that way: `README.md` starts it
+with a plain `uvicorn stt2lrc.api:app --port 8000`, and `uvicorn`'s default host is
+`127.0.0.1`. So the port onto bare metal was not only unsafe, it was also a
+behaviour difference from the original — the exact kind the port is supposed to
+avoid.
+
+**Decision.** A `STT2LRC_HOST` variable, parsed with `ToSocketAddrs`:
+
+* Unset or empty → `127.0.0.1`, matching `uvicorn`'s bare-metal default.
+* Set → used as given, so `0.0.0.0` remains available deliberately.
+* Unresolvable → `error: STT2LRC_HOST=… is not a usable host: …`, exit 2. It does
+  **not** silently fall back, because binding somewhere the operator did not ask
+  for is how a service becomes exposed by accident.
+
+`Containerfile.rust` sets `STT2LRC_HOST=0.0.0.0`, since a published port
+(`-p 8000:8000`) cannot reach a process bound to the container's own loopback. That
+is the same reason the Python image passes `--host 0.0.0.0`.
+
+The quadlet publishes on loopback regardless: `PublishPort=127.0.0.1:8000:8000`.
+So "reachable from the LAN" now needs two deliberate changes, not zero.
+
+**Consequences.** The HTTP gate had to be re-run, because the bind address is
+start-up code shared by every route; 284/284 still passes. Bare-metal and container
+now differ in exactly one variable, declared in the image, rather than in code.
+
+**Rejected alternatives.** (a) *Keep `0.0.0.0` and document it.* A LAN-exposed
+transcription UI with an 80 MB-per-upload cap is not a default worth documenting
+past. (b) *Default to `0.0.0.0` and set `127.0.0.1` in the bare-metal start
+command.* The safe value would then depend on remembering a flag, which is the
+failure mode being fixed. (c) *Bind a Unix socket on bare metal.* Changes the
+recorded HTTP behaviour and the Python app's contract, for a problem `STT2LRC_HOST`
+already solves.
+
+## ADR-026: The canonical server runs as a Podman quadlet, on the CPU image
+
+Status: accepted (2026-11-21)
+
+**Context.** A working port is not a running service. After a reboot the
+bare-metal server on 8000 was simply gone, and the two servers left running from
+earlier smoke tests pointed at empty `/tmp` work directories (one had used 0 bytes)
+and were running an executable the build had since replaced — both showed
+`(deleted)` in `/proc/<pid>/exe`.
+
+The user chose the container as the way to run it, over a systemd unit for the bare
+binary. The image is CPU-only torch (`cuda: False` inside it) while this host has a
+CUDA GPU, so that choice has a measured cost rather than an assumed one; the numbers
+are in `CONTAINER-RUST.md`.
+
+**Decision.** `~/.config/containers/systemd/stt2lrc.container` (a quadlet), which
+generates `stt2lrc.service` and is enabled with `systemctl --user enable --now`.
+It restarts on failure and on boot; the user already has lingering enabled, so it
+runs without a login session.
+
+* `PublishPort=127.0.0.1:8000:8000` — loopback on the host, per ADR-025.
+* `Volume=…/work:/work` — the real work directory, not a throwaway.
+* `Volume=~/.cache/huggingface:/models:ro` — read-only, because
+  `HF_HUB_OFFLINE=1` means the sidecar only reads it; a read-only mount cannot
+  corrupt 3 GB of weights on a bad write.
+* No `:Z` relabel — this host has no SELinux.
+
+**Consequences.** `localhost:8000` survives reboot. The bare-metal binary is still
+the faster path for one-off CLI work and still the rollback; nothing forces CLI use
+through the container. `podman build` must be re-run after any code change, which
+is the standing cost of this choice.
+
+**Rejected alternatives.** (a) *A systemd unit for the binary directly* — faster and
+GPU-capable, but the user asked for the container, and the unit would need a
+`PATH`/venv arrangement for the sidecar that the image already solves. (b) *`podman
+generate systemd` from a running container* — the unit then records whatever flags
+that container happened to have, and drifts when the image changes; a quadlet is
+the source of truth. (c) *Restart the `/tmp` smoke servers properly* — they were
+never the real thing; their work directories were empty.

@@ -124,3 +124,40 @@ Not established: no run on a GPU. The image is CPU by construction and the GPU v
 is a different build with a different torch wheel.
 
 Sizes are this machine's, not a promise.
+
+## CPU image on this GPU machine: the measured cost
+
+The image ships `torch==2.6.0+cpu`. This machine has a CUDA GPU and the bare-metal
+binary uses it, so running the container trades speed and device-stable output for
+deployability. Measured on `samples/m2-ja`, one 236.8 s song, cold stem each time:
+
+| Run | Device | Wall time |
+| --- | --- | --- |
+| bare-metal binary | CUDA | **50.4 s** |
+| container, same image | CPU (4 threads) | **370.0 s** |
+| container, second run | CPU, *with a `podman build` running alongside* | 449.0 s |
+
+**7.3x slower** on a clean machine, so a 4-minute song goes from under a minute to
+about six. The third row is not a second speed measurement — it was taken while the
+image rebuilt, and is listed only because that run is the one that proves the next
+point.
+
+The output is also not byte-identical across devices: 88 of 91 lines differ, mostly by
+hundredths of a second (`[00:25.56]` vs `[00:25.54]`) and in where a line break falls.
+That is not a defect in this image and not a regression in the port — ADR-013 measured
+the same thing between CUDA and CPU on the *Python* side (`39299eae` vs `c15f364a` for
+the stem) and concluded the spread comes from Demucs, not from the app. The `.lrc` is
+still valid and still matches the format contract; it is just not the file the GPU
+would have produced.
+
+What the container *does* keep is run-to-run reproducibility on its own device, because
+the sidecar seeds `random.seed(0)` (ADR-013). Verified rather than assumed: two
+independent container runs of the same song into separate work directories produced the
+same `.lrc`, md5 `42a0308c5a534fe99a2123c453167343` both times. The same holds for two GPU
+runs; what is not reproducible is crossing between them.
+
+Implication for ADR-026: the container is the right choice for a service that must
+survive reboot, and the bare-metal binary remains the right choice when a long song
+should finish quickly. Both share `work/`, and `work/cache` is keyed by the upload
+digest, so a stem separated by one is reused by the other — which is also why a
+container job after a GPU job of the same file is fast, and vice versa.
