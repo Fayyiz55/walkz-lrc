@@ -1,0 +1,22 @@
+[project]
+name = "stt2lrc-sidecar"
+version = "0.1.0"
+description = "Demucs and faster-whisper behind a JSON-Lines pipe, for the Rust stt2lrc"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.6.0",
+    "demucs==4.1.0",
+    "faster-whisper==1.2.1",
+    "av==18.1.0",
+    "numpy==2.5.4",
+]
+
+[project.scripts]
+stt2lrc-sidecar = "stt2lrc_sidecar.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["stt2lrc_sidecar"]

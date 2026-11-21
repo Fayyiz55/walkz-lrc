@@ -493,3 +493,45 @@ must do.
 
 **Rejected alternative.** Stop at each wave anyway — the user said to finish, and a
 stop with nothing to decide wastes a round trip.
+
+---
+
+## ADR-018: One binary with two entry points; pure units are library calls, not routes
+
+Status: accepted (2026-11-21)
+
+**Context.** `stt2lrc` has two entry points in Python: `stt2lrc.cli:main` (the CLI,
+`[project.scripts]`) and `stt2lrc.api:app` (uvicorn). `rust-anything app front-door`
+scaffolds from *one* recording config and infers a single kind from it — it read
+`rust-anything.http.json` and produced a server-only `rust/app`. The CLI half
+therefore replays 0/253 (`timed out`, then `AddrInUse`), while the HTTP half is
+284/284.
+
+Separately, `app wire` hands a unit *commands* or *routes*. That fits `api` and
+`cli`, which own those. It does not fit `script`, `lrc`, `lyrics` or `lines`:
+they are pure text functions with no route and no argv, called from deep inside
+`jobs`. Wiring them as `*` routes would be inventing an API the app does not have.
+
+**Decision.** `rust/app` is hand-owned from here, not regenerated:
+
+* **One binary, two entry points.** `stt2lrc` with arguments is the CLI; the same
+  binary with no arguments and `PORT` set is the server. A bare invocation with
+  neither prints the argparse error and exits 2, which is what the recorded
+  `no-args` case expects.
+* **Pure units are library dependencies of `jobs`, not routes.** `script`, `lrc`,
+  `lyrics` and `lines` are called directly from the Rust `jobs` module. `api`
+  owns the routes; `cli` owns the argv. `app wire` is used for those two only.
+* `app lift` stays the finish line: fallback rate 0, every unit gated, then the
+  proxy is removed.
+
+**Consequences.** The front door can no longer be regenerated with
+`app front-door` (it would overwrite `main.rs` and drop the CLI path); it is
+tracked like the bridge crates, with its own hand-written boundary. `app wire` is
+usable for `cli` and `api` only. The 284 HTTP cases stay measurable throughout;
+the 253 CLI cases become measurable once the `cli` unit (Wave C) lands.
+
+**Rejected alternatives.** (a) Two binaries — doubles the release artifact and
+diverges from the one-binary goal in `MAP.md`. (b) Wire each pure unit as a
+route — invents endpoints the original does not serve, so the HTTP recording
+could not cover them and the route would be untested. (c) Scaffold from the CLI
+recording instead — loses the 284 HTTP cases, which are the larger half.

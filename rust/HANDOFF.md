@@ -1,12 +1,13 @@
-# Handoff — Wave A done, next is the sidecar and Wave B
+# Handoff — Wave A and the ML sidecar done, next is wiring and Wave B
 
 Read `MAP.md` first for the plan; this file is only the state, the traps that cost
 time, and what to do next.
 
 ## Where things stand
 
-Phase 0 and Wave A are done. `rust/app` (the front door) exists and replays every
-recorded case through the original.
+Phase 0, Wave A and the ML sidecar are done. `rust/app` (the front door) exists and
+replays every recorded case through the original; `rust/sidecar` owns the three GPU
+ops.
 
 | Gate | Command | Result |
 | --- | --- | --- |
@@ -14,6 +15,7 @@ recorded case through the original.
 | HTTP | `./rust/app-cases/replay.sh` | 284/284, fallback rate 100% |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 27/27 |
 
 Ported, gated and benchmarked:
 
@@ -28,14 +30,27 @@ Ported, gated and benchmarked:
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
 `parse_bytes`, 0 mismatches.
 
+The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
+
+| Fact | Value |
+| --- | --- |
+| Slim venv | 5.4 GB against the dev environment's 7.6 GB (~2.2 GB of unused wheels) |
+| Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
+| Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
+| Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
+| Protocol tests | 27: framing, stdout guard, error types, daemon, heartbeat, busy |
+| Parity tests | 5 `slow` tests against the app's own `transcribe.py` |
+
 Nothing is wired into `rust/app` yet — every unit is still a PyO3 crate, and the
-front door answers everything through the original.
+front door answers everything through the original. The sidecar has no Rust client
+yet either.
 
 ## What to do next
 
-1. **ML sidecar** (`worker.py`, slim venv, JSON-over-stdio, `separate` /
-   `detect_language` / `transcribe`, `random.seed(0)` at the top of `separate()`
-   per ADR-013). Depends on nothing in Waves A/B, so do it in parallel with Wave B.
+1. **Sidecar client in Rust** — the other half of the pipe. Spawn
+   `rust/sidecar/.venv/bin/python -m stt2lrc_sidecar`, wait for `ready`, keep the
+   child warm, restart on 45 s of silence, serialise requests. `rust/research/
+   sidecar-protocol.md` §6 is the client spec. No Rust type for the reply exists yet.
 2. **Wave A wiring**: `rust-anything app wire . <unit> --route .../--command ...`
    for `script`, `lrc`, `lyrics`, `lines`; replay both halves after each.
 3. **Wave B**: `align` (DP + difflib fallback; read `rust/research/align-semantics.md`)
@@ -103,6 +118,27 @@ These are the ones a resuming session would otherwise rediscover.
   decimal digits carried, not a fixed-width int.
 - **`autojunk` is inverted between call sites**: `align.py:447` passes
   `autojunk=False`, `romaji.py:217` uses the default `True` (ADR-014).
+- **A lock around the *work* silently kills the heartbeat.** The sidecar's reader
+  thread must keep writing heartbeats while a worker runs inference; holding a
+  shared lock across `handle_line` made the heartbeat block for the length of the
+  song, and Rust reads 45 s of silence as a dead child. Serialise *writes*
+  (`Writer.lock`), never the work.
+- **Write the reply *after* clearing `busy`, not before.** A client sends its next
+  request the instant it reads a reply; a reply written first leaves `busy` set in
+  the window between, and the next request gets `Busy` at a genuinely idle moment.
+  Build the reply, clear `busy`, then send. Found as a flaky 1-in-40 failure.
+- **`select` on `sys.stdin` and `sys.stdin.readline()` disagree.** `readline()` may
+  buffer a second line that `select` can no longer see (nothing left in the kernel),
+  so a request arriving in the same pipe chunk is ignored until a later write wakes
+  it. Read fd 0 with `os.read` and frame lines in the daemon.
+- **`huggingface_hub.constants` needs `import huggingface_hub.constants`** —
+  `import huggingface_hub` alone leaves it unbound. `faster_whisper.utils._download`
+  is not importable in 1.2.1 either. Probe the cache by following
+  `snapshots/<commit>/<filename>`, since a half-finished download has blobs but no
+  snapshot entry.
+- **The sidecar venv must be pinned at the patch level.** `av` 18.1.1 vs 18.1.0 is
+  the decoder that produces the WAV both sides separate; numpy 2.5.5 vs 2.5.4 came
+  in unpinned. With `av==18.1.0`/`numpy==2.5.4` the stem digest and every word match.
 - **`100vw` was a real bug** in `web/index.html:1131`, now fixed. Headless Chrome
   gives overlay scrollbars, so overflow probes hid it.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any

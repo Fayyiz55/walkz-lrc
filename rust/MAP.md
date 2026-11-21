@@ -66,7 +66,7 @@ the Rust port. Gate column names the recording that actually decides it.
 | `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | open | Engine, stages, cache, romaji branch |
 | `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | open | clap; three modes |
 | `api` | `src/stt2lrc/api.py` | 199 | C | `app-cases` 537 | open | axum; 9 routes, 3 upload shapes |
-| `transcribe` | `src/stt2lrc/transcribe.py` | 260 | — | keep (Python) | — | Moves to the sidecar |
+| `transcribe` | `src/stt2lrc/transcribe.py` | 260 | — | sidecar 27 + 5 slow | done | Moved verbatim to `rust/sidecar`; JSON-Lines, seeded (ADR-013) |
 | `web/index.html` | `web/index.html` | ~1,600 | — | keep (asset) | — | Served unchanged by axum |
 | `tools/eval.py` | `tools/eval.py` | 72 | — | keep (dev tool) | — | Stays Python |
 | `tests/` | `tests/*.py` | — | — | keep (reference) | — | The recording source for every unit |
@@ -106,7 +106,9 @@ it is full of `ModuleNotFoundError`.
    model and calls `torch.cuda.empty_cache()`, but caches the Whisper model in a
    module dict. Whether a single long-lived daemon can keep both resident on this
    card is unmeasured until the sidecar exists (`rust/research/sidecar-protocol.md`
-   §7 has the VRAM numbers and recommends sequential load/unload).
+   §7 has the VRAM numbers and recommends sequential load/unload). **Still open:**
+   the sidecar reproduces today's behaviour exactly (Demucs freed, Whisper cached),
+   so the resident-set question is unchanged by building it.
 2. ~~**lindera normalisation.**~~ **Answered** in `rust/research/lindera-unidic.md`
    §4c: normalisation is off by default; the blocking finding is that
    `feature.kana` does not exist in lindera's UniDic at all (21 CSV columns vs
@@ -126,9 +128,16 @@ it is full of `ModuleNotFoundError`.
 by `rust/recording/mutation_audit.py` (11/11).
 
 **Wave A** — done. `script`, `lrc`, `lyrics` and `lines` are ported, gated, and
-benchmarked; `rust/app` (the front door) is scaffolded and replays 284/284 HTTP
-cases at a 100% fallback rate. Nothing is wired into it yet.
+benchmarked. Nothing is wired into `rust/app` yet.
 
-**Next** — the ML sidecar (Wave A parallel work), then Wave B (`align`, `romaji`),
-then Wave C (`audio` → `jobs` → `cli` → `api`), wiring each unit as it passes gate.
-See `HANDOFF.md` for the resumable state.
+**ML sidecar** — done. `rust/sidecar` is `transcribe.py` moved verbatim behind a
+JSON-Lines protocol (ADR-001, ADR-013), with its own 5.4 GB venv and 27 protocol
+tests plus 5 GPU parity tests. It has no Rust client yet.
+
+**Front door** — `rust/app` is hand-owned (ADR-018): one binary, `PORT` selects the
+server, otherwise the CLI. Both halves replay through the original (253 CLI + 284
+HTTP, 100% fallback).
+
+**Next** — the sidecar's Rust client, then Wave A wiring, then Wave B (`align`,
+`romaji`), then Wave C (`audio` → `jobs` → `cli` → `api`). See `HANDOFF.md` for the
+resumable state.

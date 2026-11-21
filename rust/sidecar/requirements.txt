@@ -1,0 +1,22 @@
+# The sidecar's own environment: the two GPU stages and what they import.
+#
+# Pinned to the exact versions the app runs today, because the sidecar's bar is
+# byte parity, not "works". `av` is pinned at the patch level deliberately: it is
+# the decoder that turns the upload into the WAV both sides separate, and a
+# different decoder build could hand Demucs different samples. `numpy` likewise,
+# though nothing on the parity path depends on its patched internals.
+#
+# Install torch first, from the cu124 index, so the CUDA 12 wheels are chosen:
+#   uv pip install --python .venv/bin/python torch==2.6.0 \
+#       --index-url https://download.pytorch.org/whl/cu124
+#   uv pip install --python .venv/bin/python -r requirements.txt
+#
+# Deliberately absent: fastapi, pydantic, uvicorn, fugashi, unidic-lite,
+# pykakasi, torchaudio, and every `*-cu13` wheel -- ~2.2 GB of things the GPU
+# path never imports. Measured: 5.4 GB against the dev environment's 7.6 GB.
+torch==2.6.0
+demucs==4.1.0
+faster-whisper==1.2.1
+# `av` 19 removed the `metadata_errors` kwarg faster-whisper 1.2.1 passes.
+av==18.1.0
+numpy==2.5.4

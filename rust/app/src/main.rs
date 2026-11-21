@@ -1,13 +1,26 @@
+//! The front door for `stt2lrc`: both entry points, one binary (ADR-018).
+//!
+//! `stt2lrc` is a CLI and an HTTP server. `PORT` in the environment selects the
+//! server; otherwise the arguments go to the CLI. See `cli.rs` for why the split
+//! is the environment rather than a flag.
+
+mod cli;
 mod original;
 mod units;
 
 use std::net::SocketAddr;
 
 use axum::serve::ListenerExt;
-use original::shutdown_signal;
 
 #[tokio::main]
 async fn main() {
+    if !cli::is_server() {
+        // The CLI path runs the original synchronously and owns the three standard
+        // streams, so nothing here may have opened them.
+        let code = cli::run(std::env::args_os().skip(1).collect());
+        std::process::exit(code);
+    }
+
     original::report_fallbacks();
     let original = original::Original::start().await;
     let app = units::router().with_state(original.clone());
@@ -22,7 +35,7 @@ async fn main() {
         let _ = tcp.set_nodelay(true);
     });
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(original::shutdown_signal())
         .await
         .expect("serving");
     original.stop();
