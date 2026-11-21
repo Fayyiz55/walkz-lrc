@@ -16,7 +16,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 
 ## Read first, in this order
 
-1. `DECISIONS.md` — ADR-001..021, the source of truth for every choice.
+1. `DECISIONS.md` — ADR-001..022, the source of truth for every choice.
 2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
 3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
 4. `research/` — read a topic before porting any unit it covers.
@@ -49,6 +49,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 019 | `to_romaji` stays in the sidecar; `align` is pure Rust |
 | 020 | The `align` gate is partial (9/17); `audio`'s gate was vacuous |
 | 021 | The lifted binary does not start, import, or proxy to Python |
+| 022 | The lift is applied by hand, because `app lift` would rewrite the router |
 
 ## Units
 
@@ -165,7 +166,9 @@ A plain Rust binary can call `align` natively through the `Sound` trait, checked
 building an out-of-tree binary against the crate — so wiring `align` does not need
 Python in the process, only the client for `to_romaji`.
 
-**Next** — the lift (`rust-anything app lift`), then the cutover (`rust/cutover.sh`)
-and the Rust container image (`rust/CONTAINER-RUST.md`). The one open gate item is
-ADR-020: eight more `align` cases to take its mutation audit from 9/17 to 17/17. See
-`HANDOFF.md` for the resumable state.
+**Next** — the cutover (`rust/cutover.sh`) and the Rust container image
+(`rust/CONTAINER-RUST.md`). The lift's substance is done by hand and recorded as
+ADR-022: the kill switch and `reqwest` are gone, the binary links no PyO3, and
+`rust/app/tests/app_cases.rs` runs the recorded CLI cases under `cargo test`. The one
+open gate item is ADR-020: eight more `align` cases to take its mutation audit from
+9/17 to 17/17. See `HANDOFF.md` for the resumable state.

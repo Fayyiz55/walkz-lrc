@@ -891,9 +891,7 @@ fn parse_options_header(value: &[u8]) -> (String, Vec<(String, Vec<u8>)>) {
             let bytes: Vec<char> = val.chars().collect();
             let is_path =
                 bytes.get(1..3) == Some(&[':', '\\']) || bytes.get(0..2) == Some(&['\\', '\\']);
-            if is_path
-                && let Some(last) = val.rsplit('\\').next()
-            {
+            if is_path && let Some(last) = val.rsplit('\\').next() {
                 val = last.to_string();
             }
         }
@@ -973,7 +971,11 @@ fn split_params(value: &str) -> Vec<String> {
         } else {
             let key: String = chars[start..equals as usize].iter().collect();
             let value: String = chars[equals as usize + 1..end_i].iter().collect();
-            format!("{}={}", key.trim_end().to_ascii_lowercase(), value.trim_start())
+            format!(
+                "{}={}",
+                key.trim_end().to_ascii_lowercase(),
+                value.trim_start()
+            )
         };
         plist.push(f.trim().to_string());
         start = end_i;
@@ -1059,7 +1061,13 @@ mod tests {
     #[test]
     fn the_recorded_failures_are_told_apart() {
         // Valid empty forms: the endpoint's own "no file was sent".
-        assert_eq!(parse_body(b"").expect("an empty body is a form").parts.len(), 0);
+        assert_eq!(
+            parse_body(b"")
+                .expect("an empty body is a form")
+                .parts
+                .len(),
+            0
+        );
         assert_eq!(
             parse_body(close().as_bytes())
                 .expect("a closing boundary alone")
@@ -1106,7 +1114,10 @@ mod tests {
             format!("--{B}\r\nContent-Disposition: form-data; name=\"a\"\r\n"),
         ] {
             assert!(
-                parse_body(body.as_bytes()).expect("no error").parts.is_empty(),
+                parse_body(body.as_bytes())
+                    .expect("no error")
+                    .parts
+                    .is_empty(),
                 "{body:?}"
             );
         }
@@ -1124,16 +1135,17 @@ mod tests {
         let body = format!("{}-{B}--\r\n{}", part("a", "PAYLOAD", None, None), close());
         // `-B--` is not `--B`, so it stays in the field's data.
         let form = parse_body(body.as_bytes()).expect("valid");
-        assert_eq!(
-            form.text("a"),
-            Some(format!("PAYLOAD\r\n-{B}--"))
-        );
+        assert_eq!(form.text("a"), Some(format!("PAYLOAD\r\n-{B}--")));
     }
 
     /// `--boundaryjunk` is not a delimiter either, so it stays in the data.
     #[test]
     fn boundary_text_without_its_crlf_is_data() {
-        let body = format!("{}--{B}junk\r\n{}", part("a", "PAYLOAD", None, None), close());
+        let body = format!(
+            "{}--{B}junk\r\n{}",
+            part("a", "PAYLOAD", None, None),
+            close()
+        );
         let form = parse_body(body.as_bytes()).expect("valid");
         assert_eq!(form.text("a"), Some(format!("PAYLOAD\r\n--{B}junk")));
     }
@@ -1167,7 +1179,12 @@ mod tests {
     fn files_and_fields_are_kept_in_order_with_their_names() {
         let body = format!(
             "{}{}{}",
-            part("lyrics", "[00:01.00]a\n", Some("song.lrc"), Some("text/plain")),
+            part(
+                "lyrics",
+                "[00:01.00]a\n",
+                Some("song.lrc"),
+                Some("text/plain")
+            ),
             part("mode", "romaji", None, None),
             close(),
         );
@@ -1321,7 +1338,10 @@ mod tests {
             format!("--{B}-"),
         ] {
             assert!(
-                parse_body(body.as_bytes()).expect("no error").parts.is_empty(),
+                parse_body(body.as_bytes())
+                    .expect("no error")
+                    .parts
+                    .is_empty(),
                 "{body:?}"
             );
         }
@@ -1332,7 +1352,10 @@ mod tests {
     #[test]
     fn an_empty_form_is_valid_and_a_bare_dash_is_not() {
         assert_eq!(parse_body(b"").expect("empty").parts.len(), 0);
-        assert_eq!(parse_body(close().as_bytes()).expect("close").parts.len(), 0);
+        assert_eq!(
+            parse_body(close().as_bytes()).expect("close").parts.len(),
+            0
+        );
         assert_eq!(
             parse_body(b"--\r\n").expect_err("bare --").0,
             "Invalid multipart data."

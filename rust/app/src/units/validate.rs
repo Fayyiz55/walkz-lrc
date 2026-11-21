@@ -120,7 +120,10 @@ impl Failure {
 /// `{"detail": [...]}` — the body of a 422, or `None` when FastAPI could not
 /// serialise it (a non-finite echoed number) and the client would have got a 500.
 pub fn errors(failures: &[Failure]) -> Option<String> {
-    if failures.iter().any(|failure| failure.input.has_non_finite()) {
+    if failures
+        .iter()
+        .any(|failure| failure.input.has_non_finite())
+    {
         return None;
     }
     let rendered: Vec<String> = failures.iter().map(Failure::render).collect();

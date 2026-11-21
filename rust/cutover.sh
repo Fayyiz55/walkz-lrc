@@ -152,13 +152,12 @@ else
         say_no "the recorded case (rust/app-cases/romaji-missing-twins.*) is missing"
     fi
 
-    # Not one of the four, and a warning rather than a failure: the server half still
-    # starts the Python reference app, which needs the repo's own .venv with the
-    # `web` extras. A CLI-only cutover works without it; step 3 will not.
+    # Not one of the four, and never a failure: since ADR-021 the server half starts
+    # no Python at all, so the reference venv is only needed to roll back (step 5).
     if [ -x "$REPO/.venv/bin/python" ]; then
-        say_ok "reference .venv: $REPO/.venv/bin/python (step 3 only)"
+        say_ok "reference .venv: $REPO/.venv/bin/python (rollback only, step 5)"
     else
-        say_warn "no $REPO/.venv/bin/python: until the last route is native the server half starts the Python reference app, so step 3 will fail without it"
+        say_warn "no $REPO/.venv/bin/python: the Rust app does not need it, but step 5's rollback commands assume the reference venv is installed"
     fi
 
     if [ "$MISSING" -ne 0 ]; then
@@ -324,13 +323,14 @@ printf '       command -v stt2lrc && stt2lrc --help\n\n'
 
 printf '2. Rebuild the container image, if you use one.\n\n'
 printf '   The existing Containerfile is the Python image and is untouched. The Rust\n'
-printf '   image is described in rust/CONTAINER-RUST.md: save its Containerfile.rust\n'
-printf '   at the repo root, then build from the repo root (the context needs rust/,\n'
-printf '   src/ and web/):\n\n'
-printf '       podman build -f Containerfile.rust -t stt2lrc-rust .\n'
+printf '   image is the Containerfile.rust at the repo root, and .containerignore keeps\n'
+printf '   the dev .venv and the target directories out of its context:\n\n'
+printf '       podman build -f Containerfile.rust --format docker -t stt2lrc-rust .\n'
 printf '       podman run --rm -p 8000:8000 -v ./work:/work -v ./models:/models stt2lrc-rust\n\n'
-printf '   Keep the old image until one real song has gone through the new one. Mount\n'
-printf '   /models: the weights are ~1.5 GB and do not belong inside the image.\n'
+printf '   --format docker is not decoration: Podman defaults to OCI, which silently\n'
+printf '   drops HEALTHCHECK. Keep the old image until one real song has gone through\n'
+printf '   the new one. Mount /models: the weights are ~1.5 GB and do not belong\n'
+printf '   inside the image.\n'
 pause
 
 # ===========================================================================

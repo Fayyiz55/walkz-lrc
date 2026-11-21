@@ -98,7 +98,10 @@ impl Gpu for SidecarBackend {
     /// because a caller may want to weight on it later, and dropping it here would
     /// mean a second protocol field to add back.
     fn transcribe(&self, stem: &Path, language: Option<&str>) -> Result<Vec<SpokenWord>, String> {
-        let reply: Transcribed = self.sidecar.transcribe(stem, language).map_err(Self::text)?;
+        let reply: Transcribed = self
+            .sidecar
+            .transcribe(stem, language)
+            .map_err(Self::text)?;
         Ok(reply
             .words
             .into_iter()
@@ -149,11 +152,7 @@ impl Text for SidecarBackend {
     }
 
     /// `romaji.fill`: the sheet with a twin under every bare line.
-    fn fill(
-        &self,
-        lines: &[(String, f64)],
-        replace: bool,
-    ) -> Result<Vec<(String, f64)>, String> {
+    fn fill(&self, lines: &[(String, f64)], replace: bool) -> Result<Vec<(String, f64)>, String> {
         // `[text, stamp]` pairs: the child rebuilds tuples from them.
         let rows: Vec<[serde_json::Value; 2]> = lines
             .iter()
@@ -269,7 +268,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("stt2lrc-read-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("scratch");
         let error = read_with_pythons_errors(&dir).expect_err("a directory");
-        assert!(error.starts_with("IsADirectoryError: [Errno 21]"), "{error}");
+        assert!(
+            error.starts_with("IsADirectoryError: [Errno 21]"),
+            "{error}"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

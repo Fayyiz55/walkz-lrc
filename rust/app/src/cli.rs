@@ -33,16 +33,12 @@
 use std::ffi::OsString;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use jobs_rs::engine::Engine;
 use jobs_rs::{Job, Mode, Stage};
 use lrc_rs::port as lrc;
 
 use crate::backend::SidecarBackend;
-
-const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-const FALLBACK_LOG: &str = "RUST_ANYTHING_FALLBACK_LOG";
 
 /// The suffixes `cli.py` accepts, exactly: `audio.AUDIO_SUFFIXES`.
 const AUDIO_SUFFIXES: [&str; 14] = [
@@ -329,10 +325,7 @@ fn romaji_mode(args: &Args) -> i32 {
         return die(&format!("no such lyric file: {}", path.display()), 2);
     }
     if !suffix_allowed(&path, &LYRIC_SUFFIXES) {
-        return die(
-            &format!("{} is not a lyric file", suffix_or_none(&path)),
-            2,
-        );
+        return die(&format!("{} is not a lyric file", suffix_or_none(&path)), 2);
     }
 
     let backend = SidecarBackend::with_defaults();
@@ -352,12 +345,7 @@ fn romaji_mode(args: &Args) -> i32 {
     if args.lyrics.is_some() {
         eprintln!("note: --lyrics is ignored with --romaji");
     }
-    let code = finish(
-        args,
-        &mut engine,
-        job,
-        &path.with_extension("romaji.lrc"),
-    );
+    let code = finish(args, &mut engine, job, &path.with_extension("romaji.lrc"));
     backend.stop();
     code
 }
@@ -377,7 +365,10 @@ fn finish(args: &Args, engine: &mut Engine, job: Job, fallback: &Path) -> i32 {
     // synchronous, so the line is emitted for the stage the job is in when it is
     // first observed and the clear follows the run. That is one progress chunk,
     // which is what the recorded romaji cases hold.
-    let queued = engine.get(&job_id).map(|job| job.stage).unwrap_or(Stage::Queued);
+    let queued = engine
+        .get(&job_id)
+        .map(|job| job.stage)
+        .unwrap_or(Stage::Queued);
     write_progress(queued);
 
     engine.run_all();
@@ -528,91 +519,19 @@ fn suffix_or_none(path: &Path) -> String {
     }
 }
 
-/// The original's CLI, for the fallback path: the installed console script, exactly
-/// as recorded.
-///
-/// Not `python -m stt2lrc.cli`: the two differ in the traceback an uncaught error
-/// prints, because `-m` inserts `runpy` frames. Two recorded cases (`-o ''`)
-/// surface a traceback, and their stderr is compared byte for byte, so the frames
-/// are part of the contract.
-fn original_cli() -> (OsString, Vec<OsString>) {
-    let root = Path::new(ROOT);
-    let script = root.join(".venv/bin/stt2lrc");
-    if script.is_file() {
-        // Canonicalised because the path is printed in a traceback frame and
-        // compared byte for byte; `rust/app/../../.venv` is the same file but not
-        // the same text.
-        let script = std::fs::canonicalize(&script).unwrap_or(script);
-        return (script.into_os_string(), Vec::new());
-    }
-    ("stt2lrc".into(), Vec::new())
-}
-
-/// Count this run as a fallback, so `app replay` can report the rate.
-fn record_fallback(argv: &[OsString]) {
-    let path = match std::env::var_os(FALLBACK_LOG) {
-        Some(path) => path,
-        None => return,
-    };
-    let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    else {
-        return;
-    };
-    let joined: Vec<String> = argv
-        .iter()
-        .map(|word| word.to_string_lossy().into_owned())
-        .collect();
-    let _ = writeln!(file, "cli {}", joined.join(" "));
-}
-
-/// Run the original CLI with this process's argv. Returns its exit code.
-///
-/// The kill switch (ADR-018): `RUST_ANYTHING_UNIT_CLI=original` sends the run back
-/// to the installed original, which is what makes a replay fall back per unit
-/// instead of per binary.
-pub fn run_original(argv: Vec<OsString>) -> i32 {
-    let (program, mut leading) = original_cli();
-    leading.extend(argv.iter().cloned());
-    record_fallback(&argv);
-
-    let status = Command::new(program)
-        .args(&leading)
-        .env_remove(FALLBACK_LOG)
-        .status();
-
-    match status {
-        // `status()` inherits the three streams, so the recorded stdout/stderr are
-        // the original's own bytes, unwrapped.
-        Ok(status) => status.code().unwrap_or(1),
-        Err(error) => {
-            eprintln!("front door: the original did not start: {error}");
-            127
-        }
-    }
-}
-
 /// Whether this invocation is the server rather than the CLI.
 pub fn is_server() -> bool {
     std::env::var_os("PORT").is_some()
 }
 
-/// Whether the CLI unit should run the port rather than fall back.
-pub fn ported() -> bool {
-    match std::env::var("RUST_ANYTHING_UNIT_CLI") {
-        Ok(value) => value != "original",
-        Err(_) => true,
-    }
-}
-
-/// The entry point `main` calls: the port, or the original when the kill switch is
-/// set. Kept here so the switch has one home.
+/// The entry point `main` calls.
+///
+/// There is no kill switch and no fallback path (ADR-021, ADR-022): the CLI is
+/// answered in Rust, so `RUST_ANYTHING_UNIT_CLI` and the console script it pointed
+/// at are gone. The replay still counts fallbacks, because the harness needs a
+/// build that reports *zero* rather than one that never says — but the only thing
+/// that could write a line is a route that no longer exists.
 pub fn dispatch(argv: Vec<OsString>) -> i32 {
-    if !ported() {
-        return run_original(argv);
-    }
     // A terminal check that changes nothing today, but records the intent: the
     // progress line is written whether or not stderr is a tty, because `_finish`
     // does not test for one and the recorded bytes include it.

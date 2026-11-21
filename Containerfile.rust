@@ -1,0 +1,80 @@
+# The Rust image: `stt2lrc` as a pure-Rust binary, plus the one Python piece it
+# still spawns — the ML sidecar (ADR-001).
+#
+# `Containerfile` at the repo root is the Python app and stays untouched. This one
+# does not carry `src/`: every HTTP route and every CLI mode is the binary itself,
+# and `/` is served from `web/` on disk. Nothing proxies to Python (ADR-021).
+#
+# Built for CPU by default. For a GPU machine, swap the CPU index line for a CUDA
+# torch wheel from https://download.pytorch.org/whl/cu124. The GPU variant is a
+# separate build with its own tag.
+
+FROM rust:1-bookworm AS build
+
+WORKDIR /app
+# The unit crates carry a `pyo3` dependency for their `#[pymodule]` boundary; the
+# binary links them with `default-features = false`, so no interpreter is wanted.
+# With this set, pyo3 does not look for one at build time.
+ENV PYO3_NO_PYTHON=1
+
+# `rust/app` is a separate workspace, so each path dependency is named here.
+COPY rust/app/Cargo.toml rust/app/Cargo.lock rust/app/
+COPY rust/app/src rust/app/src
+COPY rust/align-rs rust/align-rs
+COPY rust/audio-rs rust/audio-rs
+COPY rust/jobs-rs rust/jobs-rs
+COPY rust/lines-rs rust/lines-rs
+COPY rust/lrc-rs rust/lrc-rs
+COPY rust/lyrics-rs rust/lyrics-rs
+COPY rust/script-rs rust/script-rs
+COPY rust/sidecar-client rust/sidecar-client
+RUN cargo build --release --manifest-path rust/app/Cargo.toml
+
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=4 \
+    STT2LRC_WORK=/work \
+    HF_HOME=/models \
+    TORCH_HOME=/models \
+    STT2LRC_SIDECAR_PYTHON=/app/.venv/bin/python \
+    PORT=8000
+
+# ffmpeg decodes every container in the library (ALAC in MP4, DSD, WavPack);
+# Demucs and faster-whisper need it too.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# The venv is the sidecar's interpreter and nothing else: the binary spawns
+# `python -m stt2lrc_sidecar` with it. No fastapi, uvicorn or python-multipart —
+# those were the proxy's Python app, which the binary no longer starts.
+COPY rust/sidecar/requirements.txt /tmp/sidecar-requirements.txt
+RUN python -m venv /app/.venv \
+ && /app/.venv/bin/pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0" \
+ && /app/.venv/bin/pip install --no-cache-dir -r /tmp/sidecar-requirements.txt
+
+COPY --from=build /app/rust/app/target/release/stt2lrc /usr/local/bin/stt2lrc
+
+# Started as `python -m stt2lrc_sidecar` with cwd `rust/sidecar`, so the package
+# must sit there. The package alone, not the host's `.venv`.
+COPY rust/sidecar/stt2lrc_sidecar rust/sidecar/stt2lrc_sidecar
+# The binary bakes `/app/rust/sidecar-client/../..` in at build time and the
+# kernel has to traverse that path to reach the sidecar's cwd, so this directory
+# must exist even though nothing is copied into it.
+RUN mkdir -p rust/sidecar-client
+
+# The `/` route reads the page from disk; `CARGO_MANIFEST_DIR/../../web/index.html`
+# is `/app/web/index.html`.
+COPY web ./web
+
+EXPOSE 8000
+VOLUME ["/work", "/models"]
+
+HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')" || exit 1
+
+# `PORT` is set, so this is the server half rather than the CLI (ADR-018).
+CMD ["stt2lrc"]

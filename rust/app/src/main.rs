@@ -26,8 +26,8 @@
 
 mod backend;
 mod cli;
+mod lifecycle;
 mod multipart;
-mod original;
 mod pyjson;
 mod units;
 
@@ -57,7 +57,7 @@ async fn main() {
 
     // The replay's handshake: create the fallback log and write nothing to it. Every
     // request is answered by a Rust route, so the rate this build reports is 0.
-    original::report_fallbacks();
+    lifecycle::report_fallbacks();
 
     let workdir: PathBuf = std::env::var_os("STT2LRC_WORK")
         .map(PathBuf::from)
@@ -106,7 +106,7 @@ async fn main() {
         let _ = tcp.set_nodelay(true);
     });
     axum::serve(listener, units::router().with_state(app))
-        .with_graceful_shutdown(original::shutdown_signal())
+        .with_graceful_shutdown(lifecycle::shutdown_signal())
         .await
         .expect("serving");
 }

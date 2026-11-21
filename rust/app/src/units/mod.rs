@@ -2,7 +2,7 @@
 //!
 //! Hand-written, not generated. `rust-anything app wire` produced the proxy stub
 //! this replaces, but ADR-018 makes `rust/app` hand-owned: a wired file would put
-//! `.fallback(original::proxy)` back and the replay's fallback rate would stop
+//! `.fallback(...)` back and the replay's fallback rate would stop
 //! meaning anything.
 //!
 //! # Why one `fallback` handler and not nine axum routes
@@ -185,12 +185,7 @@ async fn dispatch(State(app): State<App>, req: Request) -> Response {
 ///
 /// `Location` is absolute and percent-quoted with `safe=":/%#?=@[]!$&'()*+,;"`, so
 /// an already-encoded character stays encoded.
-fn redirect_target(
-    app: &App,
-    headers: &HeaderMap,
-    path: &str,
-    routes: &[Route],
-) -> Option<String> {
+fn redirect_target(app: &App, headers: &HeaderMap, path: &str, routes: &[Route]) -> Option<String> {
     if path == "/" {
         return None;
     }
@@ -202,7 +197,11 @@ fn redirect_target(
     if other.is_empty() || !routes.iter().any(|r| r.pattern.matches(&other).is_some()) {
         return None;
     }
-    Some(format!("http://{}{}", authority(app, headers), quote(&other)))
+    Some(format!(
+        "http://{}{}",
+        authority(app, headers),
+        quote(&other)
+    ))
 }
 
 /// `URL(scope=...)`'s netloc: a valid `Host` header, else `scope["server"]`.
@@ -257,8 +256,21 @@ fn valid_host_header(value: &str) -> bool {
             ch.is_ascii_alphanumeric()
                 || matches!(
                     ch,
-                    '.' | '_' | '~' | '%' | '!' | '$' | '&' | '\'' | '(' | ')' | '*' | '+' | ','
-                        | ';' | '=' | '-'
+                    '.' | '_'
+                        | '~'
+                        | '%'
+                        | '!'
+                        | '$'
+                        | '&'
+                        | '\''
+                        | '('
+                        | ')'
+                        | '*'
+                        | '+'
+                        | ','
+                        | ';'
+                        | '='
+                        | '-'
                 )
         });
     if !host_ok {
@@ -267,12 +279,10 @@ fn valid_host_header(value: &str) -> bool {
     match port {
         None => true,
         Some(port) => {
-            !port.is_empty()
-                && port.chars().all(|ch| ch.is_ascii_digit())
-                && {
-                    let stripped = port.trim_start_matches('0');
-                    stripped.len() <= 5 && stripped.parse::<u32>().unwrap_or(0) <= 65535
-                }
+            !port.is_empty() && port.chars().all(|ch| ch.is_ascii_digit()) && {
+                let stripped = port.trim_start_matches('0');
+                stripped.len() <= 5 && stripped.parse::<u32>().unwrap_or(0) <= 65535
+            }
         }
     }
 }

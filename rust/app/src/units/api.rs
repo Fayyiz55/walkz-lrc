@@ -102,7 +102,10 @@ fn with_charset(media: &str) -> String {
 /// `rust/app`.
 pub fn index() -> Response {
     let candidates = [
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/stt2lrc/web/index.html"),
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../src/stt2lrc/web/index.html"
+        ),
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/index.html"),
         "src/stt2lrc/web/index.html",
         "web/index.html",
@@ -278,8 +281,10 @@ pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Respons
         );
     }
 
-    let has_audio = audio_file.is_some_and(|part| !part.filename.clone().unwrap_or_default().is_empty());
-    let has_lyrics = lyrics_file.is_some_and(|part| !part.filename.clone().unwrap_or_default().is_empty());
+    let has_audio =
+        audio_file.is_some_and(|part| !part.filename.clone().unwrap_or_default().is_empty());
+    let has_lyrics =
+        lyrics_file.is_some_and(|part| !part.filename.clone().unwrap_or_default().is_empty());
     if !has_audio && !has_lyrics {
         return detail(StatusCode::BAD_REQUEST, "no file was sent");
     }
@@ -312,8 +317,8 @@ pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Respons
 
     if has_lyrics {
         let part = lyrics_file.expect("has_lyrics implies a part");
-        let suffix =
-            jobs_rs::py_suffix(Path::new(&part.filename.clone().unwrap_or_default())).to_lowercase();
+        let suffix = jobs_rs::py_suffix(Path::new(&part.filename.clone().unwrap_or_default()))
+            .to_lowercase();
         if !LYRIC_SUFFIXES.contains(&suffix.as_str()) {
             let _ = std::fs::remove_dir_all(&staging);
             return detail(
@@ -327,11 +332,13 @@ pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Respons
             format!("lyrics{suffix}")
         };
         match save(part, &staging.join(named), app.max_upload) {
-            Ok(()) => lyrics_path = Some(staging.join(if suffix.is_empty() {
-                "lyrics.txt".to_string()
-            } else {
-                format!("lyrics{suffix}")
-            })),
+            Ok(()) => {
+                lyrics_path = Some(staging.join(if suffix.is_empty() {
+                    "lyrics.txt".to_string()
+                } else {
+                    format!("lyrics{suffix}")
+                }))
+            }
             Err(response) => return response,
         }
     }
@@ -385,10 +392,7 @@ pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Respons
     job.title = jobs_rs::py_strip(&named).to_string();
     job.replace_romaji = replace;
     let stored = app.registry.submit(job);
-    json(
-        StatusCode::ACCEPTED,
-        &stored.as_dict(false).to_string(),
-    )
+    json(StatusCode::ACCEPTED, &stored.as_dict(false).to_string())
 }
 
 /// `_save`: 1 MiB at a time, refusing the first byte past the cap.
@@ -504,11 +508,7 @@ fn unquote_plus(bytes: &[u8]) -> String {
             pending.clear();
         }
         // A raw high byte is a latin-1 code point, not a UTF-8 fragment.
-        out.push(if byte == b'+' {
-            ' '
-        } else {
-            byte as char
-        });
+        out.push(if byte == b'+' { ' ' } else { byte as char });
         at += 1;
     }
     if !pending.is_empty() {
@@ -646,7 +646,11 @@ fn detect_encoding(bytes: &[u8]) -> &'static str {
     }
     if bytes.len() >= 4 {
         if bytes[0] == 0 {
-            return if bytes[1] == 0 { "utf-32-be" } else { "utf-16-be" };
+            return if bytes[1] == 0 {
+                "utf-32-be"
+            } else {
+                "utf-16-be"
+            };
         }
         if bytes[1] == 0 {
             return if bytes[2] != 0 || bytes[3] != 0 {
@@ -697,9 +701,14 @@ fn decode_wide(bytes: &[u8], encoding: &str) -> Option<String> {
     while at + unit <= bytes.len() {
         let chunk = &bytes[at..at + unit];
         let value = if big {
-            chunk.iter().fold(0u32, |acc, byte| (acc << 8) | *byte as u32)
+            chunk
+                .iter()
+                .fold(0u32, |acc, byte| (acc << 8) | *byte as u32)
         } else {
-            chunk.iter().rev().fold(0u32, |acc, byte| (acc << 8) | *byte as u32)
+            chunk
+                .iter()
+                .rev()
+                .fold(0u32, |acc, byte| (acc << 8) | *byte as u32)
         };
         units.push(value);
         at += unit;
@@ -773,11 +782,7 @@ fn rows_of(value: &Value) -> Result<Vec<Line>, Vec<Failure>> {
 
     let mut lines = Vec::new();
     for (index, item) in items.iter().enumerate() {
-        let base = [
-            Loc::Key("body"),
-            Loc::Key("rows"),
-            Loc::Index(index),
-        ];
+        let base = [Loc::Key("body"), Loc::Key("rows"), Loc::Index(index)];
         if !item.is_object() {
             failures.push(Failure {
                 kind: "model_attributes_type",
@@ -920,7 +925,11 @@ pub fn lrc(app: &App, job_id: &str) -> Response {
 
 /// `GET .../download`: the `.lrc` file, named for the song.
 pub fn download(app: &App, job_id: &str) -> Response {
-    let Some(job) = app.registry.get(job_id).filter(|job| !job.output.is_empty()) else {
+    let Some(job) = app
+        .registry
+        .get(job_id)
+        .filter(|job| !job.output.is_empty())
+    else {
         return detail(StatusCode::NOT_FOUND, "nothing to download yet");
     };
     let target = app.workdir.join("exports").join(format!("{job_id}.lrc"));
@@ -933,11 +942,7 @@ pub fn download(app: &App, job_id: &str) -> Response {
         return internal_error();
     }
     let name = job.export_name();
-    file_response(
-        &target,
-        Some("text/plain; charset=utf-8"),
-        Some(&name),
-    )
+    file_response(&target, Some("text/plain; charset=utf-8"), Some(&name))
 }
 
 /// A `FileResponse`: the bytes, plus the headers Starlette sets from a `stat`.
@@ -1019,7 +1024,10 @@ mod tests {
     #[test]
     fn a_urlencoded_form_keeps_last_wins_and_decodes_escapes() {
         let form = urlencoded(b"audio=a&language=ja&audio=b&title=My+Song");
-        assert_eq!(form.last("audio").map(|part| part.text()), Some("b".to_string()));
+        assert_eq!(
+            form.last("audio").map(|part| part.text()),
+            Some("b".to_string())
+        );
         assert_eq!(form.text("language"), Some("ja".to_string()));
         // `unquote_plus` turns `+` into a space.
         assert_eq!(form.text("title"), Some("My Song".to_string()));
@@ -1060,10 +1068,7 @@ mod tests {
             }
             assert_eq!(json_content_type(&headers), expected, "{value}");
         }
-        assert!(
-            !json_content_type(&HeaderMap::new()),
-            "absent is not JSON"
-        );
+        assert!(!json_content_type(&HeaderMap::new()), "absent is not JSON");
     }
 
     #[test]
@@ -1072,7 +1077,10 @@ mod tests {
             decode_json_body(b"\xef\xbb\xbf{\"rows\":[]}"),
             Some("{\"rows\":[]}".to_string())
         );
-        let wide: Vec<u8> = "\u{feff}{\"rows\":[]}".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let wide: Vec<u8> = "\u{feff}{\"rows\":[]}"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
         assert_eq!(decode_json_body(&wide), Some("{\"rows\":[]}".to_string()));
         assert_eq!(decode_json_body(b"\xff"), None, "invalid utf-8");
         // `detect_encoding` on a two-byte body ending in NUL reads UTF-16-LE, which
@@ -1083,8 +1091,8 @@ mod tests {
 
     #[test]
     fn rows_report_start_then_text_in_row_order() {
-        let value = pyjson::loads(r#"{"rows":[{"start":-1,"text":2},{"text":"a"}]}"#)
-            .expect("valid JSON");
+        let value =
+            pyjson::loads(r#"{"rows":[{"start":-1,"text":2},{"text":"a"}]}"#).expect("valid JSON");
         let failures = rows_of(&value).expect_err("both rows are invalid");
         assert_eq!(failures.len(), 3);
         assert_eq!(failures[0].kind, "greater_than_equal");

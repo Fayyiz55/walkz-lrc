@@ -1,92 +1,21 @@
 # Containerising the Rust stack
 
-`Containerfile` at the repo root builds the Python app and stays untouched. This is a
-second image, `Containerfile.rust`: the Rust binary plus the one Python piece it still
-needs — the ML sidecar, which owns Demucs and faster-whisper (ADR-001). Every HTTP
-route and every CLI mode is the Rust binary itself; nothing proxies to Python. Save the
-block below at the repo root.
+`Containerfile` at the repo root builds the Python app and stays untouched. This is the
+second image: `Containerfile.rust` at the repo root, which is the Rust binary plus the one
+Python piece it still needs — the ML sidecar, which owns Demucs and faster-whisper
+(ADR-001). Every HTTP route and every CLI mode is the Rust binary itself; nothing proxies
+to Python (ADR-021).
 
-Two stages: `rust:1-bookworm` compiles, `python:3.12-slim-bookworm` runs. `/app` is
-fixed in both because the binary bakes its build-time repo path into itself
-(`CARGO_MANIFEST_DIR + "/../.."`, in `rust/app/src/original.rs` and
-`rust/sidecar-client/src/client.rs`) and will not run from anywhere else.
-```dockerfile
-# Built for CPU by default. For a GPU machine, swap the CPU index line for a CUDA
-# torch wheel from https://download.pytorch.org/whl/cu124 and drop the CPU-only
-# index argument. The GPU variant is a separate build with its own tag.
-FROM rust:1-bookworm AS build
+Two stages: `rust:1-bookworm` compiles, `python:3.12-slim-bookworm` runs. `/app` is fixed
+in both because the crates bake their build-time repo path into themselves
+(`CARGO_MANIFEST_DIR + "/../.."`, in `rust/sidecar-client/src/client.rs` and the `web/`
+lookup in `rust/app/src/units/api.rs`) and will not find the sidecar or the page from
+anywhere else.
 
-WORKDIR /app
-# pyo3 is here for abi3 extension modules; this binary is not one, so no interpreter.
-ENV PYO3_NO_PYTHON=1
-
-COPY rust/app/Cargo.toml rust/app/Cargo.lock rust/app/
-COPY rust/app/src rust/app/src
-COPY rust/audio-rs rust/audio-rs
-COPY rust/align-rs rust/align-rs
-COPY rust/jobs-rs rust/jobs-rs
-COPY rust/lines-rs rust/lines-rs
-COPY rust/lrc-rs rust/lrc-rs
-COPY rust/lyrics-rs rust/lyrics-rs
-COPY rust/script-rs rust/script-rs
-COPY rust/sidecar-client rust/sidecar-client
-RUN cargo build --release --manifest-path rust/app/Cargo.toml
-
-FROM python:3.12-slim-bookworm
-
-ENV PYTHONUNBUFFERED=1 \
-    OMP_NUM_THREADS=4 \
-    STT2LRC_WORK=/work \
-    HF_HOME=/models \
-    TORCH_HOME=/models \
-    STT2LRC_SIDECAR_PYTHON=/app/.venv/bin/python \
-    PORT=8000
-
-# ffmpeg decodes every container in the library (ALAC in MP4, DSD, WavPack);
-# Demucs and faster-whisper need it too.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
- && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-
-# The venv is the sidecar's interpreter and nothing else: the Rust binary spawns
-# `python -m stt2lrc_sidecar` with it (STT2LRC_SIDECAR_PYTHON), and no request ever
-# reaches Python. torch first from the CPU index as the existing Containerfile does, so
-# nvidia-* and triton are never pulled in. requirements.txt carries the same pins as
-# rust/sidecar/pyproject.toml: demucs==4.1.0, faster-whisper==1.2.1, av==18.1.0,
-# numpy==2.5.4, fugashi==1.5.2, unidic-lite==1.0.8.
-COPY rust/sidecar/requirements.txt /tmp/sidecar-requirements.txt
-# No fastapi/uvicorn/python-multipart: those were for the proxy's Python app, which
-# the binary no longer starts. The sidecar is a JSON-Lines child process.
-RUN python -m venv /app/.venv \
- && /app/.venv/bin/pip install --no-cache-dir \
-        --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0" \
- && /app/.venv/bin/pip install --no-cache-dir -r /tmp/sidecar-requirements.txt
-
-COPY --from=build /app/rust/app/target/release/stt2lrc /usr/local/bin/stt2lrc
-
-# Started as `python -m stt2lrc_sidecar` with cwd here, so the package must sit at
-# rust/sidecar/stt2lrc_sidecar. The package alone: not the host's .venv.
-COPY rust/sidecar/stt2lrc_sidecar rust/sidecar/stt2lrc_sidecar
-# Not a dependency, but the sidecar's cwd resolves through it: client.rs builds
-# /app/rust/sidecar-client/../.. and the kernel must traverse that path. Without this
-# dir the sidecar fails to spawn with "No such file or directory" — found by running it.
-RUN mkdir -p rust/sidecar-client
-
-# `src/` is not needed: the Rust binary serves `web/index.html` itself and imports no
-# Python. `web/` is the page the `/` route reads from disk.
-COPY web ./web
-
-EXPOSE 8000
-VOLUME ["/work", "/models"]
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
-
-# PORT is set, so this is the server half rather than the CLI (ADR-018).
-CMD ["stt2lrc"]
-```
+The file is at the repo root, not here, because Podman needs it beside the context it
+builds. `.containerignore` is beside it and is not optional: Podman ignores `.gitignore`,
+and without it the context is ~15 GB — the dev `.venv` alone is 7.6 GB and the nine
+`rust/*/target` directories are another 7 GB.
 
 ## Build and run (Podman)
 
@@ -95,44 +24,98 @@ podman build -f Containerfile.rust --format docker -t stt2lrc-rust .
 podman run --rm -p 8000:8000 -v ./work:/work -v ./models:/models stt2lrc-rust
 ```
 
-Build from the repo root: the context supplies `rust/`, `src/` and `web/`. There is no
-`.containerignore`, so Podman tars the whole context — including the dev `.venv`
-(7.6 GB) and every `rust/*/target`. `--format docker` is not decoration: Podman
-defaults to OCI, which silently drops `HEALTHCHECK` (confirmed with `podman inspect`).
+`--format docker` is not decoration: Podman defaults to OCI, which silently drops
+`HEALTHCHECK`. Verified with `podman image inspect`: the built image carries
+`CMD-SHELL python -c "...urlopen('http://127.0.0.1:8000/api/health')" || exit 1`.
 
 `PORT` doubles as the CLI switch (ADR-018), so `podman run ... stt2lrc --romaji x.lrc`
-starts a second server and panics `AddrInUse`. A one-off CLI run needs
-`--unsetenv PORT`:
+starts a server and panics `AddrInUse`. A one-off CLI run needs the variable *unset*, not
+empty — `PORT=` still counts as set and the binary still serves:
 
 ```sh
 podman run --rm -v ./work:/work --unsetenv PORT -v ./samples:/in stt2lrc-rust \
     stt2lrc /in/song.m4a -o /work/song.lrc
 ```
 
-## Why CPU by default
+Inside a running container the same thing is `env -u PORT stt2lrc ...`; `podman exec -e
+PORT=` does not work.
+
+## What the image contains
+
+* `/usr/local/bin/stt2lrc` — the release binary, built in the first stage. `ldd` lists
+  libc, libm, libgcc and the loader; no libpython.
+* `/app/.venv` — the sidecar's interpreter, and nothing else. torch from the CPU index,
+  then `rust/sidecar/requirements.txt`. No fastapi, uvicorn, pydantic or
+  python-multipart: those were the proxy's Python app, which the binary no longer starts.
+* `/app/rust/sidecar/stt2lrc_sidecar` — the package the binary spawns with
+  `python -m stt2lrc_sidecar`, cwd `rust/sidecar`.
+* `/app/rust/sidecar-client` — an empty directory. The binary bakes
+  `/app/rust/sidecar-client/../..` in at build time and the kernel has to traverse that
+  path to reach the sidecar's cwd. Without it the spawn fails with
+  `No such file or directory`. Found by running it.
+* `/app/web/index.html` — the page the `/` route reads from disk. `src/` is not copied:
+  the binary serves the page itself and imports no Python.
+
+## First run needs the models, and the sidecar will not fetch them
+
+The sidecar sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` before importing torch
+(`rust/sidecar/stt2lrc_sidecar/protocol.py:configure_libraries`), because both weight sets
+are expected to be cached and offline loads skip the Hub round trip. That is right for a
+warm machine and it is a trap on a **fresh `/models` volume**: the first song fails with
+
+```
+error: LocalEntryNotFoundError: Cannot find an appropriate cached snapshot folder for
+the specified revision on the local disk and outgoing traffic has been disabled.
+```
+
+and nothing in that message mentions the mount. Two ways to get the weights in:
+
+* **Fetch once, explicitly.** Run a job with the offline switch turned off, which is how
+  this image was verified end to end:
+
+  ```sh
+  podman run --rm -v ./work:/work -v ./models:/models --unsetenv PORT \
+      -e HF_HUB_OFFLINE=0 -e TRANSFORMERS_OFFLINE=0 stt2lrc-rust \
+      stt2lrc /in/song.m4a -o /work/song.lrc
+  ```
+
+  That populates `./models` with `Systran/faster-whisper-large-v3` (~3.0 GB) and Demucs'
+  `htdemucs` checkpoint. Subsequent runs work with the defaults.
+* **Seed `./models` from a warm machine.** The layout is HF's own (`/models/hub/...`), so
+  copying the directory is enough. ADR-008: the same directory works for the Python app
+  and the Rust one.
+
+`/models` is a volume for this reason — a rebuild must not re-download 3 GB — but a volume
+is not the same as populated. Mount it, and populate it once.
+
 
 The existing `Containerfile`'s header says it and the reasoning is unchanged: build for
-CPU, and swap the one torch line for a `cu124` wheel on a GPU machine. It matters more
-here because one venv serves both the sidecar and the Python app, so a CUDA torch drags
-`nvidia-*` and `triton` into an image that is otherwise small on purpose. The GPU image
-is a separate build with its own tag; torch picks its device at import.
+CPU, and swap the one torch line for a `cu124` wheel on a GPU machine. The GPU image is a
+separate build with its own tag; torch picks its device at import.
 
 ## Verification status
 
-**Built and run on this machine, but against a snapshot of the tree — not the live
-checkout**, which another session was editing at the time. Two real bugs were found and
-are fixed above: the missing `/app/rust/sidecar-client` directory, and the `PORT`
-behaviour. Before those fixes the image served but the CLI failed.
+**Built and run end to end on this machine**, against the live checkout with the port
+complete (not a snapshot).
 
-Observed: both stages build; the image is 2.28 GB with CPU torch (`2.6.0+cpu`,
-`cuda.is_available()` false), of which `/app/.venv` is 1.7 GB; `GET /api/health` returns
-`{"ok":true,"queue":0}` and `GET /` returns 200 with the UI; a `--romaji` run in the
-container reproduces the recorded output byte for byte.
+Observed:
 
-Not established: nothing ran on a GPU and no song was transcribed end to end.
+* Both stages build; the image is **2.24 GB** (`podman images`), CPU torch `2.6.0+cpu`.
+* `podman run` reaches `Up (healthy)` — the `HEALTHCHECK` itself ran and passed.
+* `GET /api/health` → `{"ok":true,"queue":0}`; `GET /` → 200, `text/html; charset=utf-8`,
+  113,313 bytes.
+* A `--romaji` run inside the container reproduces the recorded
+  `rust/app-cases/romaji-missing-twins.out/out.lrc` **byte for byte** (md5
+  `eb6ec4aa04f7cc1d30d9849be77e4906`).
+* The sidecar spawns and works in the container: a full `samples/m2-ja` job runs Demucs
+  at 300% CPU on the four threads `OMP_NUM_THREADS=4` asks for, then downloads the
+  whisper weights, then transcribes and aligns.
+* On a fresh `/models` volume the first job fails with `LocalEntryNotFoundError` because
+  the sidecar forces offline mode — see the section above. That is expected behaviour of
+  a warm-machine design meeting a cold volume, not an image defect, but it is not
+  self-explanatory from the error.
 
-**Superseded by the lift.** The paragraph above described the state before every route
-was native. As of the `api` port the HTTP gate replays 284/284 at 0% fallback and the
-binary no longer spawns the Python app, so `src/` and the FastAPI/uvicorn packages are
-gone from the image above. /app/.venv stays, because the sidecar needs it — that is the
-only reason the image is not smaller still. Sizes are this machine's, not a promise.
+Not established: no run on a GPU. The image is CPU by construction and the GPU variant
+is a different build with a different torch wheel.
+
+Sizes are this machine's, not a promise.

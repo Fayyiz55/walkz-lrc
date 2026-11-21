@@ -1,4 +1,4 @@
-# Handoff — the port is complete; next is the lift and the cutover
+# Handoff — the port is complete and lifted; next is the cutover
 
 Read `MAP.md` first for the plan; this file is only the state, the traps that cost
 time, and what to do next.
@@ -19,7 +19,7 @@ text ops (ADR-019).
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **9/17 caught** — ADR-020; the survivors need new cases |
 | Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 31/31 |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
-| App tests | `cd rust/app && cargo test` | 44/44 |
+| App tests | `cd rust/app && cargo test` | 44 unit + 253 recorded cases |
 
 Ported, gated and benchmarked:
 
@@ -85,9 +85,14 @@ from the server, so `CONTAINER-RUST.md` no longer carries `src/` or the web stac
 
 ## What to do next
 
-1. **Lift** — `rust-anything app lift .`. It refuses until the fallback rate is 0 and
-   every unit passes gate; both now hold. It works on a copy first, runs fmt, clippy
-   `-D warnings`, `cargo test` and a replay of the pure binary, and only then writes.
+1. **Lift — done by hand, not by `app lift`** (ADR-022). The tool refuses on this
+   tree and would satisfy itself by regenerating `units/mod.rs` and `main.rs` from its
+   own axum scaffold, discarding the Starlette-exact router that earns 284/284, then
+   strip the pyo3 boundaries that the 692 adapter cases load their `.abi3.so` through.
+   What it would have added has been done directly: the CLI kill switch is gone, so
+   is `reqwest`, `original.rs` became `lifecycle.rs` (the fallback log handshake and
+   the shutdown handler), and `rust/app/tests/app_cases.rs` runs the 253 CLI cases
+   under `cargo test`. Do not re-run `app lift`.
 2. **Cut over** — `sh rust/cutover.sh` (it checks prerequisites, proves the CLI on a
    recorded case, proves the server on 8000, then prints the two steps only a human
    can take). Dry run with `--yes`.

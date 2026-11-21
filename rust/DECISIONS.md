@@ -697,3 +697,69 @@ Python answer — and it would keep the whole web stack in the image for no requ
 leak with a start-up cost; it was removed rather than idled. (c) *Delete
 `record_fallback` too.* Then a regression that reintroduces a fallback would be
 uncounted, and `0/284` would mean "we did not look" instead of "there was none".
+
+## ADR-022: The lift is applied by hand, because `app lift` would rewrite the router
+
+**Status.** Accepted. Decided after `rust-anything app lift .` refused on two
+structural preconditions and reading its source showed what satisfying them costs.
+
+**Context.** `app lift` is written for the scaffolded shape: `app front-door`
+generates `rust/app/src/main.rs` and `units/mod.rs`, `app wire` records each unit's
+routes in `rust/app/rust-anything.json`, and the lift then regenerates both files
+from that state (`front_door_http.rs:units_rs`, `lift.rs:lift_app`). It refuses
+before that with `no unit is wired yet` — our state file has `"units": []` — and
+`src/main.rs was changed and still calls the original` — ours is hand-written and
+calls `original::report_fallbacks()` and `original::shutdown_signal()`.
+
+ADR-018 chose that hand-owned shape deliberately: the recorded 284 cases pin
+Starlette's router, not axum's — the 307's absolute `Location`, a 405 whose `allow`
+follows registration order, percent-decoded paths, and a 404 catch-all that answers
+before a route-level 422. `api.rs`'s `dispatch` is that router. The lift's
+`units_rs()` would replace it with `Router::new().route(...)` per recorded route and
+regenerate `main.rs`, which throws away the reason the HTTP half is at 0.0%.
+
+The lift's other half is `strip_unit` (`lift.rs:288`): it removes `crate-type`,
+`pyo3`, and the generated `python/` package from every unit crate. Our unit gates run
+*through* that boundary — `recording/check_rust.py:install` loads
+`<crate>/python/<unit>_rs.abi3.so`, which only the pyo3 `cdylib` produces, and the
+692 adapter cases plus `rust_mutation_audit.py` need it. Stripping it would delete the
+gate while leaving the recording green, which is the failure mode ADR-016 exists to
+prevent.
+
+**Decision.** Do the lift's *substance* by hand and skip the command:
+
+1. Delete the last kill switch (`RUST_ANYTHING_UNIT_CLI=original` and
+   `cli::run_original` / `original_cli`), so the CLI has no path to Python.
+2. Drop `reqwest` from `rust/app/Cargo.toml`; it was the proxy's client and nothing
+   imports it.
+3. Keep the pyo3 boundaries in the unit crates, with `default-features = false` at
+   every consumer (already the case) so the shipped binary links none of them.
+4. Leave `units/mod.rs` and `main.rs` hand-written, and point the probes at the
+   binary: `app replay --build` stays the HTTP gate.
+
+`rust/app` is already a pure Rust binary: `ldd target/release/stt2lrc` lists libc,
+libm, libgcc and the loader, and no libpython. The only Python left on the serving
+path is the sidecar child (ADR-001, ADR-019), which the app spawns rather than links.
+
+**Consequences.**
+
+* `app lift` stays unrunnable on this tree, and ADR-018's hand-owned shape survives
+  with its 284/284. A future session should not try to satisfy the tool by
+  scaffolding a front door: that would trade a measured gate for an unmeasured one.
+* The unit crates keep their Python boundary and their `python/` build output, so
+  the repository is larger and `cargo build` there still needs an interpreter
+  available. That is the price of keeping 4,866 recorded cases and the mutation
+  audit alive; it costs the *shipped* binary nothing.
+* Making the units plain libraries becomes a separate, optional change, and it must
+  move the adapter gate to Rust tests in the same commit that removes the boundary —
+  never before, or the gate goes quiet.
+
+**Rejected alternatives.** (a) *Run `app wire` for each unit, then lift.* Wire
+rewrites `units/mod.rs` from `rust/app/rust-anything.json`, whose `routes` are the
+recorded *paths* rather than the handlers; the Starlette semantics would be replaced
+by axum's and the 284 would have to be re-earned against a different design.
+(b) *Run lift and repair the two files afterwards.* The lift writes only when its
+whole checklist passes, and its checklist includes the stripped-crate build, so the
+repair would be applied to a tree whose gate no longer runs.
+(c) *Strip the units but keep `python/` as a prebuilt artifact.* Then the gate loads
+a stale `.so` unrelated to the `port.rs` it claims to test — worse than no gate.

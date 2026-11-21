@@ -396,7 +396,8 @@ impl<'a> Parser<'a> {
         let mut is_float = false;
         // A fraction, only if a digit follows the dot — `1.` is the number `1` and
         // then `Extra data` at the dot.
-        if self.peek() == Some('.') && matches!(self.chars.get(self.at + 1), Some(ch) if ch.is_ascii_digit())
+        if self.peek() == Some('.')
+            && matches!(self.chars.get(self.at + 1), Some(ch) if ch.is_ascii_digit())
         {
             is_float = true;
             self.at += 1;
@@ -610,22 +611,34 @@ mod tests {
     /// Every message and position here is a CPython 3.12 observation.
     #[test]
     fn decode_errors_match_cpython_positionally() {
-        assert_eq!(parse_error("{bad"), (1, "Expecting property name enclosed in double quotes"));
+        assert_eq!(
+            parse_error("{bad"),
+            (1, "Expecting property name enclosed in double quotes")
+        );
         // `{}` is valid; the empty *document* is what fails at position 0.
         assert!(loads("{}").is_ok(), "an empty object parses");
         assert_eq!(parse_error(""), (0, "Expecting value"));
         assert_eq!(parse_error("  spaced   out  \n\n"), (2, "Expecting value"));
-        assert_eq!(parse_error("naïve café 👍🏽\nsecond line\n"), (0, "Expecting value"));
+        assert_eq!(
+            parse_error("naïve café 👍🏽\nsecond line\n"),
+            (0, "Expecting value")
+        );
         assert_eq!(parse_error("["), (1, "Expecting value"));
         assert_eq!(parse_error(r#"{"a""#), (4, "Expecting ':' delimiter"));
         assert_eq!(parse_error(r#"{"a":"#), (5, "Expecting value"));
         assert_eq!(parse_error(r#"{"a":1"#), (6, "Expecting ',' delimiter"));
-        assert_eq!(parse_error(r#"{"a":1,}"#), (7, "Expecting property name enclosed in double quotes"));
+        assert_eq!(
+            parse_error(r#"{"a":1,}"#),
+            (7, "Expecting property name enclosed in double quotes")
+        );
         assert_eq!(parse_error("[1,]"), (3, "Expecting value"));
         assert_eq!(parse_error("\"abc"), (0, "Unterminated string starting at"));
         assert_eq!(parse_error(r#""a\qb""#), (2, "Invalid \\escape"));
         assert_eq!(parse_error(r#""a\u12zz""#), (2, "Invalid \\uXXXX escape"));
-        assert_eq!(parse_error("\"a\u{01}b\""), (2, "Invalid control character at"));
+        assert_eq!(
+            parse_error("\"a\u{01}b\""),
+            (2, "Invalid control character at")
+        );
         assert_eq!(parse_error("1 2"), (2, "Extra data"));
         assert_eq!(parse_error(r#"{"a":1} x"#), (8, "Extra data"));
         assert_eq!(parse_error("[1 2]"), (3, "Expecting ',' delimiter"));
@@ -635,9 +648,15 @@ mod tests {
         assert_eq!(parse_error(r#"{"a" 1}"#), (5, "Expecting ':' delimiter"));
         assert_eq!(parse_error(r#"{"a":tru}"#), (5, "Expecting value"));
         assert_eq!(parse_error(r#"{"a":[}"#), (6, "Expecting value"));
-        assert_eq!(parse_error(r#"{"a":1,,"b":2}"#), (7, "Expecting property name enclosed in double quotes"));
+        assert_eq!(
+            parse_error(r#"{"a":1,,"b":2}"#),
+            (7, "Expecting property name enclosed in double quotes")
+        );
         assert_eq!(parse_error(r#"{"a":1]"#), (6, "Expecting ',' delimiter"));
-        assert_eq!(parse_error(r#""\""#), (0, "Unterminated string starting at"));
+        assert_eq!(
+            parse_error(r#""\""#),
+            (0, "Unterminated string starting at")
+        );
         assert_eq!(parse_error(r#"{"a":"b""#), (8, "Expecting ',' delimiter"));
     }
 
@@ -738,7 +757,10 @@ mod tests {
         assert_eq!(loads("true").unwrap().as_f64(), Some(1.0));
         assert_eq!(loads("1e999").unwrap().as_f64(), Some(f64::INFINITY));
         assert_eq!(loads("-0.0").unwrap().as_f64(), Some(-0.0));
-        assert_eq!(loads("9007199254740993").unwrap().as_f64(), Some(9007199254740992.0));
+        assert_eq!(
+            loads("9007199254740993").unwrap().as_f64(),
+            Some(9007199254740992.0)
+        );
         assert_eq!(loads("\"x\"").unwrap().as_f64(), None);
         assert_eq!(loads("null").unwrap().as_f64(), None);
     }
@@ -749,7 +771,10 @@ mod tests {
     fn non_finite_constants_parse_only_in_their_three_spellings() {
         assert!(loads("NaN").unwrap().as_f64().expect("nan").is_nan());
         assert_eq!(loads("Infinity").unwrap().as_f64(), Some(f64::INFINITY));
-        assert_eq!(loads("-Infinity").unwrap().as_f64(), Some(f64::NEG_INFINITY));
+        assert_eq!(
+            loads("-Infinity").unwrap().as_f64(),
+            Some(f64::NEG_INFINITY)
+        );
         assert_eq!(parse_error("-Infinit"), (0, "Expecting value"));
         assert_eq!(parse_error("-NaN"), (0, "Expecting value"));
         assert_eq!(parse_error("nan"), (0, "Expecting value"));
