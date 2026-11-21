@@ -64,7 +64,10 @@ const TIMEOUT_DETECT: Duration = Duration::from_secs(300);
 const TIMEOUT_TRANSCRIBE: Duration = Duration::from_secs(900);
 
 /// A text op is milliseconds; this only has to cover a cold MeCab load.
-const TIMEOUT_TEXT: Duration = Duration::from_secs(120);
+/// The text ops. `romaji` runs per word and per line of a whole song, so this is
+/// generous on purpose: with `align` on a 700-word lyric file it is one call every
+/// few milliseconds, and the budget only matters when the child is wedged.
+pub const TIMEOUT_TEXT: Duration = Duration::from_secs(120);
 
 /// More spawns than this inside the window means something is wrong with the
 /// child that a retry will not fix.

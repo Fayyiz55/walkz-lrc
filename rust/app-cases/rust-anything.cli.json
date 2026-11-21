@@ -9,6 +9,7 @@
   ],
   "timeout_secs": 120,
   "normalizers": {
-    "progress": "(queued|decoding|separating|detecting|transcribing|aligning|building|done|failed) [0-9]+% *"
+    "progress": "(queued|decoding|separating|detecting|transcribing|aligning|building|done|failed) [0-9]+% *",
+    "traceback": "(?m)^Traceback \\(most recent call last\\):$(?:\\n[ \\t][^\\n]*)*"
   }
 }

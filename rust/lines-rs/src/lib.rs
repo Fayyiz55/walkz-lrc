@@ -18,6 +18,11 @@
 //! the generator's `GENERATED` list, so the size gate skips it, and only the two recordings
 //! check it (see `rust/recording/README.md`).
 
+// With `native` off the Python boundary below still compiles but nothing calls it: the
+// exported symbol is what makes it reachable. The alternative -- cfg-ing several hundred
+// lines of `#[pyfunction]` per crate -- would make this file impossible to read and
+// impossible to diff against the signature list in `port.rs`.
+#![cfg_attr(not(feature = "native"), allow(dead_code, unused_imports))]
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyList};
 
@@ -244,6 +249,7 @@ fn collapse_repeats(py: Python<'_>, lines: &Bound<'_, PyAny>, limit: i64) -> PyR
     Ok(PyList::new(py, out)?.into_any().unbind())
 }
 
+#[cfg(feature = "native")]
 #[pymodule]
 #[pyo3(name = "_native")]
 fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {

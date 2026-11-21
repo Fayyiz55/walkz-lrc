@@ -2,13 +2,18 @@
   "schema": "rust-anything/app-cases@1",
   "name": "stt2lrc",
   "run": [
-    ".venv/bin/stt2lrc"
+    "rust/app-fixtures/serve.sh"
   ],
   "normalize": [
     "timestamps"
   ],
-  "timeout_secs": 120,
   "normalizers": {
-    "progress": "(queued|decoding|separating|detecting|transcribing|aligning|building|done|failed) [0-9]+% *"
+    "jobid": "[0-9a-f]{12}"
+  },
+  "timeout_secs": 60,
+  "http": {
+    "fresh": [
+      "rust/app-fixtures/http"
+    ]
   }
 }

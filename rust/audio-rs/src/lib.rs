@@ -22,6 +22,11 @@
 //! The module constants are re-exported from `port.rs` rather than restated, so the
 //! suffix list and the codec set cannot drift from the logic that uses them.
 
+// With `native` off the Python boundary below still compiles but nothing calls it: the
+// exported symbol is what makes it reachable. The alternative -- cfg-ing several hundred
+// lines of `#[pyfunction]` per crate -- would make this file impossible to read and
+// impossible to diff against the signature list in `port.rs`.
+#![cfg_attr(not(feature = "native"), allow(dead_code, unused_imports))]
 use pyo3::create_exception;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
@@ -35,26 +40,11 @@ pub mod pynum;
 #[allow(unused_imports)]
 use pynum::Num;
 
-fn error(message: String) -> PyErr {
-    use pyo3::exceptions as e;
-    let (kind, text) = message.split_once(": ").unwrap_or(("", message.as_str()));
-    let text = text.to_string();
-    match kind {
-        "TypeError" => e::PyTypeError::new_err(text),
-        "KeyError" => e::PyKeyError::new_err(text),
-        "IndexError" => e::PyIndexError::new_err(text),
-        "OverflowError" => e::PyOverflowError::new_err(text),
-        "ZeroDivisionError" => e::PyZeroDivisionError::new_err(text),
-        "AttributeError" => e::PyAttributeError::new_err(text),
-        "RuntimeError" => e::PyRuntimeError::new_err(text),
-        "NotImplementedError" => e::PyNotImplementedError::new_err(text),
-        "LookupError" => e::PyLookupError::new_err(text),
-        "ArithmeticError" => e::PyArithmeticError::new_err(text),
-        "UnicodeError" => e::PyUnicodeError::new_err(text),
-        "ValueError" => e::PyValueError::new_err(text),
-        _ => e::PyValueError::new_err(message),
-    }
-}
+// No `error(message)` helper: every raise in this crate is an `AudioError`
+// (`TypeError`'s `port::TypeError`, `FileNotFoundError`, `DecodeError`), and the
+// `From` impls below are what carry them across. `audio.py` has one exception class
+// of its own and re-raises CPython's for the rest, so there is no `TypeName:
+// message` string to split.
 
 create_exception!(_native, DecodeError, PyRuntimeError, "The input is not decodable audio, or is outside the supported range.");
 
@@ -195,6 +185,7 @@ fn preview(
         .map(Bound::unbind)
 }
 
+#[cfg(feature = "native")]
 #[pymodule]
 #[pyo3(name = "_native")]
 fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {

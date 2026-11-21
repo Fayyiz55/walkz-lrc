@@ -1,22 +1,25 @@
-# Handoff — Waves A and B done, next is the sidecar's Rust client and Wave C
+# Handoff — the port is complete; next is the lift and the cutover
 
 Read `MAP.md` first for the plan; this file is only the state, the traps that cost
 time, and what to do next.
 
 ## Where things stand
 
-Phase 0, Wave A, Wave B and the ML sidecar are done. `rust/app` (the front door)
-exists and replays every recorded case through the original; `rust/sidecar` owns the
-three GPU ops and the five romaji text ops.
+**Every unit is ported, gated and wired.** `rust/app` is a pure Rust binary: the CLI,
+all nine HTTP routes, and the text pipeline. The only Python on the serving path is
+the ML sidecar, which owns Demucs and faster-whisper (ADR-001) and the five romaji
+text ops (ADR-019).
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| CLI | `./rust/app-cases/replay.sh` | 253/253 |
-| HTTP | `./rust/app-cases/replay.sh` | 284/284, fallback rate 100% |
+| CLI | `./rust/app-cases/replay.sh` | **253/253**, 0% fallback |
+| HTTP | `./rust/app-cases/replay.sh` | **284/284**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
-| Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **9/17 caught** — see ADR-020; the survivors need new cases |
+| Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **9/17 caught** — ADR-020; the survivors need new cases |
 | Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 31/31 |
+| Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
+| App tests | `cd rust/app && cargo test` | 44/44 |
 
 Ported, gated and benchmarked:
 
@@ -27,54 +30,72 @@ Ported, gated and benchmarked:
 | `lyrics` | 345/345 | — (returns `list[str]`) | 1.89x (2/3) |
 | `lines` | 323/323 | 287/287 | 1.40x (1/2) |
 | `align` | 190/190 | 171/171 | 18.44x (1/1) |
+| `audio` | — | 13/13 byte-exact | 16 unit tests |
+| `jobs` | 27 unit tests | 537 app cases | 28 path cases, 0 mismatches |
+| `cli` | — | 537 app cases | 253/253 replay |
+| `api` | 44 app tests | 537 app cases | 284/284 replay |
 
 `lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
 `parse_bytes`, 0 mismatches.
 
-`align`'s crate cases are mostly non-probative — all 54 successes record
-`{"$repr": "Alignment"}`, and the 136 failures only prove the error text. The
-`align_fields` adapter recording (171 cases, values compared field by field) is the
-real gate, which is why both are listed. `to_romaji` arrives as a trait so the crate
-stays pure; the PyO3 boundary points it at `stt2lrc.romaji`, and the front door will
-point it at the sidecar (ADR-019).
+`align`'s crate cases are partly non-probative — many successes record
+`{"$repr": "Alignment"}` — which is why `align_fields` (171 cases, value by value) is
+listed as the real gate, and why ADR-020 records the audit honestly at 9/17.
 
 The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 
 | Fact | Value |
 | --- | --- |
-| Slim venv | 5.4 GB against the dev environment's 7.6 GB (~2.2 GB of unused wheels) |
+| Slim venv | 5.4 GB against the dev environment's 7.6 GB |
 | Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
 | Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
 | Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
 | Protocol tests | 31: framing, stdout guard, error types, daemon, heartbeat, busy, text ops, romaji-copy drift |
 | Parity tests | 5 `slow` tests against the app's own `transcribe.py` |
-| Text ops | `romaji`, `romaji_split`, `romaji_fill`, `similarity`, `needs_romaji` — 6 calls in 15 ms, cold |
+| Text ops | `romaji`, `romaji_split`, `romaji_fill`, `similarity`, `needs_romaji` |
 | Romaji parity | 1406/1406 recorded cases identical between `src/` and the sidecar copy |
-| Drift guard | `tests/test_romaji_copy.py` fails on any byte difference in the two copies |
-
-Nothing is wired into `rust/app` yet — every unit is still a PyO3 crate, and the
-front door answers everything through the original. The sidecar has no Rust client
-yet either.
 
 `romaji` and `script` are **copied verbatim** into `rust/sidecar/stt2lrc_sidecar/`
 rather than reimplemented: lindera's UniDic has no `feature.kana` column, and the
 best substitute changes vowel length in shipped text (3 of 244 recorded cases).
 Re-copy with `cp`, never by hand — `test_romaji_copy.py` enforces it.
 
+## The HTTP port, and what it took
+
+`api.py`'s 199 lines took longer than any other unit because the recorded 284 cases
+pin behaviour that no framework reproduces by accident. What is now in `rust/app`:
+
+| Piece | Where | What it reproduces |
+| --- | --- | --- |
+| Router | `units/mod.rs` | Starlette's 307 trailing slash, 405 + `allow` from registration order, percent-decoded paths, the 404 catch-all |
+| YAML-free JSON | `pyjson.rs` | `json.loads` position/`msg`, duplicate keys, `Int`/`Float` split, Python float `repr`, `ensure_ascii=False` |
+| Validators | `units/validate.rs` | Pydantic's `loc`/`input`/`ctx` envelope, its float and bool spellings, order of accumulated errors |
+| Multipart | `multipart.rs` | python-multipart's state machine, byte for byte (687/687 fuzzed bodies) |
+| Routes | `units/api.rs` | 9 handlers, 3 upload shapes, `FileResponse` headers |
+
+**Why `multipart.rs` is a state machine and not a split**: a truncated body yields
+*no* part in the reference, and `--boundary--junk` closes while `--boundaryjunk` is
+data. Only a transcription of `_internal_write` reproduces both. It is diffed against
+the real parser on 687 fuzzed bodies; if it is ever edited, re-run that comparison.
+
+**The proxy is gone** (ADR-021). `original.rs` now holds only the fallback-log
+handshake and the shutdown handler. Nothing spawns, imports or forwards to Python
+from the server, so `CONTAINER-RUST.md` no longer carries `src/` or the web stack.
+
 ## What to do next
 
-1. **Sidecar client in Rust** — the other half of the pipe. Spawn
-   `rust/sidecar/.venv/bin/python -m stt2lrc_sidecar`, wait for `ready`, keep the
-   child warm, restart on 45 s of silence, serialise requests. `rust/research/
-   sidecar-protocol.md` §6 is the client spec. No Rust type for the reply exists yet.
-2. **Wave A/B wiring**: `rust-anything app wire . <unit> --route .../--command ...`
-   for `script`, `lrc`, `lyrics`, `lines`, `align`; replay both halves after each.
-   Only `cli` and `api` are wire-able (ADR-018); `align` reaches the app through
-   `jobs`, and its `Sound` must be the sidecar client once that exists.
-3. **Wave C**: `audio` → `jobs` → `cli` → `api`.
-4. **Lift** (`rust-anything app lift`) once the fallback rate is 0 and every unit
-   passes gate; then `rust/cutover.sh` (Podman).
+1. **Lift** — `rust-anything app lift .`. It refuses until the fallback rate is 0 and
+   every unit passes gate; both now hold. It works on a copy first, runs fmt, clippy
+   `-D warnings`, `cargo test` and a replay of the pure binary, and only then writes.
+2. **Cut over** — `sh rust/cutover.sh` (it checks prerequisites, proves the CLI on a
+   recorded case, proves the server on 8000, then prints the two steps only a human
+   can take). Dry run with `--yes`.
+3. **The Rust image** — `rust/CONTAINER-RUST.md`; save its block as
+   `Containerfile.rust` and build with `podman build -f Containerfile.rust .`.
+4. **Close ADR-020** — eight new `align` cases for the surviving mutations. That is a
+   recording job, deliberately not done here: a recording made to fit the port would
+   prove nothing about it.
 
 ## Traps that cost real time
 
@@ -170,6 +191,41 @@ These are the ones a resuming session would otherwise rediscover.
   correctness boundary, not just a speed knob — do not "unify" the two paths.
 - **100vw was a real bug** in `web/index.html:1131`, now fixed. Headless Chrome
   gives overlay scrollbars, so overflow probes hid it.
+- **Every response is `ensure_ascii=False`.** Starlette's `JSONResponse.render`
+  passes it, so a non-ASCII character stays raw and only `< 0x20` becomes `\u00XX`.
+  `trap-134` pins it: the 422 echoes `é` as two UTF-8 bytes, not `\u00e9`. Only
+  `jobs.dump` (the on-disk `.json`) is a different call, and it is `indent=2`.
+- **`POST /api/jobs` is a *form* endpoint, so JSON never produces `json_invalid`.**
+  FastAPI takes the `is_body_form` branch (`body = await request.form()`), so any
+  non-multipart, non-urlencoded Content-Type yields an empty form → 400
+  `{"detail":"no file was sent"}`. `{bad`, `[]`, `null`, `\xff\xfe` under
+  `application/json` all answer that, not a 422.
+- **`/api/jobs/{id}/rows` is the *other* way round.** Its body is JSON, so a bad one
+  is `json_invalid` at `loc: ["body", <e.pos>]` with `input: {}` — the `input` is an
+  empty object, not the document.
+- **Routing precedes validation.** `/api/héllo wörld/nosuchjob/rows` is a 404 even
+  with a body that would fail validation (`trap-170`); only a path that matches
+  reaches a 422.
+- **`Form` precedence is last-part-wins across kinds** (Starlette's
+  `ImmutableMultiDict._dict`), implemented as `Form::last`. An `audio` text field
+  after an `audio` file gives the 422 `Expected UploadFile`, and the reverse gives
+  the 400 ffprobe failure. A "first file" lookup answers the wrong one.
+- **A `UploadFile` can be *absent* in three ways**: missing key, `""` field, and
+  `filename == "" && size == 0` (`_is_empty_file_input`). All three take the field
+  default, and defaults skip validation — that is why `replace=""` and `language=""`
+  are accepted without complaint.
+- **Part text decodes with the *form's* charset, not the part's** (`_user_safe_decode`),
+  and an unknown name is `latin-1`. `multipart::resolve_charset` folds everything it
+  does not recognise to `latin-1` for exactly that reason.
+- **`jsonable_encoder(bytes)` is `bytes.decode()`**, strict UTF-8, so an invalid body
+  on a `text/plain` `/rows` request is a `UnicodeDecodeError` → 500. `body_text`
+  returns `Option<String>` to carry that.
+- **A 422 that cannot be serialised is a 500** (`allow_nan=False`): a `start:NaN` in
+  the echoed input makes `errors()` return `None` and the route answers 500. Both
+  `NaN` and `-Infinity` are live-confirmed.
+- **The fallback log is read as a line count.** A build prints `0/284 … match` only
+  if it created the log and wrote nothing, so `report_fallbacks()` must run before
+  the listener. Deleting it would make the next regression silently uncounted.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 283/284 until re-recorded.
 - Building the PyO3 `.so` for a Python-side check needs a manual copy:

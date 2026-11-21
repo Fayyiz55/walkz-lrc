@@ -14,6 +14,11 @@
 //! the generator's `GENERATED` list, so the size gate skips it, and nothing but the two
 //! recordings checks it (see `rust/recording/README.md`).
 
+// With `native` off the Python boundary below still compiles but nothing calls it: the
+// exported symbol is what makes it reachable. The alternative -- cfg-ing several hundred
+// lines of `#[pyfunction]` per crate -- would make this file impossible to read and
+// impossible to diff against the signature list in `port.rs`.
+#![cfg_attr(not(feature = "native"), allow(dead_code, unused_imports))]
 use pyo3::exceptions::PyAttributeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyBytes};
@@ -74,6 +79,7 @@ fn parse_text(text: String) -> Vec<String> {
     port::parse_text(&text)
 }
 
+#[cfg(feature = "native")]
 #[pymodule]
 #[pyo3(name = "_native")]
 fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {

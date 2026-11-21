@@ -1,0 +1,952 @@
+//! The engine: submit, queue, run one job at a time, cache stems.
+//!
+//! Port of `Engine` (`src/stt2lrc/jobs.py:147`). The shape is deliberately the
+//! original's: a `submit` that returns immediately, one worker that takes jobs in
+//! order, and a `wait` for the CLI. What is different is that the worker is not a
+//! thread — see [`Engine::run_next`] — because the front door owns its own
+//! concurrency and a hidden thread would make the exit path unrefereeable.
+//!
+//! The three mode pipelines are the whole of this module:
+//!
+//! * [`Mode::Romaji`] — read a timed `.lrc`, fill missing twins, done. No audio, no
+//!   GPU, and it must not wait behind a transcribe.
+//! * [`Mode::Transcribe`] — decode, separate, detect, transcribe, group into lines,
+//!   add romaji twins.
+//! * [`Mode::Align`] — the same front half, then pair the user's lyric lines with
+//!   the words and place them.
+
+#![forbid(unsafe_code)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+use align_rs::port::Word as AlignWord;
+use lines_rs::port::{self as linebuilder, Kept, Line as LineSource, Segment};
+use lrc_rs::port::{self as lrc, Line};
+
+use crate::registry::Registry;
+use crate::{
+    CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, Gpu, Job, JobError, MIN_STEM_BYTES, Mode, SpokenWord,
+    Stage, Text, TextSound, lead_in, latin_ratio,
+};
+
+/// One placed word, as `align` reads it.
+struct PlacedWord {
+    text: String,
+    start: f64,
+    end: f64,
+}
+
+impl AlignWord for PlacedWord {
+    fn text(&self) -> Result<String, String> {
+        Ok(self.text.clone())
+    }
+    fn start(&self) -> Result<f64, String> {
+        Ok(self.start)
+    }
+    fn end(&self) -> Result<f64, String> {
+        Ok(self.end)
+    }
+}
+
+/// A segment read as a `collapse_repeats` line.
+struct GroupLine(Segment);
+
+impl LineSource for GroupLine {
+    fn text(&self) -> Result<String, String> {
+        Ok(self.0.text.clone())
+    }
+    fn start(&self) -> Result<f64, String> {
+        Ok(self.0.start)
+    }
+    fn end(&self) -> Result<f64, String> {
+        Ok(self.0.end)
+    }
+}
+
+/// A `Kept` read back as `(text, start)`.
+///
+/// `Kept`'s own accessors are private to `lines-rs`, and widening them for this one
+/// caller would add surface to a crate that is already gated and green. The variants
+/// are public, though, and `Given`'s index is an index into the very slice whose
+/// length bounded the call (that is what `collapse_repeats` returns), so matching
+/// here is exact rather than a workaround.
+fn kept_text(kept: &Kept, lines: &[GroupLine]) -> Result<(String, f64), String> {
+    match kept {
+        Kept::Given(index) => {
+            let line = lines
+                .get(*index)
+                .ok_or_else(|| format!("IndexError: list index out of range ({index})"))?;
+            Ok((line.0.text.clone(), line.0.start))
+        }
+        Kept::Made(segment) => Ok((segment.text.clone(), segment.start)),
+    }
+}
+
+/// A word read as a `lines` word.
+struct SpokenAsWord(SpokenWord);
+
+impl linebuilder::Word for SpokenAsWord {
+    fn text(&self) -> Result<String, String> {
+        Ok(self.0.text.clone())
+    }
+    fn start(&self) -> Result<f64, String> {
+        Ok(self.0.start)
+    }
+    fn end(&self) -> Result<f64, String> {
+        Ok(self.0.end)
+    }
+}
+
+/// The single-worker engine with a disk cache of expensive stems.
+///
+/// Owns the queue beside the jobs — through a [`Registry`], so the HTTP layer can
+/// read a running job's progress without sharing this struct — and a stem cache
+/// keyed by [`crate::digest`].
+pub struct Engine<'a> {
+    pub workdir: PathBuf,
+    pub cache_dir: PathBuf,
+    pub cache_cap: u64,
+    gpu: &'a dyn Gpu,
+    text: &'a dyn Text,
+    registry: Arc<Registry>,
+}
+
+impl<'a> Engine<'a> {
+    pub fn new(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+    ) -> Result<Self, JobError> {
+        Self::with_cap(workdir, gpu, text, DEFAULT_CACHE_CAP_GB)
+    }
+
+    /// The same engine, publishing into a table the caller already holds.
+    ///
+    /// The server needs this: it answers `GET /api/jobs/{id}` from the registry
+    /// while [`Engine::run_forever`] is inside a transcribe, and a second registry
+    /// would mean the reader never saw a running job.
+    pub fn sharing(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+        registry: Arc<Registry>,
+    ) -> Result<Self, JobError> {
+        Self::build(workdir, gpu, text, DEFAULT_CACHE_CAP_GB, registry)
+    }
+
+    pub fn with_cap(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+        cache_cap_gb: f64,
+    ) -> Result<Self, JobError> {
+        Self::build(
+            workdir,
+            gpu,
+            text,
+            cache_cap_gb,
+            Arc::new(Registry::new()),
+        )
+    }
+
+    fn build(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+        cache_cap_gb: f64,
+        registry: Arc<Registry>,
+    ) -> Result<Self, JobError> {
+        let workdir = workdir.into();
+        std::fs::create_dir_all(&workdir).map_err(|error| {
+            JobError(format!(
+                "could not create the work directory {}: {error}",
+                workdir.display()
+            ))
+        })?;
+        let cache_dir = workdir.join("cache");
+        std::fs::create_dir_all(&cache_dir).map_err(|error| {
+            JobError(format!(
+                "could not create the cache directory {}: {error}",
+                cache_dir.display()
+            ))
+        })?;
+        Ok(Self {
+            workdir,
+            cache_dir,
+            cache_cap: (cache_cap_gb * 1_000_000_000.0) as u64,
+            gpu,
+            text,
+            registry,
+        })
+    }
+
+    /// The table this engine publishes into. The server holds the same `Arc`.
+    pub fn registry(&self) -> Arc<Registry> {
+        Arc::clone(&self.registry)
+    }
+
+    /// Queue a job and return it. Nothing runs until [`Engine::run_next`] is called.
+    pub fn submit(&mut self, job: Job) -> Job {
+        self.registry.submit(job)
+    }
+
+    pub fn get(&self, job_id: &str) -> Option<Job> {
+        self.registry.get(job_id)
+    }
+
+    /// The rows, cloned: callers edit them and hand them back.
+    pub fn rows(&self, job_id: &str) -> Option<Vec<Line>> {
+        self.registry.rows(job_id)
+    }
+
+    /// Accept edited rows from the UI and recompose the output.
+    ///
+    /// Port of `set_rows`: blank rows are dropped, the rest clamped at zero and
+    /// sorted by time, and an empty result is an error rather than an empty file.
+    pub fn set_rows(&mut self, job_id: &str, rows: &[Line]) -> Result<Job, JobError> {
+        self.registry.set_rows(job_id, rows)
+    }
+
+    /// Whether anything is still queued.
+    pub fn pending(&self) -> usize {
+        self.registry.pending()
+    }
+
+    /// Run the next queued job, if any. Returns its id.
+    ///
+    /// The original runs a worker thread; this runs whatever is next on the caller's
+    /// thread, which is what the CLI's exit path wants. The server calls
+    /// [`Engine::run_forever`] on a thread of its own instead.
+    pub fn run_next(&mut self) -> Option<String> {
+        let mut job = self.registry.pop()?;
+        let job_id = job.id.clone();
+        self.execute(&mut job);
+        Some(job_id)
+    }
+
+    /// Run every queued job. The CLI's shape, where `wait` follows `submit`.
+    pub fn run_all(&mut self) {
+        while self.run_next().is_some() {}
+    }
+
+    /// The worker loop: take a job, run it, publish, repeat. Never returns.
+    ///
+    /// This is `_run_forever`, and the server runs it on one thread for the life of
+    /// the process. A job's intermediate stages are published by [`Engine::publish`]
+    /// so a poll in the middle sees them; the final state is published even when the
+    /// job failed, which is how the UI learns the error.
+    pub fn run_forever(&mut self) -> ! {
+        loop {
+            let mut job = self.registry.pop_wait();
+            self.execute(&mut job);
+        }
+    }
+
+    /// Run one job to a terminal stage and publish the result.
+    fn execute(&self, job: &mut Job) {
+        match self.process(job) {
+            Ok(()) => {
+                job.stage = Stage::Done;
+                job.finished = Some(Instant::now());
+            }
+            Err(error) => {
+                job.stage = Stage::Failed;
+                job.error = error.0;
+                job.finished = Some(Instant::now());
+            }
+        }
+        self.registry.publish(job);
+    }
+
+    /// Make a stage change visible to a reader now.
+    ///
+    /// Called at every `job.stage = ...`. The clone is cheap until the rows exist,
+    /// which is why publishing per stage costs nothing on the long GPU half.
+    fn publish(&self, job: &Job) {
+        self.registry.publish(job);
+    }
+
+    // -- the pipelines --------------------------------------------------
+
+    fn process(&self, job: &mut Job) -> Result<(), JobError> {
+        // Romaji mode is pure text: it must not queue behind (or wait for) the GPU
+        // stages, and it must never touch a song, so it branches before decoding.
+        if job.mode == Mode::Romaji {
+            self.romaji(job)?;
+            return Ok(());
+        }
+
+        let work = tempdir(&self.workdir)?;
+        let result = self.pipeline(job, &work);
+        // `finally`: the work directory always goes, success or not.
+        let _ = std::fs::remove_dir_all(&work);
+        self.prune_cache();
+        result
+    }
+
+    fn pipeline(&self, job: &mut Job, work: &Path) -> Result<(), JobError> {
+        job.stage = Stage::Decoding;
+        self.publish(job);
+        let stem = self.stem(job, work)?;
+        let rows = self.rows_for(job, &stem)?;
+        if !rows.is_empty() {
+            job.output = lrc::compose(&rows, false).map_err(JobError)?;
+        }
+        job.rows = rows;
+        self.publish(job);
+        Ok(())
+    }
+
+    /// Romaji mode: fill the missing twins into a file that is already timed.
+    fn romaji(&self, job: &mut Job) -> Result<(), JobError> {
+        let path = job
+            .lyrics_path
+            .clone()
+            .ok_or_else(|| JobError("romaji mode needs a lyric file".to_string()))?;
+        job.stage = Stage::Building;
+        self.publish(job);
+        let supplied = self.text.read_lrc(&path).map_err(JobError)?;
+        if supplied.is_empty() {
+            return Err(JobError(
+                "that file has no timestamps in it — use “Time my lyrics” to add them first"
+                    .to_string(),
+            ));
+        }
+        let mut japanese = 0usize;
+        for line in &supplied {
+            if self.text.needs_romaji(&line.text).map_err(JobError)? {
+                japanese += 1;
+            }
+        }
+        if japanese == 0 {
+            return Err(JobError(
+                "no Japanese lines were found in that file, so there is no romaji to add".to_string(),
+            ));
+        }
+
+        let source: Vec<(String, f64)> = supplied
+            .iter()
+            .map(|line| (line.text.clone(), line.time))
+            .collect();
+        let twins = self
+            .text
+            .fill(&source, job.replace_romaji)
+            .map_err(JobError)?;
+        let rows: Vec<Line> = twins
+            .iter()
+            .map(|(text, stamp)| Line::new(*stamp, text.clone()))
+            .collect();
+        let added = rows.len().saturating_sub(supplied.len());
+        job.output = lrc::compose(&rows, false).map_err(JobError)?;
+        job.rows = rows;
+
+        if job.replace_romaji {
+            // With `replace` the line count never moves for a rewritten twin, so "0
+            // added" would be a lie about a run that rewrote every one. Compare with
+            // the keep-existing result: the difference is exactly what changed.
+            let kept = self.text.fill(&source, false).map_err(JobError)?;
+            let changed = kept
+                .iter()
+                .zip(twins.iter())
+                .filter(|(a, b)| a.0 != b.0)
+                .count();
+            let mut parts: Vec<String> = Vec::new();
+            if added > 0 {
+                parts.push(format!(
+                    "{added} romaji line{} added",
+                    if added == 1 { "" } else { "s" }
+                ));
+            }
+            if changed > 0 {
+                parts.push(format!("{changed} rewritten"));
+            }
+            job.note = if parts.is_empty() {
+                "no romaji needed changing".to_string()
+            } else {
+                parts.join(", ")
+            };
+        } else {
+            job.note = format!(
+                "{added} romaji line{} added to {japanese} Japanese line{}",
+                if added == 1 { "" } else { "s" },
+                if japanese == 1 { "" } else { "s" }
+            );
+            if added == 0 {
+                job.note = "every Japanese line already had romaji — nothing to add".to_string();
+            }
+        }
+        job.detected_language = "ja".to_string();
+        job.language_probability = 1.0;
+        Ok(())
+    }
+
+    /// `_stem`: the cached vocal stem, or decode and separate to make one.
+    fn stem(&self, job: &mut Job, work: &Path) -> Result<PathBuf, JobError> {
+        let source = job
+            .source
+            .clone()
+            .ok_or_else(|| JobError("this mode needs a song".to_string()))?;
+        let key = crate::digest(&source)?;
+        let cached = self.cache_dir.join(&key[..2]).join(format!("{key}.wav"));
+        let size = std::fs::metadata(&cached).map(|meta| meta.len()).unwrap_or(0);
+        if size > MIN_STEM_BYTES {
+            job.note = "stem reused from cache".to_string();
+            return Ok(cached);
+        }
+
+        let wav = self
+            .gpu
+            .decode(&source, &work.join("source.wav"))
+            .map_err(JobError)?;
+        job.stage = Stage::Separating;
+        self.publish(job);
+        let vocal = self
+            .gpu
+            .separate(&wav, &work.join("demucs"))
+            .map_err(JobError)?;
+        if let Some(parent) = cached.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| {
+                JobError(format!("could not create {}: {error}", parent.display()))
+            })?;
+        }
+        // `shutil.move`: a rename within the work tree, a copy across filesystems.
+        move_file(&vocal, &cached)?;
+        job.note = String::new();
+        Ok(cached)
+    }
+
+    /// `_rows`: detect, transcribe, then whichever mode's line builder.
+    fn rows_for(&self, job: &mut Job, stem: &Path) -> Result<Vec<Line>, JobError> {
+        let mut language = job
+            .language
+            .clone()
+            .filter(|text| !text.is_empty() && text != "auto");
+        if language.is_none() {
+            job.stage = Stage::Detecting;
+            self.publish(job);
+            let (detected, confidence) = self.gpu.detect_language(stem).map_err(JobError)?;
+            job.detected_language = detected.clone();
+            job.language_probability = confidence;
+            let chosen = if confidence >= CONFIDENCE_GATE {
+                detected.clone()
+            } else {
+                "ja".to_string()
+            };
+            if confidence < CONFIDENCE_GATE {
+                job.warnings.push(format!(
+                    "language detected as {detected} at only {}; used {chosen}",
+                    percent(confidence)
+                ));
+            }
+            language = Some(chosen);
+        } else {
+            let forced = language.clone().unwrap_or_default();
+            job.detected_language = forced;
+            job.language_probability = 1.0;
+        }
+
+        job.stage = Stage::Transcribing;
+        self.publish(job);
+        let words = self
+            .gpu
+            .transcribe(stem, language.as_deref())
+            .map_err(JobError)?;
+        if words.is_empty() {
+            return Err(JobError(
+                "no vocals were transcribed — the track may be instrumental, \
+                 or the vocal stem is silent"
+                    .to_string(),
+            ));
+        }
+
+        if job.mode == Mode::Align {
+            job.stage = Stage::Aligning;
+            self.publish(job);
+            self.aligned(job, &words)
+        } else {
+            self.transcribed(job, &words)
+        }
+    }
+
+    /// `_transcribed`: group the words into lines and add romaji twins.
+    fn transcribed(&self, job: &mut Job, words: &[SpokenWord]) -> Result<Vec<Line>, JobError> {
+        job.stage = Stage::Building;
+        self.publish(job);
+        let spoken: Vec<SpokenAsWord> = words.iter().cloned().map(SpokenAsWord).collect();
+        let segments = linebuilder::build_lines(&spoken, lead_in()).map_err(JobError)?;
+        let grouped: Vec<GroupLine> = segments.into_iter().map(GroupLine).collect();
+        let kept = linebuilder::collapse_repeats(&grouped, linebuilder::DEFAULT_LIMIT)
+            .map_err(JobError)?;
+        if kept.is_empty() {
+            return Err(JobError(
+                "nothing usable came out of the transcription".to_string(),
+            ));
+        }
+
+        let mut segments: Vec<(String, f64)> = Vec::with_capacity(kept.len());
+        for item in &kept {
+            segments.push(kept_text(item, &grouped).map_err(JobError)?);
+        }
+
+        let joined: String = segments.iter().map(|(text, _)| text.as_str()).collect();
+        let script_ratio = latin_ratio(&joined);
+        if job.language.as_deref() == Some("ja") && script_ratio > 0.8 {
+            job.warnings.push(format!(
+                "{} of the output is Latin script; retry with English if the song is not Japanese",
+                percent(script_ratio)
+            ));
+        }
+
+        let mut rows: Vec<Line> = Vec::with_capacity(segments.len() * 2);
+        for (text, start) in segments {
+            rows.push(Line::new(start, text.clone()));
+            if self.text.needs_romaji(&text).map_err(JobError)? {
+                let twin = self.text.to_romaji(&text).map_err(JobError)?;
+                if !twin.is_empty() && twin != text {
+                    rows.push(Line::new(start, twin));
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// `_aligned`: place the user's lyric lines against the sung words.
+    fn aligned(&self, job: &mut Job, words: &[SpokenWord]) -> Result<Vec<Line>, JobError> {
+        let path = job
+            .lyrics_path
+            .clone()
+            .ok_or_else(|| JobError("this mode needs a lyric file".to_string()))?;
+        let supplied = self.text.parse_lyrics(&path).map_err(JobError)?;
+        if supplied.is_empty() {
+            return Err(JobError("the lyric file has no lines in it".to_string()));
+        }
+
+        let pairs = self.text.split_pairs(&supplied).map_err(JobError)?;
+        job.stage = Stage::Building;
+        self.publish(job);
+        let placed: Vec<PlacedWord> = words
+            .iter()
+            .map(|word| PlacedWord {
+                text: word.text.clone(),
+                start: word.start,
+                end: word.end,
+            })
+            .collect();
+        let originals: Vec<String> = pairs.iter().map(|(text, _)| text.clone()).collect();
+        let sound = TextSound(self.text);
+        let result = align_rs::port::align(&placed, &originals, lead_in(), 0.35, 0.4, &sound)
+            // `NoMatchError` already reaches the user as its own `TypeName: message`
+            // string, which is the form every `JobError` takes; there is no branch
+            // to make here.
+            .map_err(JobError)?;
+
+        if result.interpolated > 0 {
+            job.warnings.push(format!(
+                "{} of {} lines could not be located and were placed between their \
+                 neighbours — check the highlighted rows",
+                result.interpolated,
+                result.total()
+            ));
+        }
+
+        let mut rows: Vec<Line> = Vec::with_capacity(result.lines.len() * 2);
+        for (line, (original, provided)) in result.lines.iter().zip(pairs.iter()) {
+            if !line.anchored {
+                job.loose.insert(rows.len());
+            }
+            rows.push(Line::new(line.start, original.clone()));
+            if self.text.needs_romaji(original).map_err(JobError)? {
+                let twin = match provided {
+                    Some(text) if !text.is_empty() => Some(text.clone()),
+                    _ => Some(self.text.to_romaji(original).map_err(JobError)?),
+                };
+                if let Some(twin) = twin {
+                    // The twin shares its partner's timestamp, so it is just as
+                    // uncertain; marking both keeps a pair highlighted as a pair.
+                    if !line.anchored {
+                        job.loose.insert(rows.len());
+                    }
+                    rows.push(Line::new(line.start, twin));
+                }
+            }
+        }
+        Ok(rows)
+    }
+
+    /// Drop the oldest cached stems until the cache fits its cap.
+    ///
+    /// Port of `_prune_cache`: oldest `mtime` first, and it stops as soon as the
+    /// total fits rather than deleting down to some fraction.
+    fn prune_cache(&self) {
+        let mut files: Vec<(std::time::SystemTime, PathBuf, u64)> = Vec::new();
+        collect_wavs(&self.cache_dir, &mut files);
+        files.sort_by_key(|entry| entry.0);
+        let mut total: u64 = files.iter().map(|(_, _, size)| *size).sum();
+        for (_, path, size) in files {
+            if total <= self.cache_cap {
+                break;
+            }
+            total = total.saturating_sub(size);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// `for path in cache_dir.rglob("*.wav")`, with its size and mtime.
+fn collect_wavs(dir: &Path, out: &mut Vec<(std::time::SystemTime, PathBuf, u64)>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_dir() {
+            collect_wavs(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "wav" && meta.is_file()) {
+            let stamp = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+            out.push((stamp, path, meta.len()));
+        }
+    }
+}
+
+/// `shutil.move`: a rename, or a copy-and-delete across filesystems.
+fn move_file(from: &Path, to: &Path) -> Result<(), JobError> {
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    std::fs::copy(from, to).map_err(|error| {
+        JobError(format!(
+            "could not move {} to {}: {error}",
+            from.display(),
+            to.display()
+        ))
+    })?;
+    let _ = std::fs::remove_file(from);
+    Ok(())
+}
+
+/// `tempfile.mkdtemp(dir=workdir, prefix="job-")`.
+///
+/// Not `tempfile` the crate: the original always puts the work directory under
+/// `workdir`, so a job's scratch files share a filesystem with the cache.
+fn tempdir(workdir: &Path) -> Result<PathBuf, JobError> {
+    for attempt in 0u32..1000 {
+        let name = format!("job-{}{attempt:04}", crate::new_id());
+        let path = workdir.join(name);
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(JobError(format!(
+                    "could not create a work directory in {}: {error}",
+                    workdir.display()
+                )));
+            }
+        }
+    }
+    Err(JobError("could not find a free work directory name".to_string()))
+}
+
+/// `f"{value:.0%}"`, which Python formats as a rounded whole percent.
+fn percent(value: f64) -> String {
+    format!("{:.0}%", value * 100.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What `split_pairs` answers with: a sheet line and its optional twin.
+    type Pairs = Vec<(String, Option<String>)>;
+
+    /// A `Text` with no sidecar: enough for the romaji and align pipelines.
+    struct FakeText {
+        japanese: fn(&str) -> bool,
+        romaji: fn(&str) -> String,
+        pairs: fn(&[String]) -> Pairs,
+        lrc: Vec<Line>,
+        lyrics: Vec<String>,
+        /// What `fill` returns for a given sheet. `None` uses the default, which
+        /// puts a twin under every bare Japanese line.
+        filled: Option<Vec<(String, f64)>>,
+    }
+
+    impl Text for FakeText {
+        fn needs_romaji(&self, text: &str) -> Result<bool, String> {
+            Ok((self.japanese)(text))
+        }
+        fn to_romaji(&self, text: &str) -> Result<String, String> {
+            Ok((self.romaji)(text))
+        }
+        fn split_pairs(&self, lines: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
+            Ok((self.pairs)(lines))
+        }
+        fn fill(
+            &self,
+            lines: &[(String, f64)],
+            _replace: bool,
+        ) -> Result<Vec<(String, f64)>, String> {
+            if let Some(filled) = &self.filled {
+                return Ok(filled.clone());
+            }
+            let mut out = Vec::new();
+            for (text, stamp) in lines {
+                out.push((text.clone(), *stamp));
+                if (self.japanese)(text) {
+                    out.push(((self.romaji)(text), *stamp));
+                }
+            }
+            Ok(out)
+        }
+        fn read_lrc(&self, _path: &Path) -> Result<Vec<Line>, String> {
+            Ok(self.lrc.clone())
+        }
+        fn parse_lyrics(&self, _path: &Path) -> Result<Vec<String>, String> {
+            Ok(self.lyrics.clone())
+        }
+    }
+
+    /// A `Gpu` that would be a bug to reach in a text-only test.
+    struct NoGpu;
+
+    impl Gpu for NoGpu {
+        fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            Err("decode must not be reached".to_string())
+        }
+        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            Err("separate must not be reached".to_string())
+        }
+        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            Err("detect_language must not be reached".to_string())
+        }
+        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+            Err("transcribe must not be reached".to_string())
+        }
+    }
+
+    fn text() -> FakeText {
+        FakeText {
+            japanese: |text| text.contains('あ'),
+            romaji: |text| format!("romaji:{text}"),
+            pairs: |lines| lines.iter().map(|l| (l.clone(), None)).collect(),
+            lrc: Vec::new(),
+            lyrics: Vec::new(),
+            filled: None,
+        }
+    }
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "stt2lrc-engine-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch");
+        dir
+    }
+
+    /// Romaji mode must work with no GPU, with no song, and without waiting: this is
+    /// the mode that makes the port usable on a machine with no card.
+    #[test]
+    fn romaji_mode_fills_twins_without_touching_audio() {
+        let dir = scratch();
+        let mut fake = text();
+        fake.lrc = vec![
+            Line::new(1.0, "あのね".to_string()),
+            Line::new(2.0, "hello".to_string()),
+        ];
+        let engine_text = fake;
+        let mut engine = Engine::new(&dir, &NoGpu, &engine_text).expect("engine");
+
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("song.lrc"));
+        let id = engine.submit(job).id;
+        assert_eq!(engine.pending(), 1);
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_ne!(job.stage, Stage::Failed, "{}", job.error);
+        assert_eq!(job.stage, Stage::Done);
+        assert_eq!(job.rows.len(), 3);
+        assert_eq!(job.rows[1].text, "romaji:あのね");
+        assert_eq!(job.rows[1].time, 1.0);
+        assert_eq!(job.note, "1 romaji line added to 1 Japanese line");
+        assert_eq!(job.detected_language, "ja");
+        assert_eq!(job.language_probability, 1.0);
+        assert_eq!(job.output, lrc::compose(&job.rows, false).unwrap());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The exact message a file with no timestamps produces, because the CLI prints
+    /// it and the recorded case compares it.
+    #[test]
+    fn a_lyric_file_with_no_timestamps_is_refused_with_the_ui_hint() {
+        let dir = scratch();
+        let fake = text();
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("plain.lrc"));
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert_eq!(
+            job.error,
+            "that file has no timestamps in it — use “Time my lyrics” to add them first"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_file_with_no_japanese_is_refused() {
+        let dir = scratch();
+        let mut fake = text();
+        fake.lrc = vec![Line::new(1.0, "no japanese here".to_string())];
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("song.lrc"));
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(
+            job.error,
+            "no Japanese lines were found in that file, so there is no romaji to add"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Everything already has a twin: the note says so rather than claiming zero.
+    ///
+    /// The distinction matters because "0 romaji lines added to 1 Japanese line"
+    /// reads as a failure, where the real answer is that the file was already
+    /// complete and nothing was written differently.
+    #[test]
+    fn a_file_whose_japanese_already_has_romaji_says_nothing_to_add() {
+        let dir = scratch();
+        let mut fake = text();
+        fake.lrc = vec![
+            Line::new(1.0, "あのね".to_string()),
+            Line::new(1.0, "anone".to_string()),
+        ];
+        // `fill` returns the sheet unchanged: every line already has its twin.
+        fake.filled = Some(vec![
+            ("あのね".to_string(), 1.0),
+            ("anone".to_string(), 1.0),
+        ]);
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("song.lrc"));
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(
+            job.note,
+            "every Japanese line already had romaji — nothing to add"
+        );
+        assert_eq!(job.rows.len(), 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The singular/plural wording is user-visible, so both arms are pinned.
+    #[test]
+    fn the_romaji_note_pluralises_its_counts() {
+        let dir = scratch();
+        let mut fake = text();
+        fake.lrc = vec![
+            Line::new(1.0, "あのね".to_string()),
+            Line::new(2.0, "あれは".to_string()),
+        ];
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("song.lrc"));
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.note, "2 romaji lines added to 2 Japanese lines");
+
+        fake.filled = Some(vec![
+            ("あのね".to_string(), 1.0),
+            ("romaji:あのね".to_string(), 1.0),
+        ]);
+        fake.lrc = vec![Line::new(1.0, "あのね".to_string())];
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Romaji);
+        job.lyrics_path = Some(dir.join("one.lrc"));
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.note, "1 romaji line added to 1 Japanese line");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `set_rows` drops blanks, clamps negatives and sorts, and refuses to produce an
+    /// empty file. That last one is the message the editor shows.
+    #[test]
+    fn set_rows_cleans_and_refuses_an_empty_result() {
+        let dir = scratch();
+        let fake = text();
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        let mut job = Job::new(Mode::Align);
+        job.rows = vec![Line::new(1.0, "a".to_string())];
+        let id = engine.submit(job).id;
+
+        let edited = vec![
+            Line::new(3.0, "  third  ".to_string()),
+            Line::new(-2.0, "first".to_string()),
+            Line::new(2.0, "   ".to_string()),
+        ];
+        let job = engine.set_rows(&id, &edited).expect("accepted");
+        assert_eq!(job.rows.len(), 2);
+        assert_eq!(job.rows[0].time, 0.0, "clamped at zero");
+        assert_eq!(job.rows[0].text, "first");
+        assert_eq!(job.rows[1].text, "third", "trimmed");
+
+        let empty = vec![Line::new(1.0, "  ".to_string())];
+        assert_eq!(
+            engine.set_rows(&id, &empty).unwrap_err().0,
+            "there is nothing left to export"
+        );
+        assert_eq!(
+            engine.set_rows("nope", &edited).unwrap_err().0,
+            "unknown job"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The queue runs in order, and `run_next` on an empty queue is not an error.
+    #[test]
+    fn the_queue_runs_in_order_and_empties() {
+        let dir = scratch();
+        let fake = text();
+        let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        assert_eq!(engine.run_next(), None);
+
+        let mut first = Job::new(Mode::Romaji);
+        first.lyrics_path = Some(dir.join("a.lrc"));
+        let first_id = engine.submit(first).id;
+        let mut second = Job::new(Mode::Romaji);
+        second.lyrics_path = Some(dir.join("b.lrc"));
+        let second_id = engine.submit(second).id;
+
+        assert_eq!(engine.run_next(), Some(first_id.clone()));
+        assert_eq!(engine.run_next(), Some(second_id));
+        assert_eq!(engine.run_next(), None);
+        assert_eq!(engine.pending(), 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn percent_formats_as_a_rounded_whole_number() {
+        assert_eq!(percent(1.0), "100%");
+        assert_eq!(percent(0.8), "80%");
+        // 0.805 is stored just below the tie, so Python formats it as 80% and so
+        // does Rust's `{:.0}`: both are reading the same binary value.
+        assert_eq!(percent(0.805), "80%");
+        assert_eq!(percent(0.375), "38%");
+        assert_eq!(percent(0.0), "0%");
+    }
+}

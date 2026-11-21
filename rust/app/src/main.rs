@@ -3,40 +3,110 @@
 //! `stt2lrc` is a CLI and an HTTP server. `PORT` in the environment selects the
 //! server; otherwise the arguments go to the CLI. See `cli.rs` for why the split
 //! is the environment rather than a flag.
+//!
+//! # The server's three parts
+//!
+//! `api.py` builds its state at *import* time — `WORKDIR`, `MAX_UPLOAD`, the
+//! `Engine` and its worker thread — so a bad `STT2LRC_WORK` is a start-up failure
+//! rather than a request failure. This does the same, and the order matters:
+//!
+//! * [`App`] holds what `api.py`'s module globals hold: the work directory, the
+//!   upload cap, the job table and the port that builds a redirect's `Location`.
+//! * The [`Registry`] is created first and handed to both sides: the routes read it
+//!   and [`Engine::sharing`] publishes into it, so `GET /api/jobs/{id}` during a
+//!   transcribe sees the running job rather than a table that never hears of it.
+//! * The worker runs [`Engine::run_forever`] on a thread of its own, because it
+//!   blocks until a job arrives and then blocks inside Demucs, and axum's runtime
+//!   must keep answering polls while it does.
+//!
+//! The backend is leaked deliberately: the engine borrows `&dyn Gpu`/`&dyn Text`
+//! and the worker thread lives exactly as long as the process. One leak of a lazy
+//! handle is cheaper than an `Arc` in every trait method, and nothing else in the
+//! binary can free it while the thread may still use it.
 
+mod backend;
 mod cli;
+mod multipart;
 mod original;
+mod pyjson;
 mod units;
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::serve::ListenerExt;
+use jobs_rs::engine::Engine;
+use jobs_rs::registry::Registry;
+
+use crate::backend::SidecarBackend;
+
+/// `Containerfile` binds 8000, and that is the port a container has to answer on.
+const DEFAULT_PORT: u16 = 8000;
+/// `api.py`: `int(os.environ.get("STT2LRC_MAX_UPLOAD_MB", "80"))`.
+const DEFAULT_MAX_UPLOAD_MB: u64 = 80;
 
 #[tokio::main]
 async fn main() {
     if !cli::is_server() {
         // The CLI path runs the original synchronously and owns the three standard
         // streams, so nothing here may have opened them.
-        let code = cli::run(std::env::args_os().skip(1).collect());
+        let code = cli::dispatch(std::env::args_os().skip(1).collect());
         std::process::exit(code);
     }
 
+    // The replay's handshake: create the fallback log and write nothing to it. Every
+    // request is answered by a Rust route, so the rate this build reports is 0.
     original::report_fallbacks();
-    let original = original::Original::start().await;
-    let app = units::router().with_state(original.clone());
-    let port = std::env::var("PORT")
+
+    let workdir: PathBuf = std::env::var_os("STT2LRC_WORK")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("./work"));
+    // `int(...) * 1_000_000`, and an unparsable value raises at import in Python, so
+    // a value that is not a number is a start-up failure here too.
+    let megabytes: u64 = std::env::var("STT2LRC_MAX_UPLOAD_MB")
         .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8080);
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(DEFAULT_MAX_UPLOAD_MB);
+    let max_upload = megabytes * 1_000_000;
+    let port: u16 = std::env::var("PORT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(DEFAULT_PORT);
+
+    let registry = Arc::new(Registry::new());
+    // The engine is built before the listener so a work directory it cannot create
+    // stops the process, as `jobs.Engine(WORKDIR)` does at import time.
+    let backend: &'static SidecarBackend = Box::leak(Box::new(SidecarBackend::with_defaults()));
+    let engine = match Engine::sharing(workdir.clone(), backend, backend, Arc::clone(&registry)) {
+        Ok(engine) => engine,
+        Err(error) => {
+            eprintln!("error: {}", error.0);
+            std::process::exit(2);
+        }
+    };
+    std::thread::Builder::new()
+        .name("worker".to_string())
+        .spawn(move || {
+            let mut engine = engine;
+            engine.run_forever()
+        })
+        .expect("starting the worker thread");
+
+    let app = units::App {
+        workdir,
+        registry,
+        max_upload,
+        port,
+    };
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))
         .await
         .expect("binding the port");
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });
-    axum::serve(listener, app)
+    axum::serve(listener, units::router().with_state(app))
         .with_graceful_shutdown(original::shutdown_signal())
         .await
         .expect("serving");
-    original.stop();
 }

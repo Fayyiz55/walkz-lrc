@@ -651,3 +651,49 @@ pass nor fail:
   scoreboard.
 * *Treat the hang as a pass.* It would hide a permanent spin in shipped code.
 * *Leave `audio`'s prefix as-is.* It was already reporting a pass on zero cases.
+
+## ADR-021: The lifted binary does not start, import, or proxy to Python
+
+**Status.** Accepted. Decided by the `api` port reaching 0.0% HTTP fallback, which
+is the ADR-018 lift condition.
+
+**Context.** Through Waves A–C, `rust/app` was a Rust front door in front of a
+private Python uvicorn it started for itself (`rust/app-fixtures/serve.sh` through
+`original.rs`). Every unported route answered from there, and
+`RUST_ANYTHING_FALLBACK_LOG` counted each one so `app replay` could report the
+rate. The shape was deliberate: it kept the replay honest per-route instead of
+per-binary, and it meant a half-ported server still served rather than 404ing.
+
+With all nine routes ported, that child process reached nothing. It still cost
+a venv with FastAPI, uvicorn and python-multipart in the image, a 5–60 s start-up
+race before the first request, and a second runtime in every container. A
+mutation check made the cost concrete: deleting the route table changed nothing
+the recording could see, because the 404 branch answered first.
+
+**Decision.** Remove the proxy from `rust/app`: no `Original` state, no child
+process, no `reqwest`. `original.rs` keeps exactly two things — the fallback-log
+handshake (creating the file, writing nothing, which is how a 0 rate is
+distinguishable from a build that does not count) and the SIGTERM/Ctrl-C handler.
+The Python app stays in the tree, untouched, as the reference implementation and
+the rollback path (ADR-010).
+
+**Consequences.**
+
+* The HTTP replay reports 0.0% (0/284) with no line written to the fallback log.
+  The `record_fallback` function is kept and `#[expect(dead_code)]`ed: it is the
+  harness's contract, so a future unported route is *counted* rather than silently
+  invisible.
+* `CONTAINER-RUST.md` loses `src/` and the FastAPI/uvicorn/multipart packages.
+  `/app/.venv` stays because the sidecar needs it (ADR-001, ADR-019), so the image
+  shrinks by the web stack, not to nothing.
+* Server start-up no longer races a child process, so `PORT` binds immediately.
+* A rollback is still one command (the venv's `stt2lrc` / `uvicorn`), because
+  nothing in the Python tree was touched.
+
+**Rejected alternatives.** (a) *Keep the proxy as a safety net.* It would keep
+answering a route that a future refactor removed, turning a loud 404 into a silent
+Python answer — and it would keep the whole web stack in the image for no request.
+(b) *Keep the child but stop routing to it.* A process that answers nothing is a
+leak with a start-up cost; it was removed rather than idled. (c) *Delete
+`record_fallback` too.* Then a regression that reintroduces a fallback would be
+uncounted, and `0/284` would mean "we did not look" instead of "there was none".

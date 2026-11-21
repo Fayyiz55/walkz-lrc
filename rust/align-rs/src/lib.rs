@@ -18,6 +18,11 @@
 //!
 //! Do not run `refresh` on this crate; edit `port.rs` and `lib.rs` together.
 
+// With `native` off the Python boundary below still compiles but nothing calls it: the
+// exported symbol is what makes it reachable. The alternative -- cfg-ing several hundred
+// lines of `#[pyfunction]` per crate -- would make this file impossible to read and
+// impossible to diff against the signature list in `port.rs`.
+#![cfg_attr(not(feature = "native"), allow(dead_code, unused_imports))]
 use pyo3::create_exception;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -358,6 +363,7 @@ fn align(
     .into_any())
 }
 
+#[cfg(feature = "native")]
 #[pymodule]
 #[pyo3(name = "_native")]
 fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {

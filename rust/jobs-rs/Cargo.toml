@@ -1,0 +1,43 @@
+[package]
+name = "jobs-rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The engine: one song, one queue, three modes"
+
+# A plain library: this unit's gate is the app replay (`rust/app-cases/replay.sh`),
+# not a `check_rust.py` adapter, because its observable behaviour is a `.lrc` file
+# and a stream of progress lines rather than a value a test can compare. No pyo3,
+# so no `#[pymodule]` to collide with the units it composes.
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+# The pure units, as library calls. `lyrics`, `lines`, `align`, `lrc` and `script`
+# are all pure functions over owned values, so the engine composes them directly
+# rather than through the Python boundary (ADR-018).
+# `default-features = false` drops each crate's `pyo3` boundary. Cargo unifies
+# features across the graph, so one default-on `pyo3` anywhere turns it on for all
+# of them -- and a release build then dies with `duplicate symbol:
+# PyInit__native`, because `align-rs`/`lrc-rs`/`lines-rs`/`lyrics-rs`/`audio-rs`
+# each export their own `#[pymodule]` with that same name. This crate is a plain
+# library with no Python in it, so it must not turn the feature on.
+lrc-rs = { path = "../lrc-rs", default-features = false }
+lyrics-rs = { path = "../lyrics-rs", default-features = false }
+lines-rs = { path = "../lines-rs", default-features = false }
+align-rs = { path = "../align-rs", default-features = false }
+audio-rs = { path = "../audio-rs", default-features = false }
+# The sidecar is where `transcribe` and `romaji` live (ADR-019).
+sidecar-client = { path = "../sidecar-client" }
+# The cache key is a sha256 of the first 1 MB plus the size, exactly as `_digest`
+# builds it.
+sha2 = "0.10"
+serde_json = "1"
+
+[profile.release]
+lto = true
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace]
