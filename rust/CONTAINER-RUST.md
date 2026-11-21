@@ -15,7 +15,10 @@ anywhere else.
 The file is at the repo root, not here, because Podman needs it beside the context it
 builds. `.containerignore` is beside it and is not optional: Podman ignores `.gitignore`,
 and without it the context is ~15 GB — the dev `.venv` alone is 7.6 GB and the nine
-`rust/*/target` directories are another 7 GB.
+`rust/*/target` directories are another 7 GB. Both directions were checked rather than
+assumed: `COPY .venv/pyvenv.cfg` fails with `1 filtered out using .containerignore`, and
+every path the Containerfile does need (`rust/*/Cargo.toml`, `rust/sidecar/*`, `web/`)
+copies normally.
 
 ## Build and run (Podman)
 
