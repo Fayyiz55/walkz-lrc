@@ -11,9 +11,13 @@ Phase 0 (ground truth) is done. Every gate a port must pass is recorded and gree
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253/253 |
 | HTTP | `./rust/app-cases/replay.sh` | 284/284 |
-| Units | `./rust/recording/replay.sh` | 4,849 cases, all `unchanged` |
+| Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
+| Teeth | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 
 Nothing in `src/` has changed. `rust/app` does not exist yet.
+
+The gate is not just green, it is *sharp*: ADR-016 records how that was
+measured, and why a green recording was not enough to say so.
 
 ## The one open decision
 
@@ -62,9 +66,10 @@ resuming session does not rediscover them.
   gives overlay scrollbars, so overflow probes passed and hid it. The glass bar
   uses `width: 100%` for the same reason.
 - **A recording can be sharp on one rule and blind on the next**, and only a
-  mutation audit shows which. `rust/recording/mutation_audit.py` found that
-  dropping `parse_text`'s CR normalisation welded two lyric lines into one with
-  no case objecting; ADR-016 has the method and the two holes it closed.
+  mutation audit shows which. `rust/recording/mutation_audit.py` found four
+  holes, the worst being that ADR-014 had *no* case behind it at all; ADR-016
+  has the method, the holes, and the rule that `caught 1/N` means "write a
+  sharper case", not "gated".
 - The Sakuga canvas overlay is `position: fixed; z-index: 2147483000`, so it paints
   **over** the glass bar. Its `paintedBoxes()`/`emptySpot()` use absolute page
   rects, so the sticky bar shifted lettering placement and that was not re-verified
