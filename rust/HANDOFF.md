@@ -1,79 +1,114 @@
-# Handoff — Phase 0 complete, waiting on one answer
+# Handoff — Wave A done, next is the sidecar and Wave B
 
-Written at the end of Phase 0. Read `MAP.md` first for the plan; this file is
-only the state and what to do next.
+Read `MAP.md` first for the plan; this file is only the state, the traps that cost
+time, and what to do next.
 
 ## Where things stand
 
-Phase 0 (ground truth) is done. Every gate a port must pass is recorded and green:
+Phase 0 and Wave A are done. `rust/app` (the front door) exists and replays every
+recorded case through the original.
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253/253 |
-| HTTP | `./rust/app-cases/replay.sh` | 284/284 |
+| HTTP | `./rust/app-cases/replay.sh` | 284/284, fallback rate 100% |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 
-Nothing in `src/` has changed. `rust/app` does not exist yet.
+Ported, gated and benchmarked:
 
-The gate is not just green, it is *sharp*: ADR-016 records how that was
-measured, and why a green recording was not enough to say so.
+| Unit | Crate gate | Adapter gate | Bench |
+| --- | --- | --- | --- |
+| `script` | 1009/1009 | — | 14.97x (6/6 functions) |
+| `lrc` | 901/901 | 221/221 | 1.89x (5/5 functions) |
+| `lyrics` | 345/345 | — (returns `list[str]`) | 1.89x (2/3) |
+| `lines` | 323/323 | 287/287 | 1.40x (1/2) |
 
-## The one open decision
+`lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
+real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
+`parse_bytes`, 0 mismatches.
 
-**ADR-013** (in `DECISIONS.md`): Demucs is non-deterministic even at `shifts=1`,
-because `demucs/apply.py:245` calls `random.randint(0, max_shift)` unseeded.
-Measured: the same input file, same machine, 99.1% of samples differ between runs;
-22.6% by more than 100/32768. CUDA, CPU, `use_deterministic_algorithms` and
-single-thread runs all differ. `random.seed(0)` makes it bit-identical.
+Nothing is wired into `rust/app` yet — every unit is still a PyO3 crate, and the
+front door answers everything through the original.
 
-Whisper is stable: three runs on one fixed stem gave one hash and 474 words.
+## What to do next
 
-Two options: (a) seed it in the sidecar, so the whole app becomes reproducible;
-(b) do not seed, keep GPU cases as one-shot fixtures, and scope the byte-for-byte
-bar to the text pipeline. The recommendation is (a) — under (b) the app cannot
-promise that running the same song twice gives the same `.lrc`, and that is a
-defect on its own terms.
+1. **ML sidecar** (`worker.py`, slim venv, JSON-over-stdio, `separate` /
+   `detect_language` / `transcribe`, `random.seed(0)` at the top of `separate()`
+   per ADR-013). Depends on nothing in Waves A/B, so do it in parallel with Wave B.
+2. **Wave A wiring**: `rust-anything app wire . <unit> --route .../--command ...`
+   for `script`, `lrc`, `lyrics`, `lines`; replay both halves after each.
+3. **Wave B**: `align` (DP + difflib fallback; read `rust/research/align-semantics.md`)
+   and `romaji` (lindera + UniDic; read `rust/research/lindera-unidic.md`). If the
+   recorded romaji cases cannot be reproduced, stop and ask about ADR-003's sidecar
+   fallback.
+4. **Wave C**: `audio` → `jobs` → `cli` → `api`.
+5. **Lift** (`rust-anything app lift`) once the fallback rate is 0 and every unit
+   passes gate; then `rust/cutover.sh` (Podman).
 
-## What was learned that is not obvious
+## Traps that cost real time
 
-These cost real time and are written down where they belong; the list is so a
-resuming session does not rediscover them.
+These are the ones a resuming session would otherwise rediscover.
 
+- **`rust-anything refresh` is destructive on a hand-written boundary.** It
+  regenerates `src/lib.rs` *and* `python/<pkg>/__init__.py` from `port.rs`
+  signatures. On `lrc-rs`, `lyrics-rs` and `lines-rs` that deletes `Line` /
+  `Segment` / `write` / the marker-dict decoding. `gate`'s size check skips
+  `lib.rs` (it is in the generator's `GENERATED` list), so only the recordings
+  protect it. Never run `refresh` on those crates.
+- **`rust-anything build` hard-fails when the `.so` is older than the sources** —
+  "is older than the crate's sources, so diff would test the previous port". Build
+  the crate before `build`.
+- **`rust-anything diff` reads `cases.jsonl` from the crate dir**, not from
+  `rust/recording/units/<unit>/`. Copy it in (`cp rust/recording/units/<u>/cases.jsonl
+  rust/<u>-rs/cases.jsonl`) after re-recording.
 - **`rust-anything` holds one recording config per repo** and `replay` branches on
   `config.http.is_some()`. A CLI+HTTP app cannot have both live. Solved by keeping
   `rust-anything.{cli,http}.json` and swapping them in `rust/app-cases/replay.sh`.
 - **`--from-tests` replaces `--inputs` and the generated cases**, it does not add
   to them. Pass `--count` in the same invocation.
-- **A slots dataclass records as its type name** (ADR-015). The whole `align`/
-  `lines`/`lrc`/`audio` gate was vacuous until `rust/recording/adapters.py`.
-- **Relative paths in a recording make it non-deterministic**, because `record`
-  runs in the crate dir and a `write` case leaves a file behind for the next
-  `read` case. All recorded paths are absolute now.
-- **A recording made without `fugashi`/`numpy` still "succeeds"** and records
-  `ModuleNotFoundError` as the answer for every case. `rust/recording/replay.sh`
-  now fails on that string.
-- **`lrc._centiseconds` is `floor(x*100 + 0.5)`** — half-up toward +∞, not
-  half-away-from-zero as its docstring says. `[-00:01.00]` is accepted by the
-  parser. Both are in `rust/research/align-semantics.md` §6 and recorded.
+- **A slots dataclass records as its type name** (ADR-015), so a `$repr` case is
+  non-probative by design. `rust/recording/check_rust.py` replays the adapter
+  recording against the built module; that is the real value gate for `lrc` and
+  `lines`. Its `UNITS_WITH_ADAPTER_GATE` entries carry function prefixes so one
+  unit cannot pass behind another unit's cases.
+- **Relative paths in a recording make it non-deterministic.** Worse: any leftover
+  file at the repo root makes `parse_path("x")` succeed, which is why the recording
+  left ~32 junk files there and `lyrics` diffed 317/345 until they were deleted.
+- **Python's `\s` / `str.isspace()` includes `\x1c`–`\x1f`**, which the `regex`
+  crate's `\s` (White_Space) does not. Every ported pattern spells
+  `[\s\u{1c}-\u{1f}]` explicitly.
+- **Python's `isalpha`/`isalnum` are general category `L*`/`L*+N*`**, not Rust's
+  `Alphabetic` derived property. Devanagari `ि` (Mc) is the case that separates
+  them; `unicode-general-category` is the fix. NFKC also decomposes `²`→`2` and
+  `Ⅻ`→`xii` *before* the filter.
+- **No crate reproduces Python's cp932/EUC-JP.** `encoding_rs` is WHATWG (wrong
+  `a1c1`), the `encoding` crate matches the mapping but not the acceptance rules.
+  Tables are generated from Python by `rust/lyrics-rs/tables.py` into
+  `data/{cp932,euc_jp}.bin`. Row base is `PAIRS = 512 + 256`.
+- **`gate`'s size check counts test code** (`rust <= 3.0 * python + 50`), and it is
+  meant to. Don't move tests to escape it; fold duplication instead (the two
+  `lyrics` decoders became one `tables::decode`).
+- **`gate`'s panics check** flags `.unwrap()`/`.expect(`/`panic!`/`unreachable!`
+  in `port.rs` for any function with a recorded error. Silence a genuine invariant
+  with `// INFALLIBLE: <why>` on or directly above the line.
+- **`harness_py.py` sends a dataclass argument as `{"$object", "attrs"}`** and the
+  diff harness cannot rebuild the class, so it hands the marker over verbatim. A
+  hand-written boundary must accept that shape itself (done in `lrc-rs` and
+  `lines-rs`).
+- **`check_rust.py` must split on `"\n"` only** — `str.splitlines()` also splits
+  U+2028, U+0085 and `\x1c`–`\x1f`, which occur inside recorded JSON strings.
+- **`lrc._centiseconds` is `floor(x*100 + 0.5)`** (half-up toward +∞, not
+  half-away-from-zero as its docstring says); `format_timestamp(1e21)` needs
+  decimal digits carried, not a fixed-width int.
 - **`autojunk` is inverted between call sites**: `align.py:447` passes
-  `autojunk=False`, `romaji.py:217` uses the default `True`. Past 200 characters
-  the ratio collapses 0.95 → 0.05. ADR-014 says copy it, do not fix it.
-- **`100vw` was a real bug** in `web/index.html:1131`, now fixed. The Sakuga
-  overlay was `width:100vw;height:100vh` while `size()` gives the bitmap
-  `innerWidth × innerHeight`; on a classic 15px scrollbar the CSS box is 15px
-  wider than the bitmap and every effect is scaled non-uniformly. Headless Chrome
-  gives overlay scrollbars, so overflow probes passed and hid it. The glass bar
-  uses `width: 100%` for the same reason.
-- **A recording can be sharp on one rule and blind on the next**, and only a
-  mutation audit shows which. `rust/recording/mutation_audit.py` found four
-  holes, the worst being that ADR-014 had *no* case behind it at all; ADR-016
-  has the method, the holes, and the rule that `caught 1/N` means "write a
-  sharper case", not "gated".
-- The Sakuga canvas overlay is `position: fixed; z-index: 2147483000`, so it paints
-  **over** the glass bar. Its `paintedBoxes()`/`emptySpot()` use absolute page
-  rects, so the sticky bar shifted lettering placement and that was not re-verified
-  after the glass change.
+  `autojunk=False`, `romaji.py:217` uses the default `True` (ADR-014).
+- **`100vw` was a real bug** in `web/index.html:1131`, now fixed. Headless Chrome
+  gives overlay scrollbars, so overflow probes hid it.
+- **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
+  page edit fails the HTTP gate 283/284 until re-recorded.
+- Building the PyO3 `.so` for a Python-side check needs a manual copy:
+  `cp rust/<u>-rs/target/debug/lib<u>_rs.so rust/<u>-rs/python/<u>_rs/_native$(python -c "import sysconfig;print(sysconfig.get_config_var('EXT_SUFFIX'))")`.
 
 ## Local environment quirks
 
@@ -83,17 +118,9 @@ resuming session does not rediscover them.
   `CHROME=/home/faiz/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell`,
   write `.mjs` (not `.cjs`), and launch on a fixed port with `sleep 3` before
   connecting — the ports race.
-- The dev server runs at `http://127.0.0.1:8123/`. Ad-hoc servers were also started
-  on 8199 and 8211 during probing and may still be running.
+- The dev server runs at `http://127.0.0.1:8123/`.
 - `web/index.html` has three protected JS blocks (`modes:`, `pairs:`, the head
   script). Two test files slice and execute them verbatim; they must stay
-  byte-identical. The pre-glass snapshot for diffing is `/tmp/opencode/index.sakuga.html`.
-
-## Next steps
-
-1. Get the ADR-013 answer.
-2. **Checkpoint 0**: present the Phase 0 results and get approval for Wave A.
-3. Wave A: four subagents (`script`, `lrc`, `lyrics`, `lines`), each
-   bridge → record → port `src/port.rs` → build → `diff` N/N → bench → `app wire`,
-   with `replay.sh` after each. In parallel, one subagent builds the ML sidecar
-   (it depends on nothing in Waves A/B and Wave C must not wait for it).
+  byte-identical.
+- Recording needs `PATH=<venv>/bin:$PATH PYTHONPATH=<repo>/src`;
+  `replay.sh` fails on `ModuleNotFoundError`.

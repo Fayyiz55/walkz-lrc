@@ -1,9 +1,9 @@
 # App replay
 
-Build: `rust/app-fixtures/serve.sh`
+Build: `/home/faiz/project/stt-to-lrc/rust/app/target/debug/stt2lrc`
 
 Passed: 284/284
 
-Fallback rate: not reported by this build
+Fallback rate: 100.0% (284/284 cases answered by the original)
 
 Every case matches.

@@ -16,7 +16,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 
 ## Read first, in this order
 
-1. `DECISIONS.md` — ADR-001..015, the source of truth for every choice.
+1. `DECISIONS.md` — ADR-001..017, the source of truth for every choice.
 2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
 3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
 4. `research/` — read a topic before porting any unit it covers.
@@ -40,10 +40,11 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 010 | Cutover: direct, Python kept as reference |
 | 011 | numpy DP: hand-written in Rust, no `ndarray` |
 | 012 | difflib: hand-transcribed `SequenceMatcher` |
-| 013 | Demucs seeding (**proposed — needs an answer at Checkpoint 0**) |
+| 013 | Demucs seeding: seeded with `random.seed(0)`, chosen at Checkpoint 0 |
 | 014 | `autojunk` differs between `align` and `romaji`; copy it, do not fix it |
 | 015 | Dataclass results are recorded through a plain-data adapter |
 | 016 | Gate strength is proven by a mutation audit; Checkpoint 0 stands |
+| 017 | Checkpoints are reported, not gated on approval |
 
 ## Units
 
@@ -55,10 +56,10 @@ the Rust port. Gate column names the recording that actually decides it.
 
 | Unit | Source | Lines | Wave | Gate | State | Notes |
 | --- | --- | ---: | --- | --- | --- | --- |
-| `script` | `src/stt2lrc/script.py` | 56 | A | `units/script` 1009 | open | NFKC, katakana fold, charset tests |
-| `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` | open | Output contract; no trailing newline |
-| `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 341 | open | cp932/EUC-JP, lrc/srt stripping |
-| `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/adapters` 692 | open | Grouping, split, collapse; pure |
+| `script` | `src/stt2lrc/script.py` | 56 | A | `units/script` 1009 | done | NFKC, katakana fold, charset tests. 1009/1009, 14.97x |
+| `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
+| `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
+| `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
 | `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 692 | open | DP + difflib fallback; hardest unit |
 | `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1398 | open | lindera; `fill` idempotency in CLI cases |
 | `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 692 | open | ffprobe/ffmpeg subprocesses, `preview` |
@@ -121,8 +122,13 @@ it is full of `ModuleNotFoundError`.
 
 ## Where the port stands
 
-Phase 0 — ground truth, complete except for the ADR-013 answer. Nothing is ported;
-`rust/app` does not exist. Every gate a port must pass is recorded and green.
+**Phase 0** — ground truth: done. Four recordings, all green, gate sharpness proven
+by `rust/recording/mutation_audit.py` (11/11).
 
-Checkpoint 0 asks for one decision (ADR-013) and approval of Wave A.
+**Wave A** — done. `script`, `lrc`, `lyrics` and `lines` are ported, gated, and
+benchmarked; `rust/app` (the front door) is scaffolded and replays 284/284 HTTP
+cases at a 100% fallback rate. Nothing is wired into it yet.
+
+**Next** — the ML sidecar (Wave A parallel work), then Wave B (`align`, `romaji`),
+then Wave C (`audio` → `jobs` → `cli` → `api`), wiring each unit as it passes gate.
 See `HANDOFF.md` for the resumable state.

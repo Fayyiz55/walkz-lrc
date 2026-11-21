@@ -1,0 +1,66 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/lyrics.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "lyrics-rs",
+  "exports": [
+    {
+      "name": "parse_bytes",
+      "file": "src/stt2lrc/lyrics.py",
+      "line": 42,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "bytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_path",
+      "file": "src/stt2lrc/lyrics.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_text",
+      "file": "src/stt2lrc/lyrics.py",
+      "line": 50,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": []
+}

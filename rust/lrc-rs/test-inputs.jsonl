@@ -1,0 +1,231 @@
+{"fn": "format_timestamp", "args": [{"$float": "0.0"}]}
+{"fn": "format_timestamp", "args": [0.004]}
+{"fn": "format_timestamp", "args": [0.005]}
+{"fn": "format_timestamp", "args": [0.125]}
+{"fn": "format_timestamp", "args": [0.625]}
+{"fn": "format_timestamp", "args": [2.625]}
+{"fn": "format_timestamp", "args": [10.125]}
+{"fn": "format_timestamp", "args": [2.4]}
+{"fn": "format_timestamp", "args": [3.44]}
+{"fn": "format_timestamp", "args": [59.994]}
+{"fn": "format_timestamp", "args": [59.995]}
+{"fn": "format_timestamp", "args": [59.999]}
+{"fn": "format_timestamp", "args": [{"$float": "60.0"}]}
+{"fn": "format_timestamp", "args": [208.17]}
+{"fn": "format_timestamp", "args": [236.8]}
+{"fn": "format_timestamp", "args": [{"$float": "6005.0"}]}
+{"fn": "format_timestamp", "args": [-0.06]}
+{"fn": "parse_timestamp", "args": ["[00:02.40]"]}
+{"fn": "parse_timestamp", "args": ["[00:02.4]"]}
+{"fn": "parse_timestamp", "args": ["[00:02.400]"]}
+{"fn": "parse_timestamp", "args": ["[00:02:40]"]}
+{"fn": "parse_timestamp", "args": ["[03:28.17]x"]}
+{"fn": "parse_timestamp", "args": ["[100:05.00]"]}
+{"fn": "parse_timestamp", "args": ["[00:02]"]}
+{"fn": "parse_timestamp", "args": ["no tag here"]}
+{"fn": "parse", "args": ["[00:02.40]待って わかってよ\n[00:02.40]matte wakatte yo\n[00:03.44]何でもないから僕の歌を笑わないで\n[00:03.44]nandemonai kara boku no uta o warawanai de\n[00:06.40]空中散歩のSOS\n[00:06.40]kuuchuu sanpo no SOS\n[00:08.19]僕は僕は僕は\n[00:08.19]boku wa boku wa boku wa\n[00:25.91]今 灰に塗れてく\n[00:25.91]ima hai ni mamireteku\n[00:29.22]海の底 息を飲み干す夢を見た\n[00:29.22]umi no soko iki o nomihosu yume o mita\n[00:33.96]ただ 揺らぎの中 空を眺める\n[00:33.96]tada yuragi no naka sora o nagameru\n[00:39.15]僕の手を遮った\n[00:39.15]boku no te o saegitta\n[00:42.17]夢の跡が 君の嗚咽が\n[00:42.17]yume no ato ga kimi no oetsu ga\n[00:45.87]吐き出せない泡沫の庭の隅を\n[00:45.87]hakidasenai utakata no niwa no sumi o\n[00:49.95]光の泳ぐ空にさざめく\n[00:49.95]hikari no oyogu sora ni sazameku\n[00:53.87]文字の奥 波の狭間で\n[00:53.87]moji no oku nami no hazama de\n[00:57.13]君が遠のいただけ\n[00:57.13]kimi ga tounoita dake\n[00:59.90]「なんて」\n[00:59.90]「nante」\n[01:00.39]もっと縋ってよ 知ってしまうから\n[01:00.39]motto sugatte yo shitte shimau kara\n[01:02.40]僕の歌を笑わないで\n[01:02.40]boku no uta o warawanaide\n[01:04.33]海中列車に遠のいた\n[01:04.33]kaichuu ressha ni toonoita\n[01:06.13]涙なんて なんて\n[01:06.13]namida nante nante\n[01:08.12]取り去ってしまってよ\n[01:08.12]torisatte shimatte yo\n[01:09.42]行ってしまうなら\n[01:09.42]itte shimau nara\n[01:10.40]君はここに戻らないで\n[01:10.40]kimi wa koko ni modoranai de\n[01:12.37]空中散歩と四拍子\n[01:12.37]kuuchuu sanpo to yonbyoushi\n[01:14.14]僕は僕は僕は\n[01:14.14]boku wa boku wa boku wa\n[01:31.86]ただ藍に呑まれてく\n[01:31.86]tada ai ni nomareteku\n[01:35.11]空の底 灰の中で夢を描いた\n[01:35.11]sora no soko hai no naka de yume o egaita\n[01:39.88]今心の奥\n[01:39.88]ima kokoro no oku\n[01:42.64]消える光が君の背を掻き消した\n[01:42.64]kieru hikari ga kimi no se o kakikeshita\n[01:48.09]触れる跡が 夢の続きが\n[01:48.09]fureru ato ga yume no tsuzuki ga\n[01:51.91]始まらない 僕はまだ忘れないのに\n[01:51.91]hajimaranai boku wa mada wasurenai noni\n[01:55.88]光に届く 波に揺らめく 夜の奥\n[01:55.88]hikari ni todoku nami ni yurameku yoru no oku\n[02:00.85]僕の心に 君が手を振っただけ\n[02:00.85]boku no kokoro ni kimi ga te o futta dake\n[02:05.84]「なんて」\n[02:05.84]「nante」\n[02:06.34]そっと塞いでよもういらないから\n[02:06.34]sotto fusaide yo mou iranai kara\n[02:08.40]そんな嘘を歌わないで\n[02:08.40]sonna uso o utawanaide\n[02:10.35]信じてたって笑うような\n[02:10.35]shinjite tatte warau youna\n[02:12.19]ハッピーエンドなんて\n[02:12.19]happy end nante\n[02:14.13]逆らってしまってよこんな世界なら\n[02:14.13]sakaratte shimatte yo konna sekai nara\n[02:16.40]君はここで止まらないで\n[02:16.40]kimi wa koko de tomaranai de\n[02:18.35]泣いて笑ってよ一等星\n[02:18.35]naite waratte yo ittousei\n[02:20.19]愛は愛は愛は\n[02:20.19]ai wa ai wa ai wa\n[02:22.13]消えない君を描いた\n[02:22.13]kienai kimi o egaita\n[02:24.20]僕にもっと\n[02:24.20]boku ni motto\n[02:26.13]知らない人の吸った\n[02:26.13]shiranai hito no sutta\n[02:28.13]愛を\n[02:28.13]ai o\n[02:30.04]僕を殺しちゃった\n[02:30.04]boku o koroshichatta\n[02:32.17]期待の言葉とか\n[02:32.17]kitai no kotoba toka\n[02:35.12]聞こえないように笑ってんの\n[02:35.12]kikoenai you ni waratten no\n[02:54.31]もっと縋ってよ\n[02:54.31]motto sugatte yo\n[02:55.44]もういらないからさ\n[02:55.44]mou iranai kara sa\n[02:58.11]ねぇ\n[02:58.11]nee\n[03:02.43]そっと塞いでよ\n[03:02.43]sotto fusaide yo\n[03:03.41]僕らの曖昧な愛で\n[03:03.41]bokura no aimai na ai de\n[03:09.88]「なんて」\n[03:09.88]「nante」\n[03:10.42]待って わかってよ\n[03:10.42]matte wakatte yo\n[03:11.41]何でもないから 僕の夢を笑わないで\n[03:11.41]nandemonai kara boku no yume o warawanai de\n[03:14.44]海中列車に遠のいた\n[03:14.44]kaichuu ressha ni toonoita\n[03:16.14]涙なんて なんて\n[03:16.14]namida nante nante\n[03:18.12]消え去ってしまってよ\n[03:18.12]kiesatte shimatte yo\n[03:19.41]行ってしまうなら\n[03:19.41]itte shimau nara\n[03:20.43]僕はここで止まらないで\n[03:20.43]boku wa koko de tomaranai de\n[03:22.36]泣いて笑ってよSOS\n[03:22.36]naite waratte yo SOS\n[03:24.20]僕は 君は 僕は\n[03:24.20]boku wa kimi wa boku wa\n[03:26.33]最終列車と泣き止んだ\n[03:26.33]saishuu ressha to nakiyanda\n[03:28.17]あの空に溺れていく\n[03:28.17]ano sora ni oboreteiku"]}
+{"fn": "parse_timestamp", "args": ["[00:02.40]待って わかってよ"]}
+{"fn": "parse_timestamp", "args": ["[00:02.40]matte wakatte yo"]}
+{"fn": "parse_timestamp", "args": ["[00:03.44]何でもないから僕の歌を笑わないで"]}
+{"fn": "parse_timestamp", "args": ["[00:03.44]nandemonai kara boku no uta o warawanai de"]}
+{"fn": "parse_timestamp", "args": ["[00:06.40]空中散歩のSOS"]}
+{"fn": "parse_timestamp", "args": ["[00:06.40]kuuchuu sanpo no SOS"]}
+{"fn": "parse_timestamp", "args": ["[00:08.19]僕は僕は僕は"]}
+{"fn": "parse_timestamp", "args": ["[00:08.19]boku wa boku wa boku wa"]}
+{"fn": "parse_timestamp", "args": ["[00:25.91]今 灰に塗れてく"]}
+{"fn": "parse_timestamp", "args": ["[00:25.91]ima hai ni mamireteku"]}
+{"fn": "parse_timestamp", "args": ["[00:29.22]海の底 息を飲み干す夢を見た"]}
+{"fn": "parse_timestamp", "args": ["[00:29.22]umi no soko iki o nomihosu yume o mita"]}
+{"fn": "parse_timestamp", "args": ["[00:33.96]ただ 揺らぎの中 空を眺める"]}
+{"fn": "parse_timestamp", "args": ["[00:33.96]tada yuragi no naka sora o nagameru"]}
+{"fn": "parse_timestamp", "args": ["[00:39.15]僕の手を遮った"]}
+{"fn": "parse_timestamp", "args": ["[00:39.15]boku no te o saegitta"]}
+{"fn": "parse_timestamp", "args": ["[00:42.17]夢の跡が 君の嗚咽が"]}
+{"fn": "parse_timestamp", "args": ["[00:42.17]yume no ato ga kimi no oetsu ga"]}
+{"fn": "parse_timestamp", "args": ["[00:45.87]吐き出せない泡沫の庭の隅を"]}
+{"fn": "parse_timestamp", "args": ["[00:45.87]hakidasenai utakata no niwa no sumi o"]}
+{"fn": "parse_timestamp", "args": ["[00:49.95]光の泳ぐ空にさざめく"]}
+{"fn": "parse_timestamp", "args": ["[00:49.95]hikari no oyogu sora ni sazameku"]}
+{"fn": "parse_timestamp", "args": ["[00:53.87]文字の奥 波の狭間で"]}
+{"fn": "parse_timestamp", "args": ["[00:53.87]moji no oku nami no hazama de"]}
+{"fn": "parse_timestamp", "args": ["[00:57.13]君が遠のいただけ"]}
+{"fn": "parse_timestamp", "args": ["[00:57.13]kimi ga tounoita dake"]}
+{"fn": "parse_timestamp", "args": ["[00:59.90]「なんて」"]}
+{"fn": "parse_timestamp", "args": ["[00:59.90]「nante」"]}
+{"fn": "parse_timestamp", "args": ["[01:00.39]もっと縋ってよ 知ってしまうから"]}
+{"fn": "parse_timestamp", "args": ["[01:00.39]motto sugatte yo shitte shimau kara"]}
+{"fn": "parse_timestamp", "args": ["[01:02.40]僕の歌を笑わないで"]}
+{"fn": "parse_timestamp", "args": ["[01:02.40]boku no uta o warawanaide"]}
+{"fn": "parse_timestamp", "args": ["[01:04.33]海中列車に遠のいた"]}
+{"fn": "parse_timestamp", "args": ["[01:04.33]kaichuu ressha ni toonoita"]}
+{"fn": "parse_timestamp", "args": ["[01:06.13]涙なんて なんて"]}
+{"fn": "parse_timestamp", "args": ["[01:06.13]namida nante nante"]}
+{"fn": "parse_timestamp", "args": ["[01:08.12]取り去ってしまってよ"]}
+{"fn": "parse_timestamp", "args": ["[01:08.12]torisatte shimatte yo"]}
+{"fn": "parse_timestamp", "args": ["[01:09.42]行ってしまうなら"]}
+{"fn": "parse_timestamp", "args": ["[01:09.42]itte shimau nara"]}
+{"fn": "parse_timestamp", "args": ["[01:10.40]君はここに戻らないで"]}
+{"fn": "parse_timestamp", "args": ["[01:10.40]kimi wa koko ni modoranai de"]}
+{"fn": "parse_timestamp", "args": ["[01:12.37]空中散歩と四拍子"]}
+{"fn": "parse_timestamp", "args": ["[01:12.37]kuuchuu sanpo to yonbyoushi"]}
+{"fn": "parse_timestamp", "args": ["[01:14.14]僕は僕は僕は"]}
+{"fn": "parse_timestamp", "args": ["[01:14.14]boku wa boku wa boku wa"]}
+{"fn": "parse_timestamp", "args": ["[01:31.86]ただ藍に呑まれてく"]}
+{"fn": "parse_timestamp", "args": ["[01:31.86]tada ai ni nomareteku"]}
+{"fn": "parse_timestamp", "args": ["[01:35.11]空の底 灰の中で夢を描いた"]}
+{"fn": "parse_timestamp", "args": ["[01:35.11]sora no soko hai no naka de yume o egaita"]}
+{"fn": "parse_timestamp", "args": ["[01:39.88]今心の奥"]}
+{"fn": "parse_timestamp", "args": ["[01:39.88]ima kokoro no oku"]}
+{"fn": "parse_timestamp", "args": ["[01:42.64]消える光が君の背を掻き消した"]}
+{"fn": "parse_timestamp", "args": ["[01:42.64]kieru hikari ga kimi no se o kakikeshita"]}
+{"fn": "parse_timestamp", "args": ["[01:48.09]触れる跡が 夢の続きが"]}
+{"fn": "parse_timestamp", "args": ["[01:48.09]fureru ato ga yume no tsuzuki ga"]}
+{"fn": "parse_timestamp", "args": ["[01:51.91]始まらない 僕はまだ忘れないのに"]}
+{"fn": "parse_timestamp", "args": ["[01:51.91]hajimaranai boku wa mada wasurenai noni"]}
+{"fn": "parse_timestamp", "args": ["[01:55.88]光に届く 波に揺らめく 夜の奥"]}
+{"fn": "parse_timestamp", "args": ["[01:55.88]hikari ni todoku nami ni yurameku yoru no oku"]}
+{"fn": "parse_timestamp", "args": ["[02:00.85]僕の心に 君が手を振っただけ"]}
+{"fn": "parse_timestamp", "args": ["[02:00.85]boku no kokoro ni kimi ga te o futta dake"]}
+{"fn": "parse_timestamp", "args": ["[02:05.84]「なんて」"]}
+{"fn": "parse_timestamp", "args": ["[02:05.84]「nante」"]}
+{"fn": "parse_timestamp", "args": ["[02:06.34]そっと塞いでよもういらないから"]}
+{"fn": "parse_timestamp", "args": ["[02:06.34]sotto fusaide yo mou iranai kara"]}
+{"fn": "parse_timestamp", "args": ["[02:08.40]そんな嘘を歌わないで"]}
+{"fn": "parse_timestamp", "args": ["[02:08.40]sonna uso o utawanaide"]}
+{"fn": "parse_timestamp", "args": ["[02:10.35]信じてたって笑うような"]}
+{"fn": "parse_timestamp", "args": ["[02:10.35]shinjite tatte warau youna"]}
+{"fn": "parse_timestamp", "args": ["[02:12.19]ハッピーエンドなんて"]}
+{"fn": "parse_timestamp", "args": ["[02:12.19]happy end nante"]}
+{"fn": "parse_timestamp", "args": ["[02:14.13]逆らってしまってよこんな世界なら"]}
+{"fn": "parse_timestamp", "args": ["[02:14.13]sakaratte shimatte yo konna sekai nara"]}
+{"fn": "parse_timestamp", "args": ["[02:16.40]君はここで止まらないで"]}
+{"fn": "parse_timestamp", "args": ["[02:16.40]kimi wa koko de tomaranai de"]}
+{"fn": "parse_timestamp", "args": ["[02:18.35]泣いて笑ってよ一等星"]}
+{"fn": "parse_timestamp", "args": ["[02:18.35]naite waratte yo ittousei"]}
+{"fn": "parse_timestamp", "args": ["[02:20.19]愛は愛は愛は"]}
+{"fn": "parse_timestamp", "args": ["[02:20.19]ai wa ai wa ai wa"]}
+{"fn": "parse_timestamp", "args": ["[02:22.13]消えない君を描いた"]}
+{"fn": "parse_timestamp", "args": ["[02:22.13]kienai kimi o egaita"]}
+{"fn": "parse_timestamp", "args": ["[02:24.20]僕にもっと"]}
+{"fn": "parse_timestamp", "args": ["[02:24.20]boku ni motto"]}
+{"fn": "parse_timestamp", "args": ["[02:26.13]知らない人の吸った"]}
+{"fn": "parse_timestamp", "args": ["[02:26.13]shiranai hito no sutta"]}
+{"fn": "parse_timestamp", "args": ["[02:28.13]愛を"]}
+{"fn": "parse_timestamp", "args": ["[02:28.13]ai o"]}
+{"fn": "parse_timestamp", "args": ["[02:30.04]僕を殺しちゃった"]}
+{"fn": "parse_timestamp", "args": ["[02:30.04]boku o koroshichatta"]}
+{"fn": "parse_timestamp", "args": ["[02:32.17]期待の言葉とか"]}
+{"fn": "parse_timestamp", "args": ["[02:32.17]kitai no kotoba toka"]}
+{"fn": "parse_timestamp", "args": ["[02:35.12]聞こえないように笑ってんの"]}
+{"fn": "parse_timestamp", "args": ["[02:35.12]kikoenai you ni waratten no"]}
+{"fn": "parse_timestamp", "args": ["[02:54.31]もっと縋ってよ"]}
+{"fn": "parse_timestamp", "args": ["[02:54.31]motto sugatte yo"]}
+{"fn": "parse_timestamp", "args": ["[02:55.44]もういらないからさ"]}
+{"fn": "parse_timestamp", "args": ["[02:55.44]mou iranai kara sa"]}
+{"fn": "parse_timestamp", "args": ["[02:58.11]ねぇ"]}
+{"fn": "parse_timestamp", "args": ["[02:58.11]nee"]}
+{"fn": "parse_timestamp", "args": ["[03:02.43]そっと塞いでよ"]}
+{"fn": "parse_timestamp", "args": ["[03:02.43]sotto fusaide yo"]}
+{"fn": "parse_timestamp", "args": ["[03:03.41]僕らの曖昧な愛で"]}
+{"fn": "parse_timestamp", "args": ["[03:03.41]bokura no aimai na ai de"]}
+{"fn": "parse_timestamp", "args": ["[03:09.88]「なんて」"]}
+{"fn": "parse_timestamp", "args": ["[03:09.88]「nante」"]}
+{"fn": "parse_timestamp", "args": ["[03:10.42]待って わかってよ"]}
+{"fn": "parse_timestamp", "args": ["[03:10.42]matte wakatte yo"]}
+{"fn": "parse_timestamp", "args": ["[03:11.41]何でもないから 僕の夢を笑わないで"]}
+{"fn": "parse_timestamp", "args": ["[03:11.41]nandemonai kara boku no yume o warawanai de"]}
+{"fn": "parse_timestamp", "args": ["[03:14.44]海中列車に遠のいた"]}
+{"fn": "parse_timestamp", "args": ["[03:14.44]kaichuu ressha ni toonoita"]}
+{"fn": "parse_timestamp", "args": ["[03:16.14]涙なんて なんて"]}
+{"fn": "parse_timestamp", "args": ["[03:16.14]namida nante nante"]}
+{"fn": "parse_timestamp", "args": ["[03:18.12]消え去ってしまってよ"]}
+{"fn": "parse_timestamp", "args": ["[03:18.12]kiesatte shimatte yo"]}
+{"fn": "parse_timestamp", "args": ["[03:19.41]行ってしまうなら"]}
+{"fn": "parse_timestamp", "args": ["[03:19.41]itte shimau nara"]}
+{"fn": "parse_timestamp", "args": ["[03:20.43]僕はここで止まらないで"]}
+{"fn": "parse_timestamp", "args": ["[03:20.43]boku wa koko de tomaranai de"]}
+{"fn": "parse_timestamp", "args": ["[03:22.36]泣いて笑ってよSOS"]}
+{"fn": "parse_timestamp", "args": ["[03:22.36]naite waratte yo SOS"]}
+{"fn": "parse_timestamp", "args": ["[03:24.20]僕は 君は 僕は"]}
+{"fn": "parse_timestamp", "args": ["[03:24.20]boku wa kimi wa boku wa"]}
+{"fn": "parse_timestamp", "args": ["[03:26.33]最終列車と泣き止んだ"]}
+{"fn": "parse_timestamp", "args": ["[03:26.33]saishuu ressha to nakiyanda"]}
+{"fn": "parse_timestamp", "args": ["[03:28.17]あの空に溺れていく"]}
+{"fn": "parse_timestamp", "args": ["[03:28.17]ano sora ni oboreteiku"]}
+{"fn": "compose", "args": [[{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]]}
+{"fn": "format_timestamp", "args": [6.4]}
+{"fn": "format_timestamp", "args": [8.19]}
+{"fn": "format_timestamp", "args": [25.91]}
+{"fn": "format_timestamp", "args": [29.22]}
+{"fn": "format_timestamp", "args": [33.96]}
+{"fn": "format_timestamp", "args": [39.15]}
+{"fn": "format_timestamp", "args": [42.17]}
+{"fn": "format_timestamp", "args": [45.87]}
+{"fn": "format_timestamp", "args": [49.95]}
+{"fn": "format_timestamp", "args": [53.87]}
+{"fn": "format_timestamp", "args": [57.13]}
+{"fn": "format_timestamp", "args": [59.9]}
+{"fn": "format_timestamp", "args": [60.39]}
+{"fn": "format_timestamp", "args": [62.4]}
+{"fn": "format_timestamp", "args": [64.33]}
+{"fn": "format_timestamp", "args": [66.13]}
+{"fn": "format_timestamp", "args": [68.12]}
+{"fn": "format_timestamp", "args": [69.42]}
+{"fn": "format_timestamp", "args": [70.4]}
+{"fn": "format_timestamp", "args": [72.37]}
+{"fn": "format_timestamp", "args": [74.14]}
+{"fn": "format_timestamp", "args": [91.86]}
+{"fn": "format_timestamp", "args": [95.11]}
+{"fn": "format_timestamp", "args": [99.88]}
+{"fn": "format_timestamp", "args": [102.64]}
+{"fn": "format_timestamp", "args": [108.09]}
+{"fn": "format_timestamp", "args": [111.91]}
+{"fn": "format_timestamp", "args": [115.88]}
+{"fn": "format_timestamp", "args": [120.85]}
+{"fn": "format_timestamp", "args": [125.84]}
+{"fn": "format_timestamp", "args": [126.34]}
+{"fn": "format_timestamp", "args": [128.4]}
+{"fn": "format_timestamp", "args": [130.35]}
+{"fn": "format_timestamp", "args": [132.19]}
+{"fn": "format_timestamp", "args": [134.13]}
+{"fn": "format_timestamp", "args": [136.4]}
+{"fn": "format_timestamp", "args": [138.35]}
+{"fn": "format_timestamp", "args": [140.19]}
+{"fn": "format_timestamp", "args": [142.13]}
+{"fn": "format_timestamp", "args": [144.2]}
+{"fn": "format_timestamp", "args": [146.13]}
+{"fn": "format_timestamp", "args": [148.13]}
+{"fn": "format_timestamp", "args": [150.04]}
+{"fn": "format_timestamp", "args": [152.17]}
+{"fn": "format_timestamp", "args": [155.12]}
+{"fn": "format_timestamp", "args": [174.31]}
+{"fn": "format_timestamp", "args": [175.44]}
+{"fn": "format_timestamp", "args": [178.11]}
+{"fn": "format_timestamp", "args": [182.43]}
+{"fn": "format_timestamp", "args": [183.41]}
+{"fn": "format_timestamp", "args": [189.88]}
+{"fn": "format_timestamp", "args": [190.42]}
+{"fn": "format_timestamp", "args": [191.41]}
+{"fn": "format_timestamp", "args": [194.44]}
+{"fn": "format_timestamp", "args": [196.14]}
+{"fn": "format_timestamp", "args": [198.12]}
+{"fn": "format_timestamp", "args": [199.41]}
+{"fn": "format_timestamp", "args": [200.43]}
+{"fn": "format_timestamp", "args": [202.36]}
+{"fn": "format_timestamp", "args": [204.2]}
+{"fn": "format_timestamp", "args": [206.33]}
+{"fn": "read", "args": [{"$repr": "PosixPath"}]}
+{"fn": "parse", "args": ["[ti:Song]\n[ar:Someone]\n\n[00:01.00][00:05.50]same text\n[00:09.00]last\n"]}
+{"fn": "parse_timestamp", "args": ["[00:01.00][00:05.50]same text"]}
+{"fn": "parse_timestamp", "args": ["[00:05.50]same text"]}
+{"fn": "parse_timestamp", "args": ["[00:09.00]last"]}
+{"fn": "parse", "args": ["plain words\n[00:03.00]\n"]}
+{"fn": "parse_timestamp", "args": ["[00:03.00]"]}
+{"fn": "parse", "args": ["[00:01.00]a\r\n[00:02.00]b\r\n"]}
+{"fn": "parse_timestamp", "args": ["[00:01.00]a"]}
+{"fn": "parse_timestamp", "args": ["[00:02.00]b"]}
+{"fn": "validate", "args": [[{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]]}
+{"fn": "format_timestamp", "args": [{"$float": "1.0"}]}
+{"fn": "format_timestamp", "args": [{"$float": "3.0"}]}
+{"fn": "format_timestamp", "args": [{"$float": "2.0"}]}
+{"fn": "write", "args": [{"$repr": "PosixPath"}, [{"$repr": "Line"}, {"$repr": "Line"}]]}

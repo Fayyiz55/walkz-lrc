@@ -1,0 +1,345 @@
+{"fn": "parse_bytes", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [{"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [{}], "error": "AttributeError: 'dict' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [0], "error": "AttributeError: 'int' object has no attribute 'decode'"}
+{"fn": "parse_bytes", "args": [{"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'decode'"}
+{"fn": "parse_path", "args": ["a😀b😀c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀c'"}
+{"fn": "parse_path", "args": ["{name} has {count} items"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} items'"}
+{"fn": "parse_path", "args": [{"a": "b"}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'"}
+{"fn": "parse_path", "args": [true], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'bool'"}
+{"fn": "parse_path", "args": [{"a": {"b": "c"}}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'"}
+{"fn": "parse_path", "args": ["x"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x'"}
+{"fn": "parse_path", "args": [["a", 1]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'"}
+{"fn": "parse_path", "args": [0], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'int'"}
+{"fn": "parse_path", "args": [""], "error": "IsADirectoryError: [Errno 21] Is a directory: '.'"}
+{"fn": "parse_path", "args": ["日本語のテキスト"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '日本語のテキスト'"}
+{"fn": "parse_path", "args": ["  padded  "], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  '"}
+{"fn": "parse_path", "args": ["hello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'hello'"}
+{"fn": "parse_path", "args": ["abc./x/**/*.json"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abc./x/**/*.json'"}
+{"fn": "parse_path", "args": ["atab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'atab\\tseparated'"}
+{"fn": "parse_path", "args": ["src/a/b.ts"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'src/a/b.ts'"}
+{"fn": "parse_path", "args": ["é"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'é'"}
+{"fn": "parse_path", "args": [":"], "error": "FileNotFoundError: [Errno 2] No such file or directory: ':'"}
+{"fn": "parse_path", "args": ["emoji 👍🏽 mix"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'emoji 👍🏽 mix'"}
+{"fn": "parse_path", "args": [null], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'NoneType'"}
+{"fn": "parse_path", "args": ["a..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a..b'"}
+{"fn": "parse_path", "args": [{}], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'dict'"}
+{"fn": "parse_path", "args": ["abtab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abtab\\tseparated'"}
+{"fn": "parse_path", "args": ["key_name-1"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'key_name-1'"}
+{"fn": "parse_path", "args": [[]], "error": "TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not 'list'"}
+{"fn": "parse_path", "args": ["ns:key.path"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.path'"}
+{"fn": "parse_path", "args": ["ns:key.pathhello world"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.pathhello world'"}
+{"fn": "parse_path", "args": ["hello worldhello world"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'hello worldhello world'"}
+{"fn": "parse_path", "args": ["ünïcödé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ünïcödé'"}
+{"fn": "parse_path", "args": ["Hello World"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'Hello World'"}
+{"fn": "parse_path", "args": ["  padded  ünïcödé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  ünïcödé'"}
+{"fn": "parse_path", "args": ["trailing."], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'trailing.'"}
+{"fn": "parse_path", "args": ["tab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'tab\\tseparated'"}
+{"fn": "parse_path", "args": ["./x/**/*.json"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x/**/*.json'"}
+{"fn": "parse_path", "args": ["HELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'HELLO'"}
+{"fn": "parse_path", "args": ["İstanbul:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbul:'"}
+{"fn": "parse_path", "args": ["ab"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ab'"}
+{"fn": "parse_path", "args": [".leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '.leading'"}
+{"fn": "parse_path", "args": ["ΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["😀"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '😀'"}
+{"fn": "parse_path", "args": ["abc"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abc'"}
+{"fn": "parse_path", "args": ["./x/**/*.jsonHELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x/**/*.jsonHELLO'"}
+{"fn": "parse_path", "args": ["straße"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'straße'"}
+{"fn": "parse_path", "args": ["line1\nline2"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'line1\\nline2'"}
+{"fn": "parse_path", "args": ["abab"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abab'"}
+{"fn": "parse_path", "args": ["a:b:c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a:b:c'"}
+{"fn": "parse_path", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ΣΊΣΥΦΟΣsrc/a/b.ts'"}
+{"fn": "parse_path", "args": ["a"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a'"}
+{"fn": "parse_path", "args": ["a😀b😀ca:b:c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀ca:b:c'"}
+{"fn": "parse_path", "args": ["straßestraße"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'straßestraße'"}
+{"fn": "parse_path", "args": ["İstanbul"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbul'"}
+{"fn": "parse_path", "args": ["ΣΊΣΥΦΟΣ:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ΣΊΣΥΦΟΣ:'"}
+{"fn": "parse_path", "args": ["asrc/a/b.ts"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'asrc/a/b.ts'"}
+{"fn": "parse_path", "args": ["src/a/b.tsHELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'src/a/b.tsHELLO'"}
+{"fn": "parse_path", "args": ["  padded  key_name-1"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  key_name-1'"}
+{"fn": "parse_path", "args": ["a.b.c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a.b.c'"}
+{"fn": "parse_path", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'emoji 👍🏽 mixemoji 👍🏽 mix'"}
+{"fn": "parse_path", "args": ["  padded    padded  "], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded    padded  '"}
+{"fn": "parse_path", "args": ["a.b.cΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a.b.cΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["😀key_name-1"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '😀key_name-1'"}
+{"fn": "parse_path", "args": ["{name} has {count} itemsΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} itemsΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["HELLOa😀b😀c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'HELLOa😀b😀c'"}
+{"fn": "parse_path", "args": ["ünïcödéab"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ünïcödéab'"}
+{"fn": "parse_path", "args": ["﻿bom"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbom'"}
+{"fn": "parse_path", "args": ["key_name-1straße"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'key_name-1straße'"}
+{"fn": "parse_path", "args": ["﻿bomabc"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbomabc'"}
+{"fn": "parse_path", "args": ["line1\nline2hello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'line1\\nline2hello'"}
+{"fn": "parse_path", "args": ["a😀b😀cΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀cΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["ns:key.pathHello World"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.pathHello World'"}
+{"fn": "parse_path", "args": ["  padded  日本語のテキスト"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  日本語のテキスト'"}
+{"fn": "parse_path", "args": ["ns:key.path.leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.path.leading'"}
+{"fn": "parse_path", "args": ["tab\tseparatedİstanbul"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'tab\\tseparatedİstanbul'"}
+{"fn": "parse_path", "args": ["hello world"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'hello world'"}
+{"fn": "parse_path", "args": ["a😀b😀csrc/a/b.ts"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀csrc/a/b.ts'"}
+{"fn": "parse_path", "args": ["éhello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'éhello'"}
+{"fn": "parse_path", "args": ["line1\nline2.leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'line1\\nline2.leading'"}
+{"fn": "parse_path", "args": ["helloa:b:c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'helloa:b:c'"}
+{"fn": "parse_path", "args": ["{name} has {count} itemsa..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} itemsa..b'"}
+{"fn": "parse_path", "args": ["abcHello World"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abcHello World'"}
+{"fn": "parse_path", "args": ["😀abc"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '😀abc'"}
+{"fn": "parse_path", "args": ["a😀b😀chello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀chello'"}
+{"fn": "parse_path", "args": ["a..b./x/**/*.json"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a..b./x/**/*.json'"}
+{"fn": "parse_path", "args": ["line1\nline2a..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'line1\\nline2a..b'"}
+{"fn": "parse_path", "args": ["helloé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'helloé'"}
+{"fn": "parse_path", "args": ["  padded  a..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  a..b'"}
+{"fn": "parse_path", "args": ["{name} has {count} items:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} items:'"}
+{"fn": "parse_path", "args": ["ünïcödéhello world"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ünïcödéhello world'"}
+{"fn": "parse_path", "args": ["﻿bomsrc/a/b.ts"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbomsrc/a/b.ts'"}
+{"fn": "parse_path", "args": ["😀hello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '😀hello'"}
+{"fn": "parse_path", "args": ["{name} has {count} items.leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} items.leading'"}
+{"fn": "parse_path", "args": ["ab:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ab:'"}
+{"fn": "parse_path", "args": ["﻿bomtab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbomtab\\tseparated'"}
+{"fn": "parse_path", "args": ["ns:key.path😀"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.path😀'"}
+{"fn": "parse_path", "args": ["  padded  é"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  é'"}
+{"fn": "parse_path", "args": ["﻿bom:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbom:'"}
+{"fn": "parse_path", "args": ["İstanbula😀b😀c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbula😀b😀c'"}
+{"fn": "parse_path", "args": ["  padded  :"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  :'"}
+{"fn": "parse_path", "args": ["HELLOns:key.path"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'HELLOns:key.path'"}
+{"fn": "parse_path", "args": ["emoji 👍🏽 mixΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'emoji 👍🏽 mixΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["éa:b:c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'éa:b:c'"}
+{"fn": "parse_path", "args": [":ΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: ':ΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["  padded  HELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  HELLO'"}
+{"fn": "parse_path", "args": ["abline1\nline2"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'abline1\\nline2'"}
+{"fn": "parse_path", "args": ["﻿bomns:key.path"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbomns:key.path'"}
+{"fn": "parse_path", "args": ["./x/**/*.jsona..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x/**/*.jsona..b'"}
+{"fn": "parse_path", "args": ["ΣΊΣΥΦΟΣ😀"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ΣΊΣΥΦΟΣ😀'"}
+{"fn": "parse_path", "args": ["./x/**/*.jsoné"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x/**/*.jsoné'"}
+{"fn": "parse_path", "args": ["ünïcödékey_name-1"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ünïcödékey_name-1'"}
+{"fn": "parse_path", "args": ["éa"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'éa'"}
+{"fn": "parse_path", "args": ["HELLOa:b:c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'HELLOa:b:c'"}
+{"fn": "parse_path", "args": ["./x/**/*.json./x/**/*.json"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'x/**/*.json./x/**/*.json'"}
+{"fn": "parse_path", "args": [":hello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: ':hello'"}
+{"fn": "parse_path", "args": ["a:b:cns:key.path"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a:b:cns:key.path'"}
+{"fn": "parse_path", "args": ["Hello Worldabc"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'Hello Worldabc'"}
+{"fn": "parse_path", "args": ["src/a/b.tsa..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'src/a/b.tsa..b'"}
+{"fn": "parse_path", "args": ["a😀b😀cHELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀cHELLO'"}
+{"fn": "parse_path", "args": ["emoji 👍🏽 mixHELLO"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'emoji 👍🏽 mixHELLO'"}
+{"fn": "parse_path", "args": ["İstanbula.b.c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbula.b.c'"}
+{"fn": "parse_path", "args": [".leadingΣΊΣΥΦΟΣ"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '.leadingΣΊΣΥΦΟΣ'"}
+{"fn": "parse_path", "args": ["  padded  trailing."], "error": "FileNotFoundError: [Errno 2] No such file or directory: '  padded  trailing.'"}
+{"fn": "parse_path", "args": [".leadinga😀b😀c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '.leadinga😀b😀c'"}
+{"fn": "parse_path", "args": ["a😀b😀cé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀cé'"}
+{"fn": "parse_path", "args": ["key_name-1a"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'key_name-1a'"}
+{"fn": "parse_path", "args": ["﻿bomab"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbomab'"}
+{"fn": "parse_path", "args": ["日本語のテキストabc"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '日本語のテキストabc'"}
+{"fn": "parse_path", "args": ["a.b.cé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a.b.cé'"}
+{"fn": "parse_path", "args": ["日本語のテキスト:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '日本語のテキスト:'"}
+{"fn": "parse_path", "args": ["hellons:key.path"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'hellons:key.path'"}
+{"fn": "parse_path", "args": [".leadingİstanbul"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '.leadingİstanbul'"}
+{"fn": "parse_path", "args": ["😀trailing."], "error": "FileNotFoundError: [Errno 2] No such file or directory: '😀trailing.'"}
+{"fn": "parse_path", "args": ["key_name-1.leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'key_name-1.leading'"}
+{"fn": "parse_path", "args": ["a:b:ctab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a:b:ctab\\tseparated'"}
+{"fn": "parse_path", "args": ["ünïcödéa😀b😀c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ünïcödéa😀b😀c'"}
+{"fn": "parse_path", "args": ["İstanbul﻿bom"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbul\\ufeffbom'"}
+{"fn": "parse_path", "args": ["ΣΊΣΥΦΟΣline1\nline2"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ΣΊΣΥΦΟΣline1\\nline2'"}
+{"fn": "parse_path", "args": ["a😀b😀ctab\tseparated"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀ctab\\tseparated'"}
+{"fn": "parse_path", "args": ["﻿bom﻿bom"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '\\ufeffbom\\ufeffbom'"}
+{"fn": "parse_path", "args": ["ns:key.patha..b"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.patha..b'"}
+{"fn": "parse_path", "args": ["key_name-1hello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'key_name-1hello'"}
+{"fn": "parse_path", "args": ["a.leading"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a.leading'"}
+{"fn": "parse_path", "args": ["a:b:cline1\nline2"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a:b:cline1\\nline2'"}
+{"fn": "parse_path", "args": ["{name} has {count} itemsa.b.c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: '{name} has {count} itemsa.b.c'"}
+{"fn": "parse_path", "args": ["İstanbulstraße"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbulstraße'"}
+{"fn": "parse_path", "args": ["trailing.ünïcödé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'trailing.ünïcödé'"}
+{"fn": "parse_path", "args": ["akey_name-1"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'akey_name-1'"}
+{"fn": "parse_path", "args": ["aa.b.c"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'aa.b.c'"}
+{"fn": "parse_path", "args": ["ns:key.path  padded  "], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'ns:key.path  padded  '"}
+{"fn": "parse_path", "args": ["İstanbul😀"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'İstanbul😀'"}
+{"fn": "parse_path", "args": ["a.b.chello"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a.b.chello'"}
+{"fn": "parse_path", "args": ["a😀b😀c:"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'a😀b😀c:'"}
+{"fn": "parse_path", "args": ["helloünïcödé"], "error": "FileNotFoundError: [Errno 2] No such file or directory: 'helloünïcödé'"}
+{"fn": "parse_text", "args": ["hello world"], "ok": ["hello world"]}
+{"fn": "parse_text", "args": ["﻿bom"], "ok": ["bom"]}
+{"fn": "parse_text", "args": ["a😀b😀chello world"], "ok": ["a😀b😀chello world"]}
+{"fn": "parse_text", "args": ["HELLOa..b"], "ok": ["HELLOa..b"]}
+{"fn": "parse_text", "args": ["abc"], "ok": ["abc"]}
+{"fn": "parse_text", "args": ["  padded  "], "ok": ["padded"]}
+{"fn": "parse_text", "args": [":"], "ok": [":"]}
+{"fn": "parse_text", "args": ["日本語のテキスト"], "ok": ["日本語のテキスト"]}
+{"fn": "parse_text", "args": ["é"], "ok": ["é"]}
+{"fn": "parse_text", "args": ["😀"], "ok": ["😀"]}
+{"fn": "parse_text", "args": ["key_name-1"], "ok": ["key_name-1"]}
+{"fn": "parse_text", "args": ["src/a/b.ts"], "ok": ["src/a/b.ts"]}
+{"fn": "parse_text", "args": ["hello"], "ok": ["hello"]}
+{"fn": "parse_text", "args": ["ab"], "ok": ["ab"]}
+{"fn": "parse_text", "args": ["tab\tseparated"], "ok": ["tab separated"]}
+{"fn": "parse_text", "args": ["a.b.cstraße"], "ok": ["a.b.cstraße"]}
+{"fn": "parse_text", "args": ["ünïcödé"], "ok": ["ünïcödé"]}
+{"fn": "parse_text", "args": ["./x/**/*.json"], "ok": ["./x/**/*.json"]}
+{"fn": "parse_text", "args": ["a😀b😀csrc/a/b.ts"], "ok": ["a😀b😀csrc/a/b.ts"]}
+{"fn": "parse_text", "args": ["emoji 👍🏽 mix"], "ok": ["emoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["a.b.c"], "ok": ["a.b.c"]}
+{"fn": "parse_text", "args": ["a:b:c"], "ok": ["a:b:c"]}
+{"fn": "parse_text", "args": [".leading"], "ok": [".leading"]}
+{"fn": "parse_text", "args": ["trailing."], "ok": ["trailing."]}
+{"fn": "parse_text", "args": ["helloHELLO"], "ok": ["helloHELLO"]}
+{"fn": "parse_text", "args": [""], "ok": []}
+{"fn": "parse_text", "args": ["a:b:ca😀b😀c"], "ok": ["a:b:ca😀b😀c"]}
+{"fn": "parse_text", "args": ["İstanbul"], "ok": ["İstanbul"]}
+{"fn": "parse_text", "args": ["Hello World"], "ok": ["Hello World"]}
+{"fn": "parse_text", "args": ["😀﻿bom"], "ok": ["😀﻿bom"]}
+{"fn": "parse_text", "args": ["😀a.b.c"], "ok": ["😀a.b.c"]}
+{"fn": "parse_text", "args": ["Hello World.leading"], "ok": ["Hello World.leading"]}
+{"fn": "parse_text", "args": ["trailing.line1\nline2"], "ok": ["trailing.line1", "line2"]}
+{"fn": "parse_text", "args": ["ns:key.pathtrailing."], "ok": ["ns:key.pathtrailing."]}
+{"fn": "parse_text", "args": ["HELLO"], "ok": ["HELLO"]}
+{"fn": "parse_text", "args": ["a😀b😀c"], "ok": ["a😀b😀c"]}
+{"fn": "parse_text", "args": ["abc﻿bom"], "ok": ["abc﻿bom"]}
+{"fn": "parse_text", "args": ["straße"], "ok": ["straße"]}
+{"fn": "parse_text", "args": ["line1\nline2ünïcödé"], "ok": ["line1", "line2ünïcödé"]}
+{"fn": "parse_text", "args": ["hellotab\tseparated"], "ok": ["hellotab separated"]}
+{"fn": "parse_text", "args": ["src/a/b.ts日本語のテキスト"], "ok": ["src/a/b.ts日本語のテキスト"]}
+{"fn": "parse_text", "args": ["astraße"], "ok": ["astraße"]}
+{"fn": "parse_text", "args": ["ns:key.path"], "ok": ["ns:key.path"]}
+{"fn": "parse_text", "args": ["a"], "ok": ["a"]}
+{"fn": "parse_text", "args": ["line1\nline2"], "ok": ["line1", "line2"]}
+{"fn": "parse_text", "args": ["{name} has {count} items"], "ok": ["{name} has {count} items"]}
+{"fn": "parse_text", "args": ["aΣΊΣΥΦΟΣ"], "ok": ["aΣΊΣΥΦΟΣ"]}
+{"fn": "parse_text", "args": ["tab\tseparatedHELLO"], "ok": ["tab separatedHELLO"]}
+{"fn": "parse_text", "args": ["{name} has {count} itemsΣΊΣΥΦΟΣ"], "ok": ["{name} has {count} itemsΣΊΣΥΦΟΣ"]}
+{"fn": "parse_text", "args": ["a..b"], "ok": ["a..b"]}
+{"fn": "parse_text", "args": ["ΣΊΣΥΦΟΣ"], "ok": ["ΣΊΣΥΦΟΣ"]}
+{"fn": "parse_text", "args": ["hello worldİstanbul"], "ok": ["hello worldİstanbul"]}
+{"fn": "parse_text", "args": ["line1\nline2ab"], "ok": ["line1", "line2ab"]}
+{"fn": "parse_text", "args": ["ünïcödéa"], "ok": ["ünïcödéa"]}
+{"fn": "parse_text", "args": ["straßens:key.path"], "ok": ["straßens:key.path"]}
+{"fn": "parse_text", "args": ["a:b:c﻿bom"], "ok": ["a:b:c﻿bom"]}
+{"fn": "parse_text", "args": ["abcemoji 👍🏽 mix"], "ok": ["abcemoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": [":.leading"], "ok": [":.leading"]}
+{"fn": "parse_text", "args": ["ünïcödéhello world"], "ok": ["ünïcödéhello world"]}
+{"fn": "parse_text", "args": ["a.b.ca😀b😀c"], "ok": ["a.b.ca😀b😀c"]}
+{"fn": "parse_text", "args": ["key_name-1a.b.c"], "ok": ["key_name-1a.b.c"]}
+{"fn": "parse_text", "args": ["İstanbulemoji 👍🏽 mix"], "ok": ["İstanbulemoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["é日本語のテキスト"], "ok": ["é日本語のテキスト"]}
+{"fn": "parse_text", "args": ["hellons:key.path"], "ok": ["hellons:key.path"]}
+{"fn": "parse_text", "args": ["Hello Worldstraße"], "ok": ["Hello Worldstraße"]}
+{"fn": "parse_text", "args": ["hello worldab"], "ok": ["hello worldab"]}
+{"fn": "parse_text", "args": ["İstanbulabc"], "ok": ["İstanbulabc"]}
+{"fn": "parse_text", "args": ["./x/**/*.jsonabc"], "ok": ["./x/**/*.jsonabc"]}
+{"fn": "parse_text", "args": ["straßeemoji 👍🏽 mix"], "ok": ["straßeemoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["😀ab"], "ok": ["😀ab"]}
+{"fn": "parse_text", "args": ["éa.b.c"], "ok": ["éa.b.c"]}
+{"fn": "parse_text", "args": ["tab\tseparatedtab\tseparated"], "ok": ["tab separatedtab separated"]}
+{"fn": "parse_text", "args": ["line1\nline2İstanbul"], "ok": ["line1", "line2İstanbul"]}
+{"fn": "parse_text", "args": ["{name} has {count} items./x/**/*.json"], "ok": ["{name} has {count} items./x/**/*.json"]}
+{"fn": "parse_text", "args": ["ünïcödé日本語のテキスト"], "ok": ["ünïcödé日本語のテキスト"]}
+{"fn": "parse_text", "args": ["aünïcödé"], "ok": ["aünïcödé"]}
+{"fn": "parse_text", "args": ["straßeHELLO"], "ok": ["straßeHELLO"]}
+{"fn": "parse_text", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": ["src/a/b.tsΣΊΣΥΦΟΣ"]}
+{"fn": "parse_text", "args": ["a.b.ca"], "ok": ["a.b.ca"]}
+{"fn": "parse_text", "args": ["atab\tseparated"], "ok": ["atab separated"]}
+{"fn": "parse_text", "args": ["abcHello World"], "ok": ["abcHello World"]}
+{"fn": "parse_text", "args": ["éa:b:c"], "ok": ["éa:b:c"]}
+{"fn": "parse_text", "args": ["line1\nline2ns:key.path"], "ok": ["line1", "line2ns:key.path"]}
+{"fn": "parse_text", "args": [".leadinga.b.c"], "ok": [".leadinga.b.c"]}
+{"fn": "parse_text", "args": ["﻿bom  padded  "], "ok": ["bom padded"]}
+{"fn": "parse_text", "args": ["﻿bom{name} has {count} items"], "ok": ["bom{name} has {count} items"]}
+{"fn": "parse_text", "args": ["ünïcödéİstanbul"], "ok": ["ünïcödéİstanbul"]}
+{"fn": "parse_text", "args": ["{name} has {count} itemsline1\nline2"], "ok": ["{name} has {count} itemsline1", "line2"]}
+{"fn": "parse_text", "args": ["abab"], "ok": ["abab"]}
+{"fn": "parse_text", "args": ["ünïcödéHello World"], "ok": ["ünïcödéHello World"]}
+{"fn": "parse_text", "args": ["src/a/b.tstab\tseparated"], "ok": ["src/a/b.tstab separated"]}
+{"fn": "parse_text", "args": [".leading😀"], "ok": [".leading😀"]}
+{"fn": "parse_text", "args": ["straße😀"], "ok": ["straße😀"]}
+{"fn": "parse_text", "args": ["emoji 👍🏽 mix﻿bom"], "ok": ["emoji 👍🏽 mix﻿bom"]}
+{"fn": "parse_text", "args": ["straßetab\tseparated"], "ok": ["straßetab separated"]}
+{"fn": "parse_text", "args": ["a..ba..b"], "ok": ["a..ba..b"]}
+{"fn": "parse_text", "args": ["éa😀b😀c"], "ok": ["éa😀b😀c"]}
+{"fn": "parse_text", "args": ["a..btrailing."], "ok": ["a..btrailing."]}
+{"fn": "parse_text", "args": ["abcünïcödé"], "ok": ["abcünïcödé"]}
+{"fn": "parse_text", "args": ["Hello Worlda..b"], "ok": ["Hello Worlda..b"]}
+{"fn": "parse_text", "args": ["a.b.c.leading"], "ok": ["a.b.c.leading"]}
+{"fn": "parse_text", "args": ["aa😀b😀c"], "ok": ["aa😀b😀c"]}
+{"fn": "parse_text", "args": ["ΣΊΣΥΦΟΣhello"], "ok": ["ΣΊΣΥΦΟΣhello"]}
+{"fn": "parse_text", "args": ["helloünïcödé"], "ok": ["helloünïcödé"]}
+{"fn": "parse_text", "args": ["hello worlda.b.c"], "ok": ["hello worlda.b.c"]}
+{"fn": "parse_text", "args": ["./x/**/*.jsontab\tseparated"], "ok": ["./x/**/*.jsontab separated"]}
+{"fn": "parse_text", "args": ["Hello World﻿bom"], "ok": ["Hello World﻿bom"]}
+{"fn": "parse_text", "args": ["a..b:"], "ok": ["a..b:"]}
+{"fn": "parse_text", "args": ["a😀b😀cHello World"], "ok": ["a😀b😀cHello World"]}
+{"fn": "parse_text", "args": ["a😀b😀c😀"], "ok": ["a😀b😀c😀"]}
+{"fn": "parse_text", "args": ["a:b:cünïcödé"], "ok": ["a:b:cünïcödé"]}
+{"fn": "parse_text", "args": ["abca.b.c"], "ok": ["abca.b.c"]}
+{"fn": "parse_text", "args": ["abhello"], "ok": ["abhello"]}
+{"fn": "parse_text", "args": ["abc./x/**/*.json"], "ok": ["abc./x/**/*.json"]}
+{"fn": "parse_text", "args": ["ünïcödéHELLO"], "ok": ["ünïcödéHELLO"]}
+{"fn": "parse_text", "args": ["ünïcödé:"], "ok": ["ünïcödé:"]}
+{"fn": "parse_text", "args": ["a..ba😀b😀c"], "ok": ["a..ba😀b😀c"]}
+{"fn": "parse_text", "args": ["  padded  abc"], "ok": ["padded abc"]}
+{"fn": "parse_text", "args": ["src/a/b.tsa.b.c"], "ok": ["src/a/b.tsa.b.c"]}
+{"fn": "parse_text", "args": ["a😀b😀ckey_name-1"], "ok": ["a😀b😀ckey_name-1"]}
+{"fn": "parse_text", "args": ["abkey_name-1"], "ok": ["abkey_name-1"]}
+{"fn": "parse_text", "args": ["é﻿bom"], "ok": ["é﻿bom"]}
+{"fn": "parse_text", "args": ["  padded  a.b.c"], "ok": ["padded a.b.c"]}
+{"fn": "parse_text", "args": ["ΣΊΣΥΦΟΣ.leading"], "ok": ["ΣΊΣΥΦΟΣ.leading"]}
+{"fn": "parse_text", "args": ["helloabc"], "ok": ["helloabc"]}
+{"fn": "parse_text", "args": ["straßeabc"], "ok": ["straßeabc"]}
+{"fn": "parse_text", "args": ["trailing.hello"], "ok": ["trailing.hello"]}
+{"fn": "parse_text", "args": ["  padded  hello"], "ok": ["padded hello"]}
+{"fn": "parse_text", "args": ["key_name-1ns:key.path"], "ok": ["key_name-1ns:key.path"]}
+{"fn": "parse_text", "args": ["key_name-1key_name-1"], "ok": ["key_name-1key_name-1"]}
+{"fn": "parse_text", "args": ["a.b.cline1\nline2"], "ok": ["a.b.cline1", "line2"]}
+{"fn": "parse_text", "args": ["hello worldtrailing."], "ok": ["hello worldtrailing."]}
+{"fn": "parse_text", "args": ["ns:key.path.leading"], "ok": ["ns:key.path.leading"]}
+{"fn": "parse_text", "args": ["aba😀b😀c"], "ok": ["aba😀b😀c"]}
+{"fn": "parse_text", "args": ["trailing.é"], "ok": ["trailing.é"]}
+{"fn": "parse_text", "args": ["﻿bomns:key.path"], "ok": ["bomns:key.path"]}
+{"fn": "parse_text", "args": ["src/a/b.tsé"], "ok": ["src/a/b.tsé"]}
+{"fn": "parse_text", "args": ["😀emoji 👍🏽 mix"], "ok": ["😀emoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["hello worldline1\nline2"], "ok": ["hello worldline1", "line2"]}
+{"fn": "parse_text", "args": ["日本語のテキストemoji 👍🏽 mix"], "ok": ["日本語のテキストemoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["trailing.a"], "ok": ["trailing.a"]}
+{"fn": "parse_text", "args": ["ΣΊΣΥΦΟΣé"], "ok": ["ΣΊΣΥΦΟΣé"]}
+{"fn": "parse_text", "args": ["abcé"], "ok": ["abcé"]}
+{"fn": "parse_text", "args": ["﻿bomtab\tseparated"], "ok": ["bomtab separated"]}
+{"fn": "parse_text", "args": ["﻿bomkey_name-1"], "ok": ["bomkey_name-1"]}
+{"fn": "parse_text", "args": ["hello😀"], "ok": ["hello😀"]}
+{"fn": "parse_text", "args": ["atrailing."], "ok": ["atrailing."]}
+{"fn": "parse_text", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "ok": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"]}
+{"fn": "parse_text", "args": ["HELLOünïcödé"], "ok": ["HELLOünïcödé"]}
+{"fn": "parse_text", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": ["😀ΣΊΣΥΦΟΣ"]}
+{"fn": "parse_text", "args": ["héllo wörld"], "ok": ["héllo wörld"]}
+{"fn": "parse_text", "args": ["👍🏽 thumbs"], "ok": ["👍🏽 thumbs"]}
+{"fn": "parse_text", "args": ["日本語"], "ok": ["日本語"]}
+{"fn": "parse_text", "args": ["ılık ırmak"], "ok": ["ılık ırmak"]}
+{"fn": "parse_text", "args": ["👨‍👩‍👧 family"], "ok": ["👨‍👩‍👧 family"]}
+{"fn": "parse_text", "args": ["a b"], "ok": ["a b"]}
+{"fn": "parse_text", "args": ["a😀b"], "ok": ["a😀b"]}
+{"fn": "parse_text", "args": ["a²b x½ y①"], "ok": ["a²b x½ y①"]}
+{"fn": "parse_text", "args": ["aⅠb Ⅻ"], "ok": ["aⅠb Ⅻ"]}
+{"fn": "parse_text", "args": ["a𐐀b 𝐀bc"], "ok": ["a𐐀b 𝐀bc"]}
+{"fn": "parse_text", "args": ["कि ٣٤"], "ok": ["कि ٣٤"]}
+{"fn": "parse_text", "args": ["Iı İi"], "ok": ["Iı İi"]}
+{"fn": "parse_text", "args": ["K K k"], "ok": ["K K k"]}
+{"fn": "parse_text", "args": ["ſ s S"], "ok": ["ſ s S"]}
+{"fn": "parse_text", "args": ["x‍y 👨‍👩‍👧"], "ok": ["x‍y 👨‍👩‍👧"]}
+{"fn": "parse_text", "args": ["a b c　d"], "ok": ["a b c d"]}
+{"fn": "parse_text", "args": ["١٢٣ ٤٥"], "ok": ["١٢٣ ٤٥"]}
+{"fn": "parse_text", "args": ["𝟘𝟙 ²³"], "ok": ["𝟘𝟙 ²³"]}
+{"fn": "parse_text", "args": ["snake_case foo-bar o'neil"], "ok": ["snake_case foo-bar o'neil"]}
+{"fn": "parse_text", "args": ["ǅungla Ǆ"], "ok": ["ǅungla Ǆ"]}
+{"fn": "parse_text", "args": ["one\r\ntwo threefour"], "ok": ["one", "two three four"]}
+{"fn": "parse_text", "args": ["café café"], "ok": ["café café"]}
+{"fn": "parse_text", "args": ["ΣΑΣ σας ς"], "ok": ["ΣΑΣ σας ς"]}
+{"fn": "parse_text", "args": ["待って わかってよ\n\n何でもないから僕の歌を笑わないで\n"], "ok": ["待って わかってよ", "何でもないから僕の歌を笑わないで"]}
+{"fn": "parse_text", "args": ["[ti:Tale of the Deep-sea Lily]\n[ar:Leoneed]\n[00:02.40]待って わかってよ\n[00:02.40]matte wakatte yo\n[00:03.44][00:07.00]何でもないから僕の歌を笑わないで"], "ok": ["待って わかってよ", "matte wakatte yo", "何でもないから僕の歌を笑わないで"]}
+{"fn": "parse_text", "args": ["1\n00:00:02,400 --> 00:00:05,100\n待って わかってよ\n\n2\n00:00:05,100 --> 00:00:08,000\n何でもないから\n"], "ok": ["待って わかってよ", "何でもないから"]}
+{"fn": "parse_text", "args": ["[Chorus]\n待って わかってよ\n【サビ】\n(I love you)\n(Instrumental)\n"], "ok": ["待って わかってよ", "(I love you)"]}
+{"fn": "parse_bytes", "args": [{"$bytes": [239, 187, 191, 229, 190, 133, 227, 129, 163, 227, 129, 166, 13, 10, 227, 130, 143, 227, 129, 139, 227, 129, 163, 227, 129, 166, 227, 130, 136, 13, 10]}], "ok": ["待って", "わかってよ"]}
+{"fn": "parse_text", "args": ["待って\r\nわかってよ\r\n"], "ok": ["待って", "わかってよ"]}
+{"fn": "parse_bytes", "args": [{"$bytes": [145, 210, 130, 193, 130, 196, 32, 130, 237, 130, 169, 130, 193, 130, 196, 130, 230]}], "ok": ["待って わかってよ"]}
+{"fn": "parse_text", "args": ["待って わかってよ"], "ok": ["待って わかってよ"]}
+{"fn": "parse_text", "args": ["待って\rわかってよ"], "ok": ["待って", "わかってよ"]}
+{"fn": "parse_text", "args": ["one\rtwo\r\nthree"], "ok": ["one", "two", "three"]}
+{"fn": "parse_bytes", "args": [{"$bytes": [145, 210, 130, 193, 130, 196, 13, 130, 237, 130, 169]}], "ok": ["待って", "わか"]}
+{"fn": "parse_text", "args": ["待って\rわか"], "ok": ["待って", "わか"]}
+{"fn": "parse_text", "args": ["   待って   わかってよ  \n"], "ok": ["待って わかってよ"]}

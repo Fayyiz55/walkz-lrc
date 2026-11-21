@@ -1,0 +1,43 @@
+{"fn": "fold", "args": ["「なんて」"]}
+{"fn": "to_hiragana", "args": ["「なんて」"]}
+{"fn": "fold", "args": ["ボクは"]}
+{"fn": "to_hiragana", "args": ["ボクは"]}
+{"fn": "fold", "args": ["ｶﾀｶﾅ"]}
+{"fn": "to_hiragana", "args": ["カタカナ"]}
+{"fn": "fold", "args": ["ＢＯＫＵ　は"]}
+{"fn": "to_hiragana", "args": ["BOKU は"]}
+{"fn": "fold", "args": ["待って わかってよ"]}
+{"fn": "to_hiragana", "args": ["待って わかってよ"]}
+{"fn": "fold", "args": ["SOS です"]}
+{"fn": "to_hiragana", "args": ["SOS です"]}
+{"fn": "fold", "args": ["、。！？…"]}
+{"fn": "to_hiragana", "args": ["、。!?..."]}
+{"fn": "fold", "args": ["待って"]}
+{"fn": "to_hiragana", "args": ["待って"]}
+{"fn": "fold", "args": ["matte"]}
+{"fn": "to_hiragana", "args": ["matte"]}
+{"fn": "has_japanese", "args": ["待って"]}
+{"fn": "has_kana", "args": ["待って"]}
+{"fn": "has_japanese", "args": ["漢字"]}
+{"fn": "has_kana", "args": ["漢字"]}
+{"fn": "has_kanji", "args": ["漢字"]}
+{"fn": "has_japanese", "args": ["ｶﾀｶﾅ"]}
+{"fn": "has_kana", "args": ["ｶﾀｶﾅ"]}
+{"fn": "has_japanese", "args": ["matte wakatte yo"]}
+{"fn": "has_kana", "args": ["matte wakatte yo"]}
+{"fn": "has_kanji", "args": ["matte wakatte yo"]}
+{"fn": "is_latin_only", "args": ["Don't Stop!"]}
+{"fn": "has_japanese", "args": ["Don't Stop!"]}
+{"fn": "has_kana", "args": ["Don't Stop!"]}
+{"fn": "has_kanji", "args": ["Don't Stop!"]}
+{"fn": "is_latin_only", "args": ["Don't Stop！ サブカル"]}
+{"fn": "has_japanese", "args": ["Don't Stop！ サブカル"]}
+{"fn": "has_kana", "args": ["Don't Stop！ サブカル"]}
+{"fn": "is_latin_only", "args": ["「なんて」"]}
+{"fn": "has_japanese", "args": ["「なんて」"]}
+{"fn": "has_kana", "args": ["「なんて」"]}
+{"fn": "is_latin_only", "args": ["「nante」"]}
+{"fn": "has_japanese", "args": ["「nante」"]}
+{"fn": "has_kana", "args": ["「nante」"]}
+{"fn": "has_kanji", "args": ["「nante」"]}
+{"fn": "to_hiragana", "args": ["ボクは漢字"]}

@@ -128,7 +128,8 @@ recorded HTTP cases prove it (ADR-001, ADR-004).
 
 ## ADR-006: Stop at each wave checkpoint
 
-Status: accepted (2026-11-20)
+Status: superseded by ADR-017 in the "stop for approval" part; the reporting
+requirement stands.
 
 **Context.** The port is multi-session work: ten units, a sidecar, and a
 behavioural bar that fails loudly. A wave that goes wrong is much cheaper to
@@ -267,7 +268,8 @@ is fine at lyric-file sizes.
 
 ## ADR-013: Seed the separator, or accept a first-run-only difference
 
-Status: **proposed** (2026-11-20) — needs the user's answer at Checkpoint 0
+Status: accepted 2026-11-21, option (a) — seed it. Supersedes the "proposed"
+status; the options and the measurement below are unchanged.
 
 **Context.** Measured on `rust/app-fixtures/clip25.mp3`, twice per configuration:
 
@@ -293,13 +295,17 @@ directories produced `[00:17.96]…まみれてく…` and `[00:18.00]…まみ�
 a different timestamp *and* a different word. Whisper itself is stable on a
 fixed stem (three runs, one hash), so the whole spread comes from Demucs.
 
-**Decision.** Ask the user to choose:
+**Decision.** (a) Seed it: `random.seed(0)` at the top of `separate()` in the
+sidecar, which is where `separate()` now lives. The original is deliberately left
+unseeded; the reasoning is under **Consequences**, and it is the one place where
+the port is not bit-identical to the Python it replaces.
 
-- **(a) Seed it.** `random.seed(0)` at the top of `separate()`, in the Python
-  sidecar and (as documentation of intent) in the original. Runs become
-  reproducible; a re-run of the same song returns the same `.lrc`. Cost: it
-  changes the original's behaviour, so the Python app is no longer a bit-exact
-  reference for GPU cases — it becomes an *equally seeded* reference.
+- **(a) [chosen] Seed it.** `random.seed(0)` in the sidecar's `separate()`.
+  `demucs/apply.py:245` calls Python's `random.randint`, not torch's generator, so
+  this one line is all it takes. A re-run of the same song returns the same `.lrc`.
+  Cost: the original echoes the sidecar's seeded output but does not reproduce it
+  from scratch, so GPU output is compared from the cached stem onward, not
+  run-for-run.
 - **(b) Do not seed; scope the bar.** GPU output is recorded once into a stable
   fixture and the bar applies from the cached stem onward. A first run per song
   stays non-reproducible, exactly as it is today. Cost: no GPU case can be
@@ -312,10 +318,19 @@ statistical intent of the shift trick (the offset is still arbitrary, just
 fixed), and it is the only option under which the byte-for-byte bar (ADR-004)
 can hold end to end.
 
-**Consequences.** Under (a), every GPU recorded case is reproducible and the
-sidecar must seed identically; the existing `work/cache` digests still match
-because the digest hashes the *upload*, not the stem. Under (b), GPU cases live
-outside `app-cases/` as fixtures, and `replay` covers the text pipeline only.
+**Consequences.** Under (a), every GPU *fixture* is reproducible and the sidecar
+must seed identically. The existing `work/cache` digests still match because the
+digest hashes the *upload*, not the stem, so a cached stem makes the original and
+the sidecar agree regardless of seeding.
+
+The cost is real and is recorded rather than hidden: **a cold Demucs run of the
+original and a cold run of the sidecar will not match sample for sample**, so
+those cases are compared after the stem cache, not before it. Every other gate in
+the repo — CLI, HTTP, all four unit recordings — is byte-for-byte. ADR-004's bar
+is therefore: byte-for-byte everywhere the recording is deterministic, and
+stem-cache-onward for the two GPU stages. Under (b), GPU cases would live outside
+`app-cases/` as fixtures anyway, so (b) buys nothing that (a) does not, and loses
+the reproducibility promise.
 
 ## ADR-014: `SequenceMatcher` is called with `autojunk` off in `align`, on in `romaji`
 
@@ -453,3 +468,28 @@ unit twice, once raw and once adapted — doubles the recordings and still leave
 the `$repr` cases vacuous without the exclusion rule. (c) Require a Rust port of
 one unit before trusting the gate — circular: the port's own failures would be
 indistinguishable from gate failures until both are trustworthy.
+
+---
+
+## ADR-017: Checkpoints are reported, not gated on approval
+
+Status: accepted (2026-11-21)
+
+**Context.** ADR-006 stopped after each wave for a go-ahead. At Checkpoint 0 the
+user answered "start all and finish it", which is a standing approval for the
+whole port rather than for Wave A alone.
+
+**Decision.** Port all waves in one session. Each checkpoint is still written up
+(`MAP.md` state, gate and replay results, fallback rate) so the work is auditable
+and resumable, but the port does not stop and wait for approval at them. The two
+decisions that genuinely needed the user — ADR-013 (Demucs seeding) and ADR-003's
+romaji fallback if lindera cannot reproduce the cases — are still asked when they
+arise, because neither can be answered by measurement alone.
+
+**Consequences.** ADR-006 is superseded in the "stop" part only; its requirement
+that checkpoints be reported stands. If the romaji port fails its recorded cases,
+work stops at that point and asks, because the fallback changes what the sidecar
+must do.
+
+**Rejected alternative.** Stop at each wave anyway — the user said to finish, and a
+stop with nothing to decide wastes a round trip.

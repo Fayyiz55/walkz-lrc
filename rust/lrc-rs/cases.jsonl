@@ -1,0 +1,901 @@
+{"fn": "format_timestamp", "args": [2.0], "ok": "[00:02.00]"}
+{"fn": "format_timestamp", "args": [-1.0], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [{"$num": "NaN"}], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "format_timestamp", "args": [1000], "ok": "[16:40.00]"}
+{"fn": "format_timestamp", "args": [9007199254740992.0], "ok": "[150119987579016:32.00]"}
+{"fn": "format_timestamp", "args": [-2.5], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [{"$num": "Infinity"}], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "format_timestamp", "args": [1000000], "ok": "[16666:40.00]"}
+{"fn": "format_timestamp", "args": [2147483648.0], "ok": "[35791394:08.00]"}
+{"fn": "format_timestamp", "args": [3.0], "ok": "[00:03.00]"}
+{"fn": "format_timestamp", "args": [0.5], "ok": "[00:00.50]"}
+{"fn": "format_timestamp", "args": [42], "ok": "[00:42.00]"}
+{"fn": "format_timestamp", "args": [10.0], "ok": "[00:10.00]"}
+{"fn": "format_timestamp", "args": [{"$num": "-0"}], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [0.0], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [{"$num": "-Infinity"}], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "format_timestamp", "args": [100.0], "ok": "[01:40.00]"}
+{"fn": "format_timestamp", "args": [1.0], "ok": "[00:01.00]"}
+{"fn": "format_timestamp", "args": [-7.5], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [0.1], "ok": "[00:00.10]"}
+{"fn": "format_timestamp", "args": [0.30000000000000004], "ok": "[00:00.30]"}
+{"fn": "format_timestamp", "args": [1e+21], "ok": "[16666666666666665268:33.92]"}
+{"fn": "format_timestamp", "args": [1e-07], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [5e-324], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [1.7976931348623157e+308], "error": "OverflowError: cannot convert float infinity to integer"}
+{"fn": "parse_timestamp", "args": ["日本語のテキスト:"], "ok": null}
+{"fn": "parse_timestamp", "args": ["é"], "ok": null}
+{"fn": "parse_timestamp", "args": [".leading"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  "], "ok": null}
+{"fn": "parse_timestamp", "args": ["tab\tseparated"], "ok": null}
+{"fn": "parse_timestamp", "args": ["{name} has {count} items"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLO"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["hello worldab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["hello"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bom"], "ok": null}
+{"fn": "parse_timestamp", "args": ["😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:c﻿bom"], "ok": null}
+{"fn": "parse_timestamp", "args": ["emoji 👍🏽 mix"], "ok": null}
+{"fn": "parse_timestamp", "args": ["{name} has {count} items日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bomline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣİstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abc"], "ok": null}
+{"fn": "parse_timestamp", "args": [""], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:cİstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["src/a/b.ts"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLOtrailing."], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bom./x/**/*.json"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀ca.b.c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣhello"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.cHello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["./x/**/*.json"], "ok": null}
+{"fn": "parse_timestamp", "args": ["trailing."], "ok": null}
+{"fn": "parse_timestamp", "args": ["key_name-1"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLOab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["İstanbulΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["İstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a{name} has {count} items"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ns:key.path"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  trailing."], "ok": null}
+{"fn": "parse_timestamp", "args": ["straße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLOa..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abHello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣ:"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bomünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": [":"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀ca:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ünïcödétab\tseparated"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abca"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.ca:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀cstraße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["日本語のテキストHello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["straße😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["Hello WorldHello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bom日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["trailing.  padded  "], "ok": null}
+{"fn": "parse_timestamp", "args": ["hello world"], "ok": null}
+{"fn": "parse_timestamp", "args": ["./x/**/*.jsontrailing."], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΊΣΥΦΟΣhello world"], "ok": null}
+{"fn": "parse_timestamp", "args": ["{name} has {count} itemsab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ns:key.pathab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀cİstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  tab\tseparated"], "ok": null}
+{"fn": "parse_timestamp", "args": ["line1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abemoji 👍🏽 mix"], "ok": null}
+{"fn": "parse_timestamp", "args": ["日本語のテキストab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["aemoji 👍🏽 mix"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ésrc/a/b.ts"], "ok": null}
+{"fn": "parse_timestamp", "args": ["aba:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": [":key_name-1"], "ok": null}
+{"fn": "parse_timestamp", "args": ["tab\tseparatedab"], "ok": null}
+{"fn": "parse_timestamp", "args": [":a😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": [".leading日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:c{name} has {count} items"], "ok": null}
+{"fn": "parse_timestamp", "args": ["straßestraße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["emoji 👍🏽 mixstraße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["Hello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["😀Hello World"], "ok": null}
+{"fn": "parse_timestamp", "args": [":line1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["src/a/b.tsünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLO﻿bom"], "ok": null}
+{"fn": "parse_timestamp", "args": ["straßeabc"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abc日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abc😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ns:key.pathline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["trailing.a..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["éline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["日本語のテキストünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀ca..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["😀a😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": [":Hello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["trailing.hello world"], "ok": null}
+{"fn": "parse_timestamp", "args": ["😀ab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["src/a/b.tsa😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": [":HELLO"], "ok": null}
+{"fn": "parse_timestamp", "args": ["İstanbul:"], "ok": null}
+{"fn": "parse_timestamp", "args": ["line1\nline2{name} has {count} items"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ünïcödéhello world"], "ok": null}
+{"fn": "parse_timestamp", "args": ["tab\tseparatedns:key.path"], "ok": null}
+{"fn": "parse_timestamp", "args": [":.leading"], "ok": null}
+{"fn": "parse_timestamp", "args": [".leadingns:key.path"], "ok": null}
+{"fn": "parse_timestamp", "args": ["key_name-1straße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿bomsrc/a/b.ts"], "ok": null}
+{"fn": "parse_timestamp", "args": ["éa:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["emoji 👍🏽 mixa😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:cé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["line1\nline2a..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["key_name-1é"], "ok": null}
+{"fn": "parse_timestamp", "args": ["{name} has {count} items😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["Hello World😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  ./x/**/*.json"], "ok": null}
+{"fn": "parse_timestamp", "args": ["Hello Worlda.b.c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["./x/**/*.json😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["hello worldline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀cHELLO"], "ok": null}
+{"fn": "parse_timestamp", "args": ["src/a/b.tshello world"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿boma😀b😀c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["straßeemoji 👍🏽 mix"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.cstraße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLOa"], "ok": null}
+{"fn": "parse_timestamp", "args": ["src/a/b.ts.leading"], "ok": null}
+{"fn": "parse_timestamp", "args": ["é﻿bom"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.c./x/**/*.json"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abcΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["line1\nline2Hello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["tab\tseparateda:b:c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a..ba.b.c"], "ok": null}
+{"fn": "parse_timestamp", "args": ["éabc"], "ok": null}
+{"fn": "parse_timestamp", "args": ["hello world😀"], "ok": null}
+{"fn": "parse_timestamp", "args": ["﻿boma..b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["abc:"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a:b:cab"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  hello"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a..b日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a.b.cİstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ns:key.pathhello world"], "ok": null}
+{"fn": "parse_timestamp", "args": [":İstanbul"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b😀cünïcödé"], "ok": null}
+{"fn": "parse_timestamp", "args": ["{name} has {count} itemsHello World"], "ok": null}
+{"fn": "parse_timestamp", "args": ["hellotab\tseparated"], "ok": null}
+{"fn": "parse_timestamp", "args": ["  padded  .leading"], "ok": null}
+{"fn": "parse_timestamp", "args": ["😀straße"], "ok": null}
+{"fn": "parse_timestamp", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["./x/**/*.jsonline1\nline2"], "ok": null}
+{"fn": "parse_timestamp", "args": [":日本語のテキスト"], "ok": null}
+{"fn": "parse_timestamp", "args": ["héllo wörld"], "ok": null}
+{"fn": "parse_timestamp", "args": ["👍🏽 thumbs"], "ok": null}
+{"fn": "parse_timestamp", "args": ["日本語"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ılık ırmak"], "ok": null}
+{"fn": "parse_timestamp", "args": ["👨‍👩‍👧 family"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a😀b"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a²b x½ y①"], "ok": null}
+{"fn": "parse_timestamp", "args": ["aⅠb Ⅻ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a𐐀b 𝐀bc"], "ok": null}
+{"fn": "parse_timestamp", "args": ["कि ٣٤"], "ok": null}
+{"fn": "parse_timestamp", "args": ["Iı İi"], "ok": null}
+{"fn": "parse_timestamp", "args": ["K K k"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ſ s S"], "ok": null}
+{"fn": "parse_timestamp", "args": ["x‍y 👨‍👩‍👧"], "ok": null}
+{"fn": "parse_timestamp", "args": ["a b c　d"], "ok": null}
+{"fn": "parse_timestamp", "args": ["١٢٣ ٤٥"], "ok": null}
+{"fn": "parse_timestamp", "args": ["𝟘𝟙 ²³"], "ok": null}
+{"fn": "parse_timestamp", "args": ["snake_case foo-bar o'neil"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ǅungla Ǆ"], "ok": null}
+{"fn": "parse_timestamp", "args": ["one\r\ntwo threefour"], "ok": null}
+{"fn": "parse_timestamp", "args": ["café café"], "ok": null}
+{"fn": "parse_timestamp", "args": ["ΣΑΣ σας ς"], "ok": null}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": ""}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "éa:b:c"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "trailing."}}]], "kwargs": {"trailing_newline": false}, "ok": "[16:40.00]日本語のテキスト\n[150119987579016:32.00]éa:b:c\n[16:40.00]trailing."}
+{"fn": "compose", "args": [null], "kwargs": {}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "tab\tseparated"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:03.00]./x/**/*.json\n[00:00.50]a.b.c\n[16666:40.00]tab\tseparated\n"}
+{"fn": "compose", "args": [0], "kwargs": {"trailing_newline": false}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "src/a/b.tsns:key.path"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "hello world"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [{"a": {"b": "c"}}], "kwargs": {"trailing_newline": false}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "é日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": ":"}}]], "kwargs": {}, "ok": "[00:42.00]emoji 👍🏽 mix\n[00:00.50]é日本語のテキスト\n[35791394:08.00]:"}
+{"fn": "compose", "args": [{}], "kwargs": {"trailing_newline": false}, "ok": ""}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "a.b.cİstanbul"}}]], "kwargs": {"trailing_newline": true}, "ok": "[16666:40.00]ΣΊΣΥΦΟΣ\n[00:42.00]a.b.cİstanbul\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "a"}}]], "kwargs": {}, "ok": "[16666:40.00]a"}
+{"fn": "compose", "args": [[]], "kwargs": {"trailing_newline": false}, "ok": ""}
+{"fn": "compose", "args": [[]], "kwargs": {}, "ok": ""}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "a:b:c"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "straße"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "HELLO"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "trailing.HELLO"}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]straße\n[00:00.00]HELLO\n[00:02.00]trailing.HELLO\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "hello"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "trailing."}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]a:b:c\n[00:42.00]hello\n[16:40.00]trailing."}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "a:b:c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16:40.00]ΣΊΣΥΦΟΣ\n[00:10.00]a:b:c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a.b.cHELLO"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "a😀b😀c"}}]], "kwargs": {}, "ok": "[16666:40.00]a😀b😀c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "ns:key.path"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:10.00]ns:key.path\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "😀"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "😀"}}]], "kwargs": {"trailing_newline": true}, "ok": "[150119987579016:32.00]😀\n[00:00.00]ünïcödé\n[00:01.00]😀\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "a..b"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ":"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "ünïcödé"}}]], "kwargs": {}, "ok": "[00:00.00]a..b\n[150119987579016:32.00]:\n[00:00.50]ünïcödé"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "ΣΊΣΥΦΟΣ"}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]ΣΊΣΥΦΟΣ\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "straße"}}]], "kwargs": {}, "ok": "[00:01.00]straße"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "hello world"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "ab"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:01.00]ab\n"}
+{"fn": "compose", "args": [true], "kwargs": {}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "compose", "args": [[]], "kwargs": {}, "ok": ""}
+{"fn": "compose", "args": [[]], "kwargs": {"trailing_newline": true}, "ok": ""}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "hello worldstraße"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "./x/**/*.json"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "line1\nline2./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "İstanbul"}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "a.b.c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]a.b.c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "日本語のテキスト"}}]], "kwargs": {}, "ok": "[01:40.00]日本語のテキスト"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "hellosrc/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "Hello Worldkey_name-1"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "hello worldkey_name-1"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "  padded  "}}]], "kwargs": {}, "ok": "[00:00.00]hello worldkey_name-1\n[16666:40.00]  padded  "}
+{"fn": "compose", "args": [{"a": {"b": "c"}}], "kwargs": {"trailing_newline": true}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "src/a/b.tsemoji 👍🏽 mix"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:10.00]src/a/b.tsemoji 👍🏽 mix\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": ":"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": ":"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]日本語のテキスト\n[00:02.00]:\n[00:00.00]:"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "tab\tseparated"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": ".leadingtab\tseparated"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:42.00]tab\tseparated\n[00:10.00]line1\nline2\n[16:40.00].leadingtab\tseparated\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "./x/**/*.json日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a:b:c"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a😀b😀chello"}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "  padded  "}}]], "kwargs": {}, "ok": "[00:10.00]  padded  "}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "﻿bom"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:03.00]﻿bom\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "key_name-1"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16666:40.00]key_name-1"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "trailing."}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]trailing.\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "straßeünïcödé"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "ünïcödé"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:02.00]Hello World\n[00:00.00]straßeünïcödé\n[00:00.00]ünïcödé"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "trailing."}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "src/a/b.ts"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]trailing.\n[00:00.00]src/a/b.ts"}
+{"fn": "compose", "args": [true], "kwargs": {}, "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": ".leading"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "é"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "日本語のテキスト"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "{name} has {count} items"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "abc"}}]], "kwargs": {}, "ok": "[16:40.00]Hello World\n[00:00.00]日本語のテキスト\n[00:00.00]abc"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "trailing."}}]], "kwargs": {"trailing_newline": false}, "ok": "[16666:40.00]trailing."}
+{"fn": "compose", "args": [{"a": "b"}], "kwargs": {"trailing_newline": true}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ".leadinga"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "ΣΊΣΥΦΟΣ"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "{name} has {count} items"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.50]{name} has {count} items"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "tab\tseparated"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:42.00]key_name-1\n[00:00.00]hello world\n[00:00.00]tab\tseparated"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "src/a/b.ts"}}]], "kwargs": {}, "ok": "[00:00.00]src/a/b.ts"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "a:b:c😀"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "a.b.c"}}]], "kwargs": {}, "ok": "[16:40.00]a:b:c😀\n[00:03.00]a.b.c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "tab\tseparated"}}]], "kwargs": {"trailing_newline": false}, "ok": "[35791394:08.00]İstanbul\n[01:40.00]tab\tseparated"}
+{"fn": "compose", "args": [0], "kwargs": {}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "{name} has {count} items"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:03.00]İstanbul\n[16:40.00]{name} has {count} items"}
+{"fn": "compose", "args": [0], "kwargs": {"trailing_newline": true}, "error": "TypeError: 'int' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "a"}}]], "kwargs": {}, "ok": "[00:10.00]./x/**/*.json\n[16666:40.00]a"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "日本語のテキスト"}}]], "kwargs": {}, "ok": "[00:00.00]./x/**/*.json\n[00:00.00]a😀b😀c\n[00:42.00]日本語のテキスト"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "😀"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "😀"}}]], "kwargs": {}, "ok": "[16:40.00]{name} has {count} items\n[00:10.00]😀\n[01:40.00]😀"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "﻿bom﻿bom"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "HELLOab"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "hello"}}]], "kwargs": {}, "ok": "[00:00.00]﻿bom﻿bom\n[150119987579016:32.00]HELLOab\n[16666:40.00]hello"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "a"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "😀"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]a\n[00:10.00]😀"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "abc"}}]], "kwargs": {"trailing_newline": true}, "ok": "[16:40.00]abc\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "a😀b😀c{name} has {count} items"}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]a😀b😀c{name} has {count} items\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "hello world"}}]], "kwargs": {}, "ok": "[00:03.00]a:b:c\n[00:42.00]hello world"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "ΣΊΣΥΦΟΣtrailing."}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "hello"}}]], "kwargs": {"trailing_newline": true}, "ok": "[01:40.00]hello\n"}
+{"fn": "compose", "args": ["x"], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "😀"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "日本語のテキスト"}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "ab"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "trailing."}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]ab\n[00:00.00]trailing.\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "tab\tseparated"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "tab\tseparated"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:01.00]tab\tseparated\n[00:00.00]tab\tseparated"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": ""}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "ab"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "a.b.c"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:10.00]ΣΊΣΥΦΟΣ\n[01:40.00]ab\n[01:40.00]a.b.c\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "HELLOHello World"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "Hello World"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": ""}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "hello"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]\n[16:40.00]hello\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "😀"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "ΣΊΣΥΦΟΣa.b.c"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "ns:key.pathHello World"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]emoji 👍🏽 mix\n[00:00.00]ΣΊΣΥΦΟΣa.b.c\n[00:42.00]ns:key.pathHello World\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "日本語のテキスト😀"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "line1\nline2abc"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "line1\nline2"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]line1\nline2"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "a..b"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "trailing."}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]a..b\n[00:42.00]trailing.\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "ns:key.pathstraße"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "key_name-1"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]İstanbul\n[150119987579016:32.00]ns:key.pathstraße\n[00:42.00]key_name-1"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "straße日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "./x/**/*.json"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a😀b😀c"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "ns:key.path"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:01.00]ns:key.path\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "trailing."}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [null], "kwargs": {"trailing_newline": true}, "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "tab\tseparated"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16:40.00]İstanbul\n[35791394:08.00]hello world\n[00:42.00]tab\tseparated"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "Hello Worldsrc/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "a.b.cHELLO"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:10.00]Hello Worldsrc/a/b.ts\n[16:40.00]a.b.cHELLO"}
+{"fn": "compose", "args": [["a", 1]], "kwargs": {"trailing_newline": true}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "😀tab\tseparated"}}]], "kwargs": {"trailing_newline": false}, "ok": "[01:40.00]😀tab\tseparated"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "ünïcödé"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": ".leading"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "İstanbula.b.c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[01:40.00].leading\n[00:42.00]İstanbula.b.c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "./x/**/*.json"}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "straße"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "Hello Worlda"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "a..b"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.50]straße\n[00:00.00]Hello Worlda\n[150119987579016:32.00]a..b\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "straße"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "a"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:03.00]straße\n[150119987579016:32.00]a"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "emoji 👍🏽 mixünïcödé"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "line1\nline2hello"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:03.00]a😀b😀c\n[00:42.00]line1\nline2hello"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "hello"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]hello\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "./x/**/*.jsona"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "  padded  "}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "straße"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16:40.00]straße"}
+{"fn": "compose", "args": [{"a": {"b": "c"}}], "kwargs": {}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "a..b"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:02.00]a.b.c\n[00:01.00]ΣΊΣΥΦΟΣ\n[00:00.00]a..b"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": ":"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "trailing."}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]:\n[00:00.00]trailing."}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "hello world"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:03.00]ΣΊΣΥΦΟΣ\n[00:00.00]hello world\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "﻿bom"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16666:40.00]  padded  \n[16:40.00]﻿bom"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "ns:key.path"}}]], "kwargs": {}, "ok": "[16666:40.00]ns:key.path"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "ünïcödé﻿bom"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:42.00]hello world\n[00:42.00]ünïcödé﻿bom"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "abcab"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "HELLO"}}]], "kwargs": {"trailing_newline": false}, "ok": "[35791394:08.00]abcab\n[00:00.00]HELLO"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "emoji 👍🏽 mix./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": ""}}]], "kwargs": {"trailing_newline": true}, "ok": "[16:40.00]emoji 👍🏽 mix./x/**/*.json\n[16666:40.00]\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "日本語のテキスト"}}]], "kwargs": {"trailing_newline": true}, "ok": "[150119987579016:32.00]日本語のテキスト\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "a😀b😀c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:42.00]日本語のテキスト\n[00:00.00]a😀b😀c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": ".leadinga.b.c"}}]], "kwargs": {}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": ""}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "﻿bom"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]key_name-1\n[35791394:08.00]\n[00:00.00]﻿bom\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "HELLOns:key.path"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "éé"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "key_name-1"}}]], "kwargs": {}, "ok": "[16:40.00]HELLOns:key.path\n[16:40.00]éé\n[00:00.00]key_name-1"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "tab\tseparated"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "a..b"}}]], "kwargs": {"trailing_newline": false}, "ok": "[150119987579016:32.00]tab\tseparated\n[01:40.00]ΣΊΣΥΦΟΣ\n[16:40.00]a..b"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "İstanbul"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:10.00]İstanbul"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "trailing."}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "key_name-1"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "hello world.leading"}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": ".leadingab"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "abc"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00].leadingab\n[00:02.00]  padded  \n[00:02.00]abc\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "ab"}}]], "kwargs": {"trailing_newline": false}, "ok": "[01:40.00]./x/**/*.json\n[16666:40.00]Hello World\n[16:40.00]ab"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "abc"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "  padded  "}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "abc"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:01.00]ΣΊΣΥΦΟΣ\n[00:00.00]abc\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "é"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "a.b.c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:01.00]é\n[00:03.00]a.b.c"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "HELLO"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "ab"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:03.00]HELLO\n[00:01.00]ab\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "  padded  "}}]], "kwargs": {"trailing_newline": false}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "abc"}}]], "kwargs": {}, "ok": "[00:00.00]ΣΊΣΥΦΟΣ\n[35791394:08.00]abc"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "./x/**/*.jsoné"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "a😀b😀c"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16666:40.00]./x/**/*.jsoné\n[00:00.00]a😀b😀c"}
+{"fn": "compose", "args": [{}], "kwargs": {}, "ok": ""}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "a.b.c"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:02.00]a.b.c\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "straßens:key.path"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "İstanbulns:key.path"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "a:b:c"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]straßens:key.path\n[00:00.50]İstanbulns:key.path\n[35791394:08.00]a:b:c\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "  padded  "}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:01.00]src/a/b.ts\n[00:01.00]line1\nline2\n[01:40.00]  padded  \n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "HELLO"}}]], "kwargs": {"trailing_newline": true}, "ok": "[35791394:08.00]HELLO\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "src/a/b.ts"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "line1\nline2"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "compose", "args": ["x"], "kwargs": {"trailing_newline": true}, "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "abc"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:00.00]abc"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": ""}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "straße"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ".leading"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "é"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:10.00]line1\nline2\n[35791394:08.00]é"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "line1\nline2a..b"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "key_name-1"}}]], "kwargs": {"trailing_newline": true}, "ok": "[00:00.00]line1\nline2a..b\n[16666:40.00]a😀b😀c\n[35791394:08.00]key_name-1\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": ".leading"}}]], "kwargs": {}, "ok": "[00:10.00].leading"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "{name} has {count} items"}}]], "kwargs": {"trailing_newline": false}, "ok": "[00:10.00]line1\nline2\n[00:00.00]{name} has {count} items"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "hello world"}}]], "kwargs": {"trailing_newline": true}, "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "😀"}}]], "kwargs": {"trailing_newline": false}, "ok": "[16:40.00]😀"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "İstanbul"}}]], "kwargs": {"trailing_newline": true}, "ok": "[16666:40.00]İstanbul\n"}
+{"fn": "compose", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": ""}}]], "kwargs": {}, "ok": "[01:40.00]"}
+{"fn": "parse", "args": [""], "ok": []}
+{"fn": "parse", "args": ["é"], "ok": []}
+{"fn": "parse", "args": ["İstanbul"], "ok": []}
+{"fn": "parse", "args": ["a.b.c﻿bom"], "ok": []}
+{"fn": "parse", "args": ["HELLO"], "ok": []}
+{"fn": "parse", "args": ["a"], "ok": []}
+{"fn": "parse", "args": ["hello"], "ok": []}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ"], "ok": []}
+{"fn": "parse", "args": ["./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["a./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["emoji 👍🏽 mix"], "ok": []}
+{"fn": "parse", "args": ["hello world"], "ok": []}
+{"fn": "parse", "args": [":"], "ok": []}
+{"fn": "parse", "args": ["{name} has {count} items"], "ok": []}
+{"fn": "parse", "args": ["trailing."], "ok": []}
+{"fn": "parse", "args": ["a{name} has {count} items"], "ok": []}
+{"fn": "parse", "args": ["a:b:c日本語のテキスト"], "ok": []}
+{"fn": "parse", "args": ["line1\nline2"], "ok": []}
+{"fn": "parse", "args": ["hello world:"], "ok": []}
+{"fn": "parse", "args": ["İstanbulkey_name-1"], "ok": []}
+{"fn": "parse", "args": ["ab"], "ok": []}
+{"fn": "parse", "args": ["a..b"], "ok": []}
+{"fn": "parse", "args": ["﻿bom"], "ok": []}
+{"fn": "parse", "args": ["straße"], "ok": []}
+{"fn": "parse", "args": ["a😀b😀cHello World"], "ok": []}
+{"fn": "parse", "args": ["a😀b😀c"], "ok": []}
+{"fn": "parse", "args": ["日本語のテキスト"], "ok": []}
+{"fn": "parse", "args": ["ünïcödé"], "ok": []}
+{"fn": "parse", "args": ["Hello World"], "ok": []}
+{"fn": "parse", "args": ["ns:key.path"], "ok": []}
+{"fn": "parse", "args": [".leadinghello world"], "ok": []}
+{"fn": "parse", "args": ["  padded  :"], "ok": []}
+{"fn": "parse", "args": ["src/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["straßeünïcödé"], "ok": []}
+{"fn": "parse", "args": ["İstanbulünïcödé"], "ok": []}
+{"fn": "parse", "args": ["a.b.c"], "ok": []}
+{"fn": "parse", "args": ["😀"], "ok": []}
+{"fn": "parse", "args": ["abc"], "ok": []}
+{"fn": "parse", "args": ["a:b:c"], "ok": []}
+{"fn": "parse", "args": ["İstanbula.b.c"], "ok": []}
+{"fn": "parse", "args": ["key_name-1a.b.c"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["emoji 👍🏽 mixabc"], "ok": []}
+{"fn": "parse", "args": ["  padded  "], "ok": []}
+{"fn": "parse", "args": ["İstanbulsrc/a/b.ts"], "ok": []}
+{"fn": "parse", "args": [".leading"], "ok": []}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ  padded  "], "ok": []}
+{"fn": "parse", "args": ["İstanbulHELLO"], "ok": []}
+{"fn": "parse", "args": ["  padded  src/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["éa"], "ok": []}
+{"fn": "parse", "args": ["line1\nline2tab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["ns:key.patha.b.c"], "ok": []}
+{"fn": "parse", "args": ["key_name-1"], "ok": []}
+{"fn": "parse", "args": ["a😀b😀c.leading"], "ok": []}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣİstanbul"], "ok": []}
+{"fn": "parse", "args": ["straße{name} has {count} items"], "ok": []}
+{"fn": "parse", "args": ["ab﻿bom"], "ok": []}
+{"fn": "parse", "args": ["HELLOab"], "ok": []}
+{"fn": "parse", "args": ["ünïcödéa.b.c"], "ok": []}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣa"], "ok": []}
+{"fn": "parse", "args": ["straßeΣΊΣΥΦΟΣ"], "ok": []}
+{"fn": "parse", "args": ["ünïcödé:"], "ok": []}
+{"fn": "parse", "args": ["src/a/b.tsİstanbul"], "ok": []}
+{"fn": "parse", "args": ["😀hello world"], "ok": []}
+{"fn": "parse", "args": ["a.b.ca.b.c"], "ok": []}
+{"fn": "parse", "args": ["a..b﻿bom"], "ok": []}
+{"fn": "parse", "args": ["Hello Worlda😀b😀c"], "ok": []}
+{"fn": "parse", "args": ["a..b:"], "ok": []}
+{"fn": "parse", "args": ["hello😀"], "ok": []}
+{"fn": "parse", "args": ["hello worldtab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["a..bsrc/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["a.b.ctrailing."], "ok": []}
+{"fn": "parse", "args": ["éline1\nline2"], "ok": []}
+{"fn": "parse", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": []}
+{"fn": "parse", "args": ["straße﻿bom"], "ok": []}
+{"fn": "parse", "args": ["Hello World😀"], "ok": []}
+{"fn": "parse", "args": ["./x/**/*.jsonline1\nline2"], "ok": []}
+{"fn": "parse", "args": ["ns:key.pathé"], "ok": []}
+{"fn": "parse", "args": ["HELLOa:b:c"], "ok": []}
+{"fn": "parse", "args": ["helloünïcödé"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparatedİstanbul"], "ok": []}
+{"fn": "parse", "args": ["a:b:cstraße"], "ok": []}
+{"fn": "parse", "args": ["key_name-1ab"], "ok": []}
+{"fn": "parse", "args": ["trailing.HELLO"], "ok": []}
+{"fn": "parse", "args": ["hello﻿bom"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparatedtrailing."], "ok": []}
+{"fn": "parse", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": []}
+{"fn": "parse", "args": ["﻿bomHELLO"], "ok": []}
+{"fn": "parse", "args": ["line1\nline2emoji 👍🏽 mix"], "ok": []}
+{"fn": "parse", "args": [".leadinga😀b😀c"], "ok": []}
+{"fn": "parse", "args": ["ns:key.pathab"], "ok": []}
+{"fn": "parse", "args": ["  padded  ns:key.path"], "ok": []}
+{"fn": "parse", "args": ["  padded    padded  "], "ok": []}
+{"fn": "parse", "args": ["hellosrc/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["😀a..b"], "ok": []}
+{"fn": "parse", "args": ["straße./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["a:"], "ok": []}
+{"fn": "parse", "args": ["a..bab"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["a..bstraße"], "ok": []}
+{"fn": "parse", "args": ["éa.b.c"], "ok": []}
+{"fn": "parse", "args": ["a.b.ca..b"], "ok": []}
+{"fn": "parse", "args": ["straßens:key.path"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparateda"], "ok": []}
+{"fn": "parse", "args": [":hello world"], "ok": []}
+{"fn": "parse", "args": ["abchello"], "ok": []}
+{"fn": "parse", "args": ["a.b.ctab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["é﻿bom"], "ok": []}
+{"fn": "parse", "args": ["ns:key.path{name} has {count} items"], "ok": []}
+{"fn": "parse", "args": [".leadingabc"], "ok": []}
+{"fn": "parse", "args": ["İstanbulhello"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparateda.b.c"], "ok": []}
+{"fn": "parse", "args": ["ünïcödé./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["abtrailing."], "ok": []}
+{"fn": "parse", "args": ["ab./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["src/a/b.ts.leading"], "ok": []}
+{"fn": "parse", "args": ["abΣΊΣΥΦΟΣ"], "ok": []}
+{"fn": "parse", "args": ["Hello Worldns:key.path"], "ok": []}
+{"fn": "parse", "args": ["aab"], "ok": []}
+{"fn": "parse", "args": ["a:b:cΣΊΣΥΦΟΣ"], "ok": []}
+{"fn": "parse", "args": ["key_name-1key_name-1"], "ok": []}
+{"fn": "parse", "args": ["src/a/b.ts日本語のテキスト"], "ok": []}
+{"fn": "parse", "args": [":tab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["étab\tseparated"], "ok": []}
+{"fn": "parse", "args": ["helloİstanbul"], "ok": []}
+{"fn": "parse", "args": ["éab"], "ok": []}
+{"fn": "parse", "args": ["{name} has {count} itemsns:key.path"], "ok": []}
+{"fn": "parse", "args": ["ünïcödéa😀b😀c"], "ok": []}
+{"fn": "parse", "args": ["İstanbul./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": []}
+{"fn": "parse", "args": ["a..bHello World"], "ok": []}
+{"fn": "parse", "args": ["  padded  .leading"], "ok": []}
+{"fn": "parse", "args": ["Hello WorldHELLO"], "ok": []}
+{"fn": "parse", "args": ["line1\nline2a..b"], "ok": []}
+{"fn": "parse", "args": ["abstraße"], "ok": []}
+{"fn": "parse", "args": ["tab\tseparatedline1\nline2"], "ok": []}
+{"fn": "parse", "args": [":a.b.c"], "ok": []}
+{"fn": "parse", "args": ["abünïcödé"], "ok": []}
+{"fn": "parse", "args": ["a:b:c./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["aa😀b😀c"], "ok": []}
+{"fn": "parse", "args": ["hello worldsrc/a/b.ts"], "ok": []}
+{"fn": "parse", "args": ["hello worldHELLO"], "ok": []}
+{"fn": "parse", "args": ["ns:key.pathns:key.path"], "ok": []}
+{"fn": "parse", "args": ["trailing.:"], "ok": []}
+{"fn": "parse", "args": ["key_name-1Hello World"], "ok": []}
+{"fn": "parse", "args": ["a..bé"], "ok": []}
+{"fn": "parse", "args": [".leadingstraße"], "ok": []}
+{"fn": "parse", "args": ["abcİstanbul"], "ok": []}
+{"fn": "parse", "args": ["HELLO.leading"], "ok": []}
+{"fn": "parse", "args": ["hello world./x/**/*.json"], "ok": []}
+{"fn": "parse", "args": ["héllo wörld"], "ok": []}
+{"fn": "parse", "args": ["👍🏽 thumbs"], "ok": []}
+{"fn": "parse", "args": ["日本語"], "ok": []}
+{"fn": "parse", "args": ["ılık ırmak"], "ok": []}
+{"fn": "parse", "args": ["👨‍👩‍👧 family"], "ok": []}
+{"fn": "parse", "args": ["a b"], "ok": []}
+{"fn": "parse", "args": ["a😀b"], "ok": []}
+{"fn": "parse", "args": ["a²b x½ y①"], "ok": []}
+{"fn": "parse", "args": ["aⅠb Ⅻ"], "ok": []}
+{"fn": "parse", "args": ["a𐐀b 𝐀bc"], "ok": []}
+{"fn": "parse", "args": ["कि ٣٤"], "ok": []}
+{"fn": "parse", "args": ["Iı İi"], "ok": []}
+{"fn": "parse", "args": ["K K k"], "ok": []}
+{"fn": "parse", "args": ["ſ s S"], "ok": []}
+{"fn": "parse", "args": ["x‍y 👨‍👩‍👧"], "ok": []}
+{"fn": "parse", "args": ["a b c　d"], "ok": []}
+{"fn": "parse", "args": ["١٢٣ ٤٥"], "ok": []}
+{"fn": "parse", "args": ["𝟘𝟙 ²³"], "ok": []}
+{"fn": "parse", "args": ["snake_case foo-bar o'neil"], "ok": []}
+{"fn": "parse", "args": ["ǅungla Ǆ"], "ok": []}
+{"fn": "parse", "args": ["one\r\ntwo threefour"], "ok": []}
+{"fn": "parse", "args": ["café café"], "ok": []}
+{"fn": "parse", "args": ["ΣΑΣ σας ς"], "ok": []}
+{"fn": "validate", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "validate", "args": [[]], "ok": []}
+{"fn": "validate", "args": [["a", 1]], "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "hello"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "日本語のテキスト日本語のテキスト"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "😀"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": ""}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "trailing."}}]], "ok": ["line 1 [00:00.00]: empty text", "line 1 [00:00.00]: bad time -1.0", "line 3 [01:40.00]: time goes backwards"]}
+{"fn": "validate", "args": [{"a": "b"}], "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "a:b:c"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "HELLOsrc/a/b.ts"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a日本語のテキスト"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ":"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "straße"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": ""}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "trailing."}}]], "ok": ["line 1 [00:00.00]: empty text"]}
+{"fn": "validate", "args": [true], "error": "TypeError: 'bool' object is not iterable"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "a"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "ns:key.pathtrailing."}}]], "ok": ["line 2 [00:00.00]: bad time -2.5", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "é"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "hello"}}]], "ok": ["line 2 [00:00.50]: time goes backwards", "line 3 [00:00.00]: bad time -2.5", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "Hello World"}}]], "ok": ["line 2 [00:00.00]: bad time -1.0", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "ünïcödéemoji 👍🏽 mix"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5", "line 2 [00:01.00]: leading/trailing whitespace"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "straße"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "hello"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": ".leading"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "😀İstanbul"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "emoji 👍🏽 mix"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": ".leadingİstanbul"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "﻿bom"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "  padded  "}}]], "ok": ["line 1 [00:00.00]: leading/trailing whitespace"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "tab\tseparated"}}]], "ok": ["line 2 [00:00.00]: bad time -2.5", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "😀straße"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "emoji 👍🏽 mix"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "a"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "ab"}}]], "ok": ["line 2 [00:00.00]: bad time -1.0", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ""}}]], "ok": ["line 1 [00:00.00]: bad time -2.5", "line 2 [150119987579016:32.00]: empty text"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "a./x/**/*.json"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "line1\nline2"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "日本語のテキスト.leading"}}]], "ok": []}
+{"fn": "validate", "args": [{"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'time'"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "Hello World"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "./x/**/*.json"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "a"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "emoji 👍🏽 mix"}}]], "ok": ["line 3 [00:01.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "ab"}}]], "ok": ["line 2 [00:10.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "emoji 👍🏽 mix"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "hello"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "ünïcödéünïcödé"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "straße"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "straße"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [{}], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "日本語のテキストabc"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "a:b:c"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "a😀b😀c"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "a"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": 0.5, "text": ":a.b.c"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": ":"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "a..b"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "a"}}]], "ok": ["line 2 [00:02.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "ünïcödéİstanbul"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "a"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "﻿bom"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "hello"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a😀b😀cline1\nline2"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": ""}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "key_name-1"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [0], "error": "TypeError: 'int' object is not iterable"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "é"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "ab"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": ":"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5", "line 3 [16:40.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "😀"}}]], "ok": ["line 3 [01:40.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "Hello Worlda:b:c"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "Hello World"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": ".leading"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "emoji 👍🏽 mix"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "ünïcödé"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "ünïcödé"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "straßetab\tseparated"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "trailing."}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "﻿bom"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "é"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "日本語のテキスト"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a😀b😀c"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "ns:key.path"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "ab"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": ":"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": ".leading"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "src/a/b.ts"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": ""}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "a..b./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "ns:key.path"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "Hello World"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "é"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": ":"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "é"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "ünïcödé{name} has {count} items"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "é"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "HELLO"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "a..b"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "key_name-1./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "abc"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "abc"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "HELLO"}}]], "ok": ["line 2 [01:40.00]: time goes backwards", "line 3 [00:02.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "trailing."}}, {"$object": "Line", "attrs": {"time": 100.0, "text": "a:b:c"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "a..bHELLO"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "emoji 👍🏽 mixİstanbul"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [null], "error": "TypeError: 'NoneType' object is not iterable"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ":src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "Hello Worldé"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ":"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "hello"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "a..b"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "﻿bom"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "😀straße"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0", "line 3 [00:01.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "a:b:c"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "  padded  ünïcödé"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "key_name-1"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "Hello World"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "ns:key.path"}}]], "ok": ["line 2 [00:00.00]: bad time -1.0", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "a😀b😀c"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "a😀b😀c"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "src/a/b.ts"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "hello"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "{name} has {count} itemsHello World"}}, {"$object": "Line", "attrs": {"time": 100.0, "text": ""}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "a"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": ".leading"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "HELLO"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "﻿bom"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "İstanbula"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "a😀b😀c"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "./x/**/*.jsona.b.c"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "﻿bom"}}]], "ok": ["line 3 [00:00.00]: bad time -2.5", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "﻿bom"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "HELLOHello World"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0", "line 2 [00:00.00]: bad time -2.5", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "{name} has {count} items﻿bom"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ":"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": ":é"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 2147483648.0, "text": "日本語のテキスト"}}]], "ok": ["line 2 [00:10.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "HELLOstraße"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "é"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "😀"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "emoji 👍🏽 mix"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "ns:key.path"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "straße"}}]], "ok": ["line 2 [00:00.00]: bad time -2.5", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "src/a/b.tsemoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "tab\tseparated"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": ".leading"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "a😀b😀c"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "😀:"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": ""}}, {"$object": "Line", "attrs": {"time": 0.5, "text": "{name} has {count} itemstrailing."}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "İstanbul"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "straßeΣΊΣΥΦΟΣ"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "HELLO"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "line1\nline2"}}]], "ok": ["line 2 [00:02.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "a:b:ca"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "emoji 👍🏽 mix日本語のテキスト"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "src/a/b.ts"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "line1\nline2"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "hellohello"}}]], "ok": ["line 2 [16:40.00]: time goes backwards", "line 3 [00:00.00]: bad time -2.5", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "a😀b😀c"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "ns:key.path日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "😀"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "ünïcödé"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "aemoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "tab\tseparateda"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "ns:key.path"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "key_name-1"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "İstanbul"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "HELLOemoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "😀"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "﻿bom"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "straßeΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "😀"}}]], "ok": ["line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "a.b.cé"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "a😀b😀c"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "ns:key.path"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 42.0, "text": "trailing."}}, {"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ""}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "straße"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "﻿bom"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": "tab\tseparatedemoji 👍🏽 mix"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "abc"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "a"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "HELLO"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ""}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "é"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "é"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "İstanbul"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "tab\tseparated"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": ""}}]], "ok": ["line 1 [00:00.00]: bad time -1.0", "line 2 [00:03.00]: empty text"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 100.0, "text": "ΣΊΣΥΦΟΣ"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": "hello"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": ".leading"}}]], "ok": ["line 2 [00:00.00]: bad time -1.0", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "a:b:c"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "Hello Worldtrailing."}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "abc"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000.0, "text": "ünïcödé  padded  "}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": ""}}]], "ok": ["line 1 [16:40.00]: leading/trailing whitespace", "line 2 [16666:40.00]: empty text"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "key_name-1"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "ns:key.path"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "key_name-1"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "日本語のテキスト"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -2.5, "text": "straße﻿bom"}}, {"$object": "Line", "attrs": {"time": 0.0, "text": "straße"}}]], "ok": ["line 1 [00:00.00]: bad time -2.5"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "line1\nline2"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 3.0, "text": "ab"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "straßea"}}, {"$object": "Line", "attrs": {"time": 10.0, "text": ""}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "İstanbul"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "日本語のテキストline1\nline2"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "trailing."}}]], "ok": ["line 3 [00:00.00]: bad time -2.5", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 1000000.0, "text": "{name} has {count} items"}}, {"$object": "Line", "attrs": {"time": 3.0, "text": "hello world"}}, {"$object": "Line", "attrs": {"time": -1.0, "text": ".leading"}}]], "ok": ["line 2 [00:03.00]: time goes backwards", "line 3 [00:00.00]: bad time -1.0", "line 3 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "a..b"}}, {"$object": "Line", "attrs": {"time": -2.5, "text": "tab\tseparatedns:key.path"}}]], "error": "ValueError: timestamp is not finite: -inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2147483648.0, "text": "﻿bom"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "  padded  "}}, {"$object": "Line", "attrs": {"time": -2.5, "text": ""}}]], "ok": ["line 1 [150119987579016:32.00]: leading/trailing whitespace", "line 2 [00:00.00]: empty text", "line 2 [00:00.00]: bad time -2.5", "line 2 [00:00.00]: time goes backwards"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": "hello"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "Hello World"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "HELLOHello World"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": -1.0, "text": "😀"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "aemoji 👍🏽 mix"}}]], "ok": ["line 1 [00:00.00]: bad time -1.0"]}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "{name} has {count} items.leading"}}, {"$object": "Line", "attrs": {"time": 1000.0, "text": "aİstanbul"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "ünïcödé"}}, {"$object": "Line", "attrs": {"time": {"$num": "-Infinity"}, "text": "trailing.emoji 👍🏽 mix"}}, {"$object": "Line", "attrs": {"time": 2.0, "text": "a😀b😀c"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 2.0, "text": "日本語のテキスト./x/**/*.json"}}, {"$object": "Line", "attrs": {"time": {"$num": "Infinity"}, "text": "a..b"}}]], "error": "ValueError: timestamp is not finite: inf"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "abc"}}, {"$object": "Line", "attrs": {"time": {"$num": "-0"}, "text": "hello world{name} has {count} items"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 10.0, "text": "日本語のテキスト"}}, {"$object": "Line", "attrs": {"time": 42.0, "text": "a"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": "a.b.c"}}, {"$object": "Line", "attrs": {"time": 9007199254740992.0, "text": ""}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.5, "text": "src/a/b.ts"}}, {"$object": "Line", "attrs": {"time": 1000000.0, "text": "ns:key.path"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": 0.0, "text": "a"}}, {"$object": "Line", "attrs": {"time": 1.0, "text": "abc"}}]], "ok": []}
+{"fn": "validate", "args": [[{"$object": "Line", "attrs": {"time": {"$num": "NaN"}, "text": ".leading"}}]], "error": "ValueError: timestamp is not finite: nan"}
+{"fn": "format_timestamp", "args": [{"$float": "0.0"}], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [0.004], "ok": "[00:00.00]"}
+{"fn": "format_timestamp", "args": [0.005], "ok": "[00:00.01]"}
+{"fn": "format_timestamp", "args": [0.125], "ok": "[00:00.13]"}
+{"fn": "format_timestamp", "args": [0.625], "ok": "[00:00.63]"}
+{"fn": "format_timestamp", "args": [2.625], "ok": "[00:02.63]"}
+{"fn": "format_timestamp", "args": [10.125], "ok": "[00:10.13]"}
+{"fn": "format_timestamp", "args": [2.4], "ok": "[00:02.40]"}
+{"fn": "format_timestamp", "args": [3.44], "ok": "[00:03.44]"}
+{"fn": "format_timestamp", "args": [59.994], "ok": "[00:59.99]"}
+{"fn": "format_timestamp", "args": [59.995], "ok": "[01:00.00]"}
+{"fn": "format_timestamp", "args": [59.999], "ok": "[01:00.00]"}
+{"fn": "format_timestamp", "args": [{"$float": "60.0"}], "ok": "[01:00.00]"}
+{"fn": "format_timestamp", "args": [208.17], "ok": "[03:28.17]"}
+{"fn": "format_timestamp", "args": [236.8], "ok": "[03:56.80]"}
+{"fn": "format_timestamp", "args": [{"$float": "6005.0"}], "ok": "[100:05.00]"}
+{"fn": "format_timestamp", "args": [-0.06], "ok": "[00:00.00]"}
+{"fn": "parse_timestamp", "args": ["[00:02.40]"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[00:02.4]"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[00:02.400]"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[00:02:40]"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[03:28.17]x"], "ok": 208.17}
+{"fn": "parse_timestamp", "args": ["[100:05.00]"], "ok": {"$float": "6005.0"}}
+{"fn": "parse_timestamp", "args": ["[00:02]"], "ok": {"$float": "2.0"}}
+{"fn": "parse_timestamp", "args": ["no tag here"], "ok": null}
+{"fn": "parse", "args": ["[00:02.40]待って わかってよ\n[00:02.40]matte wakatte yo\n[00:03.44]何でもないから僕の歌を笑わないで\n[00:03.44]nandemonai kara boku no uta o warawanai de\n[00:06.40]空中散歩のSOS\n[00:06.40]kuuchuu sanpo no SOS\n[00:08.19]僕は僕は僕は\n[00:08.19]boku wa boku wa boku wa\n[00:25.91]今 灰に塗れてく\n[00:25.91]ima hai ni mamireteku\n[00:29.22]海の底 息を飲み干す夢を見た\n[00:29.22]umi no soko iki o nomihosu yume o mita\n[00:33.96]ただ 揺らぎの中 空を眺める\n[00:33.96]tada yuragi no naka sora o nagameru\n[00:39.15]僕の手を遮った\n[00:39.15]boku no te o saegitta\n[00:42.17]夢の跡が 君の嗚咽が\n[00:42.17]yume no ato ga kimi no oetsu ga\n[00:45.87]吐き出せない泡沫の庭の隅を\n[00:45.87]hakidasenai utakata no niwa no sumi o\n[00:49.95]光の泳ぐ空にさざめく\n[00:49.95]hikari no oyogu sora ni sazameku\n[00:53.87]文字の奥 波の狭間で\n[00:53.87]moji no oku nami no hazama de\n[00:57.13]君が遠のいただけ\n[00:57.13]kimi ga tounoita dake\n[00:59.90]「なんて」\n[00:59.90]「nante」\n[01:00.39]もっと縋ってよ 知ってしまうから\n[01:00.39]motto sugatte yo shitte shimau kara\n[01:02.40]僕の歌を笑わないで\n[01:02.40]boku no uta o warawanaide\n[01:04.33]海中列車に遠のいた\n[01:04.33]kaichuu ressha ni toonoita\n[01:06.13]涙なんて なんて\n[01:06.13]namida nante nante\n[01:08.12]取り去ってしまってよ\n[01:08.12]torisatte shimatte yo\n[01:09.42]行ってしまうなら\n[01:09.42]itte shimau nara\n[01:10.40]君はここに戻らないで\n[01:10.40]kimi wa koko ni modoranai de\n[01:12.37]空中散歩と四拍子\n[01:12.37]kuuchuu sanpo to yonbyoushi\n[01:14.14]僕は僕は僕は\n[01:14.14]boku wa boku wa boku wa\n[01:31.86]ただ藍に呑まれてく\n[01:31.86]tada ai ni nomareteku\n[01:35.11]空の底 灰の中で夢を描いた\n[01:35.11]sora no soko hai no naka de yume o egaita\n[01:39.88]今心の奥\n[01:39.88]ima kokoro no oku\n[01:42.64]消える光が君の背を掻き消した\n[01:42.64]kieru hikari ga kimi no se o kakikeshita\n[01:48.09]触れる跡が 夢の続きが\n[01:48.09]fureru ato ga yume no tsuzuki ga\n[01:51.91]始まらない 僕はまだ忘れないのに\n[01:51.91]hajimaranai boku wa mada wasurenai noni\n[01:55.88]光に届く 波に揺らめく 夜の奥\n[01:55.88]hikari ni todoku nami ni yurameku yoru no oku\n[02:00.85]僕の心に 君が手を振っただけ\n[02:00.85]boku no kokoro ni kimi ga te o futta dake\n[02:05.84]「なんて」\n[02:05.84]「nante」\n[02:06.34]そっと塞いでよもういらないから\n[02:06.34]sotto fusaide yo mou iranai kara\n[02:08.40]そんな嘘を歌わないで\n[02:08.40]sonna uso o utawanaide\n[02:10.35]信じてたって笑うような\n[02:10.35]shinjite tatte warau youna\n[02:12.19]ハッピーエンドなんて\n[02:12.19]happy end nante\n[02:14.13]逆らってしまってよこんな世界なら\n[02:14.13]sakaratte shimatte yo konna sekai nara\n[02:16.40]君はここで止まらないで\n[02:16.40]kimi wa koko de tomaranai de\n[02:18.35]泣いて笑ってよ一等星\n[02:18.35]naite waratte yo ittousei\n[02:20.19]愛は愛は愛は\n[02:20.19]ai wa ai wa ai wa\n[02:22.13]消えない君を描いた\n[02:22.13]kienai kimi o egaita\n[02:24.20]僕にもっと\n[02:24.20]boku ni motto\n[02:26.13]知らない人の吸った\n[02:26.13]shiranai hito no sutta\n[02:28.13]愛を\n[02:28.13]ai o\n[02:30.04]僕を殺しちゃった\n[02:30.04]boku o koroshichatta\n[02:32.17]期待の言葉とか\n[02:32.17]kitai no kotoba toka\n[02:35.12]聞こえないように笑ってんの\n[02:35.12]kikoenai you ni waratten no\n[02:54.31]もっと縋ってよ\n[02:54.31]motto sugatte yo\n[02:55.44]もういらないからさ\n[02:55.44]mou iranai kara sa\n[02:58.11]ねぇ\n[02:58.11]nee\n[03:02.43]そっと塞いでよ\n[03:02.43]sotto fusaide yo\n[03:03.41]僕らの曖昧な愛で\n[03:03.41]bokura no aimai na ai de\n[03:09.88]「なんて」\n[03:09.88]「nante」\n[03:10.42]待って わかってよ\n[03:10.42]matte wakatte yo\n[03:11.41]何でもないから 僕の夢を笑わないで\n[03:11.41]nandemonai kara boku no yume o warawanai de\n[03:14.44]海中列車に遠のいた\n[03:14.44]kaichuu ressha ni toonoita\n[03:16.14]涙なんて なんて\n[03:16.14]namida nante nante\n[03:18.12]消え去ってしまってよ\n[03:18.12]kiesatte shimatte yo\n[03:19.41]行ってしまうなら\n[03:19.41]itte shimau nara\n[03:20.43]僕はここで止まらないで\n[03:20.43]boku wa koko de tomaranai de\n[03:22.36]泣いて笑ってよSOS\n[03:22.36]naite waratte yo SOS\n[03:24.20]僕は 君は 僕は\n[03:24.20]boku wa kimi wa boku wa\n[03:26.33]最終列車と泣き止んだ\n[03:26.33]saishuu ressha to nakiyanda\n[03:28.17]あの空に溺れていく\n[03:28.17]ano sora ni oboreteiku"], "ok": [{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]}
+{"fn": "parse_timestamp", "args": ["[00:02.40]待って わかってよ"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[00:02.40]matte wakatte yo"], "ok": 2.4}
+{"fn": "parse_timestamp", "args": ["[00:03.44]何でもないから僕の歌を笑わないで"], "ok": 3.44}
+{"fn": "parse_timestamp", "args": ["[00:03.44]nandemonai kara boku no uta o warawanai de"], "ok": 3.44}
+{"fn": "parse_timestamp", "args": ["[00:06.40]空中散歩のSOS"], "ok": 6.4}
+{"fn": "parse_timestamp", "args": ["[00:06.40]kuuchuu sanpo no SOS"], "ok": 6.4}
+{"fn": "parse_timestamp", "args": ["[00:08.19]僕は僕は僕は"], "ok": 8.19}
+{"fn": "parse_timestamp", "args": ["[00:08.19]boku wa boku wa boku wa"], "ok": 8.19}
+{"fn": "parse_timestamp", "args": ["[00:25.91]今 灰に塗れてく"], "ok": 25.91}
+{"fn": "parse_timestamp", "args": ["[00:25.91]ima hai ni mamireteku"], "ok": 25.91}
+{"fn": "parse_timestamp", "args": ["[00:29.22]海の底 息を飲み干す夢を見た"], "ok": 29.22}
+{"fn": "parse_timestamp", "args": ["[00:29.22]umi no soko iki o nomihosu yume o mita"], "ok": 29.22}
+{"fn": "parse_timestamp", "args": ["[00:33.96]ただ 揺らぎの中 空を眺める"], "ok": 33.96}
+{"fn": "parse_timestamp", "args": ["[00:33.96]tada yuragi no naka sora o nagameru"], "ok": 33.96}
+{"fn": "parse_timestamp", "args": ["[00:39.15]僕の手を遮った"], "ok": 39.15}
+{"fn": "parse_timestamp", "args": ["[00:39.15]boku no te o saegitta"], "ok": 39.15}
+{"fn": "parse_timestamp", "args": ["[00:42.17]夢の跡が 君の嗚咽が"], "ok": 42.17}
+{"fn": "parse_timestamp", "args": ["[00:42.17]yume no ato ga kimi no oetsu ga"], "ok": 42.17}
+{"fn": "parse_timestamp", "args": ["[00:45.87]吐き出せない泡沫の庭の隅を"], "ok": 45.87}
+{"fn": "parse_timestamp", "args": ["[00:45.87]hakidasenai utakata no niwa no sumi o"], "ok": 45.87}
+{"fn": "parse_timestamp", "args": ["[00:49.95]光の泳ぐ空にさざめく"], "ok": 49.95}
+{"fn": "parse_timestamp", "args": ["[00:49.95]hikari no oyogu sora ni sazameku"], "ok": 49.95}
+{"fn": "parse_timestamp", "args": ["[00:53.87]文字の奥 波の狭間で"], "ok": 53.87}
+{"fn": "parse_timestamp", "args": ["[00:53.87]moji no oku nami no hazama de"], "ok": 53.87}
+{"fn": "parse_timestamp", "args": ["[00:57.13]君が遠のいただけ"], "ok": 57.13}
+{"fn": "parse_timestamp", "args": ["[00:57.13]kimi ga tounoita dake"], "ok": 57.13}
+{"fn": "parse_timestamp", "args": ["[00:59.90]「なんて」"], "ok": 59.9}
+{"fn": "parse_timestamp", "args": ["[00:59.90]「nante」"], "ok": 59.9}
+{"fn": "parse_timestamp", "args": ["[01:00.39]もっと縋ってよ 知ってしまうから"], "ok": 60.39}
+{"fn": "parse_timestamp", "args": ["[01:00.39]motto sugatte yo shitte shimau kara"], "ok": 60.39}
+{"fn": "parse_timestamp", "args": ["[01:02.40]僕の歌を笑わないで"], "ok": 62.4}
+{"fn": "parse_timestamp", "args": ["[01:02.40]boku no uta o warawanaide"], "ok": 62.4}
+{"fn": "parse_timestamp", "args": ["[01:04.33]海中列車に遠のいた"], "ok": 64.33}
+{"fn": "parse_timestamp", "args": ["[01:04.33]kaichuu ressha ni toonoita"], "ok": 64.33}
+{"fn": "parse_timestamp", "args": ["[01:06.13]涙なんて なんて"], "ok": 66.13}
+{"fn": "parse_timestamp", "args": ["[01:06.13]namida nante nante"], "ok": 66.13}
+{"fn": "parse_timestamp", "args": ["[01:08.12]取り去ってしまってよ"], "ok": 68.12}
+{"fn": "parse_timestamp", "args": ["[01:08.12]torisatte shimatte yo"], "ok": 68.12}
+{"fn": "parse_timestamp", "args": ["[01:09.42]行ってしまうなら"], "ok": 69.42}
+{"fn": "parse_timestamp", "args": ["[01:09.42]itte shimau nara"], "ok": 69.42}
+{"fn": "parse_timestamp", "args": ["[01:10.40]君はここに戻らないで"], "ok": 70.4}
+{"fn": "parse_timestamp", "args": ["[01:10.40]kimi wa koko ni modoranai de"], "ok": 70.4}
+{"fn": "parse_timestamp", "args": ["[01:12.37]空中散歩と四拍子"], "ok": 72.37}
+{"fn": "parse_timestamp", "args": ["[01:12.37]kuuchuu sanpo to yonbyoushi"], "ok": 72.37}
+{"fn": "parse_timestamp", "args": ["[01:14.14]僕は僕は僕は"], "ok": 74.14}
+{"fn": "parse_timestamp", "args": ["[01:14.14]boku wa boku wa boku wa"], "ok": 74.14}
+{"fn": "parse_timestamp", "args": ["[01:31.86]ただ藍に呑まれてく"], "ok": 91.86}
+{"fn": "parse_timestamp", "args": ["[01:31.86]tada ai ni nomareteku"], "ok": 91.86}
+{"fn": "parse_timestamp", "args": ["[01:35.11]空の底 灰の中で夢を描いた"], "ok": 95.11}
+{"fn": "parse_timestamp", "args": ["[01:35.11]sora no soko hai no naka de yume o egaita"], "ok": 95.11}
+{"fn": "parse_timestamp", "args": ["[01:39.88]今心の奥"], "ok": 99.88}
+{"fn": "parse_timestamp", "args": ["[01:39.88]ima kokoro no oku"], "ok": 99.88}
+{"fn": "parse_timestamp", "args": ["[01:42.64]消える光が君の背を掻き消した"], "ok": 102.64}
+{"fn": "parse_timestamp", "args": ["[01:42.64]kieru hikari ga kimi no se o kakikeshita"], "ok": 102.64}
+{"fn": "parse_timestamp", "args": ["[01:48.09]触れる跡が 夢の続きが"], "ok": 108.09}
+{"fn": "parse_timestamp", "args": ["[01:48.09]fureru ato ga yume no tsuzuki ga"], "ok": 108.09}
+{"fn": "parse_timestamp", "args": ["[01:51.91]始まらない 僕はまだ忘れないのに"], "ok": 111.91}
+{"fn": "parse_timestamp", "args": ["[01:51.91]hajimaranai boku wa mada wasurenai noni"], "ok": 111.91}
+{"fn": "parse_timestamp", "args": ["[01:55.88]光に届く 波に揺らめく 夜の奥"], "ok": 115.88}
+{"fn": "parse_timestamp", "args": ["[01:55.88]hikari ni todoku nami ni yurameku yoru no oku"], "ok": 115.88}
+{"fn": "parse_timestamp", "args": ["[02:00.85]僕の心に 君が手を振っただけ"], "ok": 120.85}
+{"fn": "parse_timestamp", "args": ["[02:00.85]boku no kokoro ni kimi ga te o futta dake"], "ok": 120.85}
+{"fn": "parse_timestamp", "args": ["[02:05.84]「なんて」"], "ok": 125.84}
+{"fn": "parse_timestamp", "args": ["[02:05.84]「nante」"], "ok": 125.84}
+{"fn": "parse_timestamp", "args": ["[02:06.34]そっと塞いでよもういらないから"], "ok": 126.34}
+{"fn": "parse_timestamp", "args": ["[02:06.34]sotto fusaide yo mou iranai kara"], "ok": 126.34}
+{"fn": "parse_timestamp", "args": ["[02:08.40]そんな嘘を歌わないで"], "ok": 128.4}
+{"fn": "parse_timestamp", "args": ["[02:08.40]sonna uso o utawanaide"], "ok": 128.4}
+{"fn": "parse_timestamp", "args": ["[02:10.35]信じてたって笑うような"], "ok": 130.35}
+{"fn": "parse_timestamp", "args": ["[02:10.35]shinjite tatte warau youna"], "ok": 130.35}
+{"fn": "parse_timestamp", "args": ["[02:12.19]ハッピーエンドなんて"], "ok": 132.19}
+{"fn": "parse_timestamp", "args": ["[02:12.19]happy end nante"], "ok": 132.19}
+{"fn": "parse_timestamp", "args": ["[02:14.13]逆らってしまってよこんな世界なら"], "ok": 134.13}
+{"fn": "parse_timestamp", "args": ["[02:14.13]sakaratte shimatte yo konna sekai nara"], "ok": 134.13}
+{"fn": "parse_timestamp", "args": ["[02:16.40]君はここで止まらないで"], "ok": 136.4}
+{"fn": "parse_timestamp", "args": ["[02:16.40]kimi wa koko de tomaranai de"], "ok": 136.4}
+{"fn": "parse_timestamp", "args": ["[02:18.35]泣いて笑ってよ一等星"], "ok": 138.35}
+{"fn": "parse_timestamp", "args": ["[02:18.35]naite waratte yo ittousei"], "ok": 138.35}
+{"fn": "parse_timestamp", "args": ["[02:20.19]愛は愛は愛は"], "ok": 140.19}
+{"fn": "parse_timestamp", "args": ["[02:20.19]ai wa ai wa ai wa"], "ok": 140.19}
+{"fn": "parse_timestamp", "args": ["[02:22.13]消えない君を描いた"], "ok": 142.13}
+{"fn": "parse_timestamp", "args": ["[02:22.13]kienai kimi o egaita"], "ok": 142.13}
+{"fn": "parse_timestamp", "args": ["[02:24.20]僕にもっと"], "ok": 144.2}
+{"fn": "parse_timestamp", "args": ["[02:24.20]boku ni motto"], "ok": 144.2}
+{"fn": "parse_timestamp", "args": ["[02:26.13]知らない人の吸った"], "ok": 146.13}
+{"fn": "parse_timestamp", "args": ["[02:26.13]shiranai hito no sutta"], "ok": 146.13}
+{"fn": "parse_timestamp", "args": ["[02:28.13]愛を"], "ok": 148.13}
+{"fn": "parse_timestamp", "args": ["[02:28.13]ai o"], "ok": 148.13}
+{"fn": "parse_timestamp", "args": ["[02:30.04]僕を殺しちゃった"], "ok": 150.04}
+{"fn": "parse_timestamp", "args": ["[02:30.04]boku o koroshichatta"], "ok": 150.04}
+{"fn": "parse_timestamp", "args": ["[02:32.17]期待の言葉とか"], "ok": 152.17}
+{"fn": "parse_timestamp", "args": ["[02:32.17]kitai no kotoba toka"], "ok": 152.17}
+{"fn": "parse_timestamp", "args": ["[02:35.12]聞こえないように笑ってんの"], "ok": 155.12}
+{"fn": "parse_timestamp", "args": ["[02:35.12]kikoenai you ni waratten no"], "ok": 155.12}
+{"fn": "parse_timestamp", "args": ["[02:54.31]もっと縋ってよ"], "ok": 174.31}
+{"fn": "parse_timestamp", "args": ["[02:54.31]motto sugatte yo"], "ok": 174.31}
+{"fn": "parse_timestamp", "args": ["[02:55.44]もういらないからさ"], "ok": 175.44}
+{"fn": "parse_timestamp", "args": ["[02:55.44]mou iranai kara sa"], "ok": 175.44}
+{"fn": "parse_timestamp", "args": ["[02:58.11]ねぇ"], "ok": 178.11}
+{"fn": "parse_timestamp", "args": ["[02:58.11]nee"], "ok": 178.11}
+{"fn": "parse_timestamp", "args": ["[03:02.43]そっと塞いでよ"], "ok": 182.43}
+{"fn": "parse_timestamp", "args": ["[03:02.43]sotto fusaide yo"], "ok": 182.43}
+{"fn": "parse_timestamp", "args": ["[03:03.41]僕らの曖昧な愛で"], "ok": 183.41}
+{"fn": "parse_timestamp", "args": ["[03:03.41]bokura no aimai na ai de"], "ok": 183.41}
+{"fn": "parse_timestamp", "args": ["[03:09.88]「なんて」"], "ok": 189.88}
+{"fn": "parse_timestamp", "args": ["[03:09.88]「nante」"], "ok": 189.88}
+{"fn": "parse_timestamp", "args": ["[03:10.42]待って わかってよ"], "ok": 190.42}
+{"fn": "parse_timestamp", "args": ["[03:10.42]matte wakatte yo"], "ok": 190.42}
+{"fn": "parse_timestamp", "args": ["[03:11.41]何でもないから 僕の夢を笑わないで"], "ok": 191.41}
+{"fn": "parse_timestamp", "args": ["[03:11.41]nandemonai kara boku no yume o warawanai de"], "ok": 191.41}
+{"fn": "parse_timestamp", "args": ["[03:14.44]海中列車に遠のいた"], "ok": 194.44}
+{"fn": "parse_timestamp", "args": ["[03:14.44]kaichuu ressha ni toonoita"], "ok": 194.44}
+{"fn": "parse_timestamp", "args": ["[03:16.14]涙なんて なんて"], "ok": 196.14}
+{"fn": "parse_timestamp", "args": ["[03:16.14]namida nante nante"], "ok": 196.14}
+{"fn": "parse_timestamp", "args": ["[03:18.12]消え去ってしまってよ"], "ok": 198.12}
+{"fn": "parse_timestamp", "args": ["[03:18.12]kiesatte shimatte yo"], "ok": 198.12}
+{"fn": "parse_timestamp", "args": ["[03:19.41]行ってしまうなら"], "ok": 199.41}
+{"fn": "parse_timestamp", "args": ["[03:19.41]itte shimau nara"], "ok": 199.41}
+{"fn": "parse_timestamp", "args": ["[03:20.43]僕はここで止まらないで"], "ok": 200.43}
+{"fn": "parse_timestamp", "args": ["[03:20.43]boku wa koko de tomaranai de"], "ok": 200.43}
+{"fn": "parse_timestamp", "args": ["[03:22.36]泣いて笑ってよSOS"], "ok": 202.36}
+{"fn": "parse_timestamp", "args": ["[03:22.36]naite waratte yo SOS"], "ok": 202.36}
+{"fn": "parse_timestamp", "args": ["[03:24.20]僕は 君は 僕は"], "ok": 204.2}
+{"fn": "parse_timestamp", "args": ["[03:24.20]boku wa kimi wa boku wa"], "ok": 204.2}
+{"fn": "parse_timestamp", "args": ["[03:26.33]最終列車と泣き止んだ"], "ok": 206.33}
+{"fn": "parse_timestamp", "args": ["[03:26.33]saishuu ressha to nakiyanda"], "ok": 206.33}
+{"fn": "parse_timestamp", "args": ["[03:28.17]あの空に溺れていく"], "ok": 208.17}
+{"fn": "parse_timestamp", "args": ["[03:28.17]ano sora ni oboreteiku"], "ok": 208.17}
+{"fn": "compose", "args": [[{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]], "error": "AttributeError: 'dict' object has no attribute 'time'"}
+{"fn": "format_timestamp", "args": [6.4], "ok": "[00:06.40]"}
+{"fn": "format_timestamp", "args": [8.19], "ok": "[00:08.19]"}
+{"fn": "format_timestamp", "args": [25.91], "ok": "[00:25.91]"}
+{"fn": "format_timestamp", "args": [29.22], "ok": "[00:29.22]"}
+{"fn": "format_timestamp", "args": [33.96], "ok": "[00:33.96]"}
+{"fn": "format_timestamp", "args": [39.15], "ok": "[00:39.15]"}
+{"fn": "format_timestamp", "args": [42.17], "ok": "[00:42.17]"}
+{"fn": "format_timestamp", "args": [45.87], "ok": "[00:45.87]"}
+{"fn": "format_timestamp", "args": [49.95], "ok": "[00:49.95]"}
+{"fn": "format_timestamp", "args": [53.87], "ok": "[00:53.87]"}
+{"fn": "format_timestamp", "args": [57.13], "ok": "[00:57.13]"}
+{"fn": "format_timestamp", "args": [59.9], "ok": "[00:59.90]"}
+{"fn": "format_timestamp", "args": [60.39], "ok": "[01:00.39]"}
+{"fn": "format_timestamp", "args": [62.4], "ok": "[01:02.40]"}
+{"fn": "format_timestamp", "args": [64.33], "ok": "[01:04.33]"}
+{"fn": "format_timestamp", "args": [66.13], "ok": "[01:06.13]"}
+{"fn": "format_timestamp", "args": [68.12], "ok": "[01:08.12]"}
+{"fn": "format_timestamp", "args": [69.42], "ok": "[01:09.42]"}
+{"fn": "format_timestamp", "args": [70.4], "ok": "[01:10.40]"}
+{"fn": "format_timestamp", "args": [72.37], "ok": "[01:12.37]"}
+{"fn": "format_timestamp", "args": [74.14], "ok": "[01:14.14]"}
+{"fn": "format_timestamp", "args": [91.86], "ok": "[01:31.86]"}
+{"fn": "format_timestamp", "args": [95.11], "ok": "[01:35.11]"}
+{"fn": "format_timestamp", "args": [99.88], "ok": "[01:39.88]"}
+{"fn": "format_timestamp", "args": [102.64], "ok": "[01:42.64]"}
+{"fn": "format_timestamp", "args": [108.09], "ok": "[01:48.09]"}
+{"fn": "format_timestamp", "args": [111.91], "ok": "[01:51.91]"}
+{"fn": "format_timestamp", "args": [115.88], "ok": "[01:55.88]"}
+{"fn": "format_timestamp", "args": [120.85], "ok": "[02:00.85]"}
+{"fn": "format_timestamp", "args": [125.84], "ok": "[02:05.84]"}
+{"fn": "format_timestamp", "args": [126.34], "ok": "[02:06.34]"}
+{"fn": "format_timestamp", "args": [128.4], "ok": "[02:08.40]"}
+{"fn": "format_timestamp", "args": [130.35], "ok": "[02:10.35]"}
+{"fn": "format_timestamp", "args": [132.19], "ok": "[02:12.19]"}
+{"fn": "format_timestamp", "args": [134.13], "ok": "[02:14.13]"}
+{"fn": "format_timestamp", "args": [136.4], "ok": "[02:16.40]"}
+{"fn": "format_timestamp", "args": [138.35], "ok": "[02:18.35]"}
+{"fn": "format_timestamp", "args": [140.19], "ok": "[02:20.19]"}
+{"fn": "format_timestamp", "args": [142.13], "ok": "[02:22.13]"}
+{"fn": "format_timestamp", "args": [144.2], "ok": "[02:24.20]"}
+{"fn": "format_timestamp", "args": [146.13], "ok": "[02:26.13]"}
+{"fn": "format_timestamp", "args": [148.13], "ok": "[02:28.13]"}
+{"fn": "format_timestamp", "args": [150.04], "ok": "[02:30.04]"}
+{"fn": "format_timestamp", "args": [152.17], "ok": "[02:32.17]"}
+{"fn": "format_timestamp", "args": [155.12], "ok": "[02:35.12]"}
+{"fn": "format_timestamp", "args": [174.31], "ok": "[02:54.31]"}
+{"fn": "format_timestamp", "args": [175.44], "ok": "[02:55.44]"}
+{"fn": "format_timestamp", "args": [178.11], "ok": "[02:58.11]"}
+{"fn": "format_timestamp", "args": [182.43], "ok": "[03:02.43]"}
+{"fn": "format_timestamp", "args": [183.41], "ok": "[03:03.41]"}
+{"fn": "format_timestamp", "args": [189.88], "ok": "[03:09.88]"}
+{"fn": "format_timestamp", "args": [190.42], "ok": "[03:10.42]"}
+{"fn": "format_timestamp", "args": [191.41], "ok": "[03:11.41]"}
+{"fn": "format_timestamp", "args": [194.44], "ok": "[03:14.44]"}
+{"fn": "format_timestamp", "args": [196.14], "ok": "[03:16.14]"}
+{"fn": "format_timestamp", "args": [198.12], "ok": "[03:18.12]"}
+{"fn": "format_timestamp", "args": [199.41], "ok": "[03:19.41]"}
+{"fn": "format_timestamp", "args": [200.43], "ok": "[03:20.43]"}
+{"fn": "format_timestamp", "args": [202.36], "ok": "[03:22.36]"}
+{"fn": "format_timestamp", "args": [204.2], "ok": "[03:24.20]"}
+{"fn": "format_timestamp", "args": [206.33], "ok": "[03:26.33]"}
+{"fn": "parse", "args": ["[ti:Song]\n[ar:Someone]\n\n[00:01.00][00:05.50]same text\n[00:09.00]last\n"], "ok": [{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]}
+{"fn": "parse_timestamp", "args": ["[00:01.00][00:05.50]same text"], "ok": {"$float": "1.0"}}
+{"fn": "parse_timestamp", "args": ["[00:05.50]same text"], "ok": 5.5}
+{"fn": "parse_timestamp", "args": ["[00:09.00]last"], "ok": {"$float": "9.0"}}
+{"fn": "parse", "args": ["plain words\n[00:03.00]\n"], "ok": [{"$repr": "Line"}]}
+{"fn": "parse_timestamp", "args": ["[00:03.00]"], "ok": {"$float": "3.0"}}
+{"fn": "parse", "args": ["[00:01.00]a\r\n[00:02.00]b\r\n"], "ok": [{"$repr": "Line"}, {"$repr": "Line"}]}
+{"fn": "parse_timestamp", "args": ["[00:01.00]a"], "ok": {"$float": "1.0"}}
+{"fn": "parse_timestamp", "args": ["[00:02.00]b"], "ok": {"$float": "2.0"}}
+{"fn": "validate", "args": [[{"$repr": "Line"}, {"$repr": "Line"}, {"$repr": "Line"}]], "error": "AttributeError: 'dict' object has no attribute 'time'"}
+{"fn": "format_timestamp", "args": [{"$float": "1.0"}], "ok": "[00:01.00]"}
+{"fn": "format_timestamp", "args": [{"$float": "3.0"}], "ok": "[00:03.00]"}
+{"fn": "format_timestamp", "args": [{"$float": "2.0"}], "ok": "[00:02.00]"}

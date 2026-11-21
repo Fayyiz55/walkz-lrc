@@ -1,0 +1,167 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/lrc.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "lrc-rs",
+  "exports": [
+    {
+      "name": "format_timestamp",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 60,
+      "params": [
+        {
+          "name": "seconds",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_timestamp",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 67,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "compose",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "lines",
+          "ts_type": "Line[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "trailing_newline",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 92,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Line[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "read",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Line[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "write",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 128,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lines",
+          "ts_type": "Line[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "trailing_newline",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Path",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "lines",
+          "ts_type": "Line[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Line",
+      "file": "src/stt2lrc/lrc.py",
+      "line": 45,
+      "reason": "class: decorated with `@dataclass`, public class attribute `text`, public class attribute `time`"
+    }
+  ]
+}
