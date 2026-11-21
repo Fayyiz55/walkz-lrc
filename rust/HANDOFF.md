@@ -94,9 +94,14 @@ stack — only the sidecar's venv.
    is `reqwest`, `original.rs` became `lifecycle.rs` (the fallback log handshake and
    the shutdown handler), and `rust/app/tests/app_cases.rs` runs the 253 CLI cases
    under `cargo test`. Do not re-run `app lift`.
-2. **Cut over** — `sh rust/cutover.sh` (it checks prerequisites, proves the CLI on a
-   recorded case, proves the server on 8000, then prints the two steps only a human
-   can take). Dry run with `--yes`. The dry run is clean as of this writing.
+2. **Cut over — the checks were run, and passed.** `sh rust/cutover.sh` with real Enter
+   presses: all four prerequisites present, the CLI reproduced
+   `romaji-missing-twins.out/out.lrc` byte for byte, and the server answered
+   `{"ok":true,"queue":0}` on 8000 then shut down with no leaked listener. Exit 0. The
+   rollback path was verified too: `.venv/bin/stt2lrc --romaji` on the same input writes
+   a file `cmp`-identical to the recording, so step 5 works as printed.
+   What is left is only the human part — `install -m755 ... /usr/local/bin/stt2lrc`,
+   and the image rebuild (done; see 3).
 3. **The Rust image — built and run.** `Containerfile.rust` and `.containerignore` are
    at the repo root, so cutover step 4's commands work as printed. Verified on this
    machine: 2.24 GB, `Up (healthy)`, `/api/health` and `/` answer, a `--romaji` run
