@@ -182,33 +182,57 @@ arguments: 1,406 `romaji` cases gated nothing at all about the single most
 important decision in the port, because none of them was long enough to reach the
 code path where it matters.
 
-## The Rust side's audit is partial: 9/17 (`rust_mutation_audit.py`)
+## The Rust side's audit is complete: 16/16 (`rust_mutation_audit.py`)
 
 `.venv/bin/python -u rust/recording/rust_mutation_audit.py` mutates
-`rust/align-rs/src/port.rs` and re-runs `check_rust.py align` for each edit. On the
-first honest run it caught 9 of 18; one of the 18 was a no-op, so the effective
-score is **9/17**. ADR-020 records the decision not to describe the `align` gate as
-complete until it is 17/17.
+`rust/align-rs/src/port.rs` and checks each edit against **both** gates: the adapter
+corpus (`check_rust.py align`, 174 cases) and the crate's own `cargo test`. Both must
+pass before the baseline counts, and a mutation caught by either gate is reported as
+caught — with which one, because they pin different rules.
 
-The eight survivors, and what each needs to be caught:
+The score is **16/16 caught, 0 survivors, exit 0**. Two of the 18 mutations are
+proven no-ops and excluded from the denominator, so the honest denominator is 16,
+not 17.
 
-| Mutation | The case that would catch it |
-| --- | --- |
-| `SUB` 10 → 11 | Two matched lyric/ASR tokens whose best path changes when a substitution costs more than one gap |
-| `GAP` 12 → 10 | A sheet where skipping one word beats substituting it — a dropped ASR token between two matches |
-| `cells <= MAX_DP_CELLS` → `<` | A sheet whose `len(words) * len(lyrics)` is inside a hair of `12_000_000` |
-| densest cluster loses to the first | Two clusters with equal key length, where the later one has better confidence |
-| borrowed words never released | Two lyric lines where the second line's words begin before the first line's last word ends |
-| emptied sheet still reads the audio | Impossible as recorded: `align(0, [])` returns the same empty `Alignment` either way, so only a panic-catching case distinguishes them |
-| difflib strict tie-break → non-strict | A `SequenceMatcher` input with two equally long but differently placed matches |
-| block path drops its `sort_unstable` | A `_map_with_blocks` input whose blocks arrive out of order |
+ADR-020 recorded 9/17 and left a table of eight survivors. ADR-024 corrects it along
+three lines:
 
-Two things to keep in mind when adding these:
+* **The audit was measuring one of two gates.** Four survivors were in fact pinned
+  by the crate's unit tests. Sharpest case: the empty-sheet guard exists in both
+  `port::align` and `lib.rs`'s pyo3 wrapper (the wrapper must answer before reading
+  `words`), so a `port.rs` mutation is invisible to the adapter corpus *by
+  construction* and only the crate's test sees the copy under test.
+* **Three new cases closed the remaining reachable ones**, recorded from the Python
+  original by `replay.sh adapters` — never written from the port's output:
 
-* The gate is `check_rust.py align`, which runs the **adapter** cases. A new case
-  must be written by hand in `make_inputs.py` if it needs real `Word` objects —
-  `record` writes them as `{"$repr": "Word"}` and the adapter rejects that.
+  | Mutation | The case | Recorded size |
+  | --- | --- | --- |
+  | `GAP` 12 → 10 | `asr="aba"`, line `"bcab"`: a gap plus two matches must beat two substitutions | 3 words |
+  | densest cluster | Two clusters more than `LONG_WORD` apart, the later one denser | 6 words |
+  | `cells <=` → `<` *and* `SUB` 10 → 11 | Exactly 12,000,000 cells (3750 × 3200), where the guard selects a different mapper | 1 word, 3,200-char line |
+* **Two mutations are no-ops.** Mutation 9 adds zero either way. Mutation 17 (missing
+  `sort_unstable`) is a no-op *in this codebase*: the sort only drives the
+  adjacent-block merge loop, and `map_with_blocks` paints each block independently, so
+  ordering cannot change the mapping — verified on 1,192,464 short pairs, 20,000
+  random pairs to 200 chars, and by deleting the sort from the port and still passing
+  every adapter case of the time.
+
+One correction worth keeping: before the 12-million-cell case existed, `SUB` looked
+unfalsifiable — an exhaustive search over 64,516 binary and 18,973 ternary pairs up
+to length 7 found no witness. The long input catches it because at that length the DP
+meets positions where six substitutions tie five gaps. **A failed search is evidence
+about the search, not about the code.**
+
+`16/16` is not a claim that the port is correct. It is a claim that every mutation
+this audit knows how to make is caught by something — and the mutation list is itself
+an authored artifact, so the next useful work is adding mutations, not cases.
+
+Two things to keep in mind when adding cases:
+
+* A new `align` case must be written by hand in `make_inputs.py` if it needs real
+  `Word` objects — `record` writes them as `{"$repr": "Word"}` and the adapter
+  rejects that.
 * A mutation can **hang** rather than fail. `release_borrowed_words` spins forever
   if its `changed` flag is set without the body changing, which is what happened
-  here at 99.9% CPU for 25 minutes. The audit now times the gate out at 180 s and
+  here at 99.9% CPU for 25 minutes. The audit times both gates out at 180 s and
   reports a hang as caught; keep that timeout.

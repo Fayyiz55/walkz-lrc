@@ -5,9 +5,11 @@ checks that replaying catches it. That is half the claim. The other half is that
 Rust port fails the gate, and a port can be wrong in ways the original never was — a
 tie-break flipped, a guard off by one, a rounding rule guessed.
 
-So this mutates `rust/align-rs/src/port.rs`, rebuilds, and runs the real gate
-(`check_rust.py`, the 171 adapter cases that compare *values* rather than `$repr`). Every
-mutation must be caught. A mutation that survives marks a rule the gate does not pin.
+So this mutates `rust/align-rs/src/port.rs`, rebuilds, and runs **both** gates: the
+adapter corpus (`check_rust.py`, the cases that compare *values* rather than `$repr`) and
+the crate's own `cargo test`. Every mutation must be caught by one of them; a mutation
+neither catches marks a rule the crate does not pin. Two entries are proven no-ops and
+report as such instead of counting against the score (see `NO_OPS`).
 
 Run it with the dev venv, which has numpy and fugashi:
 
@@ -40,7 +42,19 @@ VENV_BIN = REPO / ".venv" / "bin"
 # The mutations that are no-ops: they cannot be caught by any recording, so they are
 # reported as no-ops rather than as survivors, and the score is over the rest. Kept in
 # the list so the measurement stays visible.
-NO_OPS: set[str] = {"confidence is rounded half away from zero"}
+#
+# * "confidence is rounded half away from zero" edits both arms with `+ 0.0` and adds
+#   zero regardless of sign, so it is the identity function.
+# * "the block path ignores the sentinel ordering (no sort)" is the identity *in this
+#   codebase*: `found` is sorted only to drive the adjacent-block merge loop, and
+#   `map_with_blocks` paints every `(a, b, size)` into `mapping` independently, so the
+#   order of `found` cannot change the result. Verified two ways: 1,192,464 short pairs
+#   and 20,000 random pairs up to 200 chars produced identical mappings unsorted, and
+#   removing the sort from the Rust port still passed every adapter case of the time.
+NO_OPS: set[str] = {
+    "confidence is rounded half away from zero",
+    "the block path ignores the sentinel ordering (no sort)",
+}
 
 # (label, old source, new source). Each must change at least one recorded case.
 MUTATIONS: list[tuple[str, str, str]] = [
@@ -184,6 +198,30 @@ def gate(timeout: float = GATE_TIMEOUT) -> tuple[bool, str]:
     return result.returncode == 0, (result.stdout + result.stderr).strip().splitlines()[-1:]
 
 
+def crate_tests(timeout: float = GATE_TIMEOUT) -> bool:
+    """Run the crate's own `cargo test`. True when it passes.
+
+    The adapter gate is not the only gate on this crate. Its unit tests pin rules
+    that no recording can reach -- the empty-sheet guard, which `lib.rs` checks
+    again before calling the port, and difflib's tie-break between two mappers
+    whose outputs the recordings happen not to distinguish. Measuring only the
+    adapter gate therefore reports a survivor where the rule is in fact pinned,
+    just by a different gate. Both are run so the number describes the crate.
+    """
+    try:
+        result = subprocess.run(
+            ["cargo", "test", "--quiet"],
+            cwd=CRATE,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    return result.returncode == 0
+
+
 def main() -> int:
     original = PORT.read_text("utf-8")
     backup = PORT.with_suffix(".rs.bak")
@@ -197,7 +235,10 @@ def main() -> int:
     if not passed:
         print(f"the unmutated port fails its own gate: {tail}")
         return 99
-    print("baseline passes\n")
+    if not crate_tests():
+        print("the unmutated port fails its own `cargo test`; fix that first")
+        return 99
+    print("baseline passes (adapter gate + crate tests)\n")
 
     survived = 0
     try:
@@ -217,8 +258,13 @@ def main() -> int:
             if passed:
                 if label in NO_OPS:
                     print(f"NO-OP   {index:>2}. {label}   (cannot be caught; not scored)")
+                elif not crate_tests():
+                    print(
+                        f"caught  {index:>2}. {label}"
+                        "   (the adapter gate misses it; a crate unit test pins it)"
+                    )
                 else:
-                    print(f"MISSED  {index:>2}. {label}   <- the gate does not pin this")
+                    print(f"MISSED  {index:>2}. {label}   <- neither gate pins this")
                     survived += 1
             elif tail and "did not finish" in tail[0]:
                 # A mutation that hangs the gate has changed behaviour; the port no

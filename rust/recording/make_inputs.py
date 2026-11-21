@@ -197,6 +197,48 @@ ALIGN = [
     ),
     # empty lyric list: an empty Alignment, no error
     ([word("a", 1.0, 1.2)], [], {"lead_in": 0.0}),
+    # ADR-024: a sheet where skipping a word beats substituting it. `asr` folds to
+    # "aba" and the line to "bcab", so the DP must choose one gap plus two matches
+    # over two substitutions; at GAP=10 the mapping flips and the line stops
+    # anchoring at all. This is the only input found that pins `GAP` (mutation 2):
+    # exhaustive search over 18,973 short string pairs found no witness for `SUB`.
+    (
+        [word("a", 0.0, 0.2), word("b", 0.3, 0.5), word("a", 0.6, 0.8)],
+        ["bcab"],
+        {"lead_in": 0.0, "min_confidence": 0.0, "min_coverage": 0.0},
+    ),
+    # ADR-024: exactly `MAX_DP_CELLS` cells (3750 * 3200 == 12,000,000), which is
+    # where `cells <= MAX_DP_CELLS` and `cells < MAX_DP_CELLS` disagree about the
+    # mapper. The two mappers return different mappings on this input, so the
+    # reported coverage differs (0.6553 with the DP, 0.2188 with blocks) even
+    # though the line still anchors. Generated once with `random.seed(5)` over
+    # "ab"; inlined so the case is reproducible without the script.
+    (
+        [
+            word(
+                "bbabaaaabbabaaaabbabaaabaaaaaaaabbaaaabbabbaababbababbbbbabbaababbabbbabaaaaabbbbbabbabaabbabbabbbaaabbaaabaabbbbaaabbaaabaabbaabbababbbbbbbbaababbaabbbababbbbbbbaabbbbbbbbbbbbabbbaaabbbababbbaaabaaaabaaaaababaabbbbaaababbbbabababbbbabbbbaabbaaababababbbbabbbbbabbbbbabbbbabaababaababbabaabbabbbbaaabbbbabbbaaabbaaabbbbbbabbababbbbaabbbabaaabaaabbabbaaaaaabbaaabaaaaababaabaababbbbbaabababaabbaabbbaaabaaaababbbbaabaabaaabaabbabbbbbabbbbaaabaaaaaaaabbbabbbbbbbaaaaabbbabababaababbbaabbaabbbaaaaaaabbbabbbabaaaaabbababbaaabaaababaaabbaabbbbaaaabaaabaaaaaabbbbbaabbaaabbabbbaaabaabababaaabbaabbbabaabaaabbabababaabbbbaaaaaaabbbaabababbaaaabaabbbabbbabbabaabbaaabaaaaabbbbaababbabbaabbbaaabbaaabababbbaabaaabababbbbbaabbaabbaaabbbabaaaabbabaaabbbabbaabbbabaaabbbaaabaaabbabbabbbababaaababababaabaababbabaaaaaabababbaabaaaabbabaabbbaabaabbbabbaabbabbabbaabbbabaababaababbabaabbaaaabaabbbaaaabababbaaabbaaabbbbaabababababbababbbaaabaababaaabbbabaabaaabababbaababaabbbbbbaabaabaabaaaabaabaaabbabbbaabbbbbaabaababbbabbabaabaaaababbbbbaabbabbaabbaaabaababaababbaaaaaabbababbbbbbabbbbaabbabaababbbaaababbaabbbaaabbbbaabbbbbaaabaabaababbabbababbbbaabaaaababbaabababbabbaaaaaabbabbbbaaabaabaababbbbbabbbbaaababaaaaabbbababbbaaaabbbbbababbbbabaaababbbbbbbaababbbaaabaaaaababbabaaaabbbaabbabaababaaaaabbbbbaabaabaabaabaaabaabababbaabaaabbababbabaabbbaabbaaababbabaaabaabbababaabbbbbbabbbaabbaabaabaabbabbabaaaabbabbabbbaabababbbaabbabababbabbabaabbbbbabbabbaaabbabbbaaababaaaaabbbbaabbbabbbbaabbbaabbbbabbbbaabbbaababbbaabbabbaaababaababbbaaaababbaaabbabbaaaaabaaaabbbbabbabaababbaaababbababaaaabbabaabbbbbabbaaaaabaaaababaaaababbbaababbabaaabbbbbaabaaababaababbbabbaaaabbbbabbbabbabaabbabbabaababbbabbbbaabaaaabbaaabaaaabbaaabbbaabbbababaaabbbaababbabbbabbabaaabbabababbabaaaabbaabbaabbbaabbaaabbbaabbbabbabbbbabaabaaababbaaaaabbabbabbbaabbbababbabaaaabaabaabaabbababbabbabbbaabbbabbbaabbbbbbaaabaaabbabababaabbababbbbbbaaabbaabbbababbababbbaaabaabbaabbaaabbabaabbbbbbbbabbbabaaaabababbabbbbaaabaabbaaabaabaababaaaabbbaaabbbaabbaabababbbbbabbbbaaaababbbabbbaaaaaaaabbbbabaaabbabbabaaaabaaabbbbbababaaaabaabaabaabbaaaabbbabbaaaaaabbabbaaaabaabbababbabbabababaabbaabaaabbbabababaabbabaabbbabaabbabbbbabbabbaabbbbbaababaaaaabaabbbabbbbbaaaabaabbabbbbabbababababaabaabbabbaababababbbabaaaaabbbbaabaaabaababaabbaabbaaababbbaabaaaaabbbaabbbabbbbabaaabbabbabababbbaabbaababbbabbbbbaababbaabbaabbabbaabbaabaabbaabbabaabbabbaabbbaaaaaaabbbbbbbabaaabbaaaaababbbabaababaabaabbaaaababbaaabbbabbbbaaaaaabbaaaababbabaaabbabaabbabaaaaababbbaabbabbbbaabbbaaabbbaaabaaabaaaaabbbbaabbaaabbabbbbaababaabbbbbbbbbbababababbbbbbbbbbabbbaaabbbabaaaababbabbaabaabbbabaababbaabaabababaaaaababbabaabaaabbabbaababbaabbbbbbbaaabaaaaabababbabbbbbaabbbbaabababbbbabababaabbabbaaabbbbaaabbaabaabbaabaaabaaaabbaaaabbabaaaaaabbabaabbbabbbaaaaabaabaaababaaababbaababaaababbbbbababaabaabaabbbababbaababaabbbbbabaaaaabbababaaaaabaabaabbaaaabaaabbababbabbabaaaabbbbbbbabaababbaaabababbaaabbbaababaaaabbbaabbaababbbbbbabbabaababaaabbabaaababbbabaababaababbaaaabaaaababaaaaabbaaabbabbbaabaababaabaabbabaabbbbbbaababbabbabbbabaabbbbbaabbbaaabbaabbabababababaaabaababbbaaaaababbabaabaababaaabababbababbaabaabbabaaabbbababaaaababbabaaababaaaababbaabbabbbbabababaaabbabbabbbbaabaabaabbbabaabbbabbababbbaabaaababbabbabbabaabbaaabaaabbbabaaabbaabaabaaaaaabbabbabbaaabbababbbbaabbaaabaaaaaaabaabaabbaaaaababbabbbbaaaaaaaaabbaababbbaababbbaabbabaaaaabbbabbaaabbbaaaabaaaaabaaaaaaaabbbaabaabaabbaaaaaabbbbbababbaababaababbaaaababbaaaaaaaabbbabaabababaaaaabbbaaaaaababbbaabaaaaaabaabaaaabbabbabababbaabbabbbbaabbaaabbbabbabbabbbababaabaabaabaaaabbabaaaaabbbbbbaaaaaaabaababaabaababbbbbabaaaabbbaabbabaaaabaaaabbaaaaabbaaabaababbbbbaabbbbbbbabbababbaababbbaababbbaababbbbaabaabaaaabbaaaababbababbbaabbbbaabbbbbaa",
+                0.0,
+                10.0,
+            )
+        ],
+        ["bbbabbbaabbaaaabbbbbbaabbaaaababbaabbaaabbbbabbbaabaababaaaaababbabbaaabaabababaaabbabbbabbbaabbabaabaabaabbbbbaaaabbabbaabbaabaabbbaaaaabbabaabbabbbbaaabbabaaabbbbbbbbbaabbaabaaaaababbaaabbbabaabbbabbbbbbbabbaabaaaababbaabaabaaaabbabbabbbabbababbabaabbbabbbaaabaabbbaabaabbaabbabbbbbabbaaaaababaabbbbbabaaabbbabbaabbbbaabbaaaaaaaaaaaababbbabaabaaababbaabababbbbbabbbbbbaaaaaabaaabbaaaaabaaaababababaaaabbaaaabaaaaabaababbbbaabaaabaaaaaaababbaabaaaabbbaaabababaaaabbbabababbbaaabbbbbbababbbabaababaaaaababbbabaaaababbaaabbbabaababbbaabbabaababaabbbbbbabaaaaabbbbbbbababbbaababaabbbbaabbbaaabbbaabbbbabaaaabbabbaaaaababbabbababbaabbbbaabaabbbababbaabbaaaaaaaabaaababbaaababbbbbababababababbbbbaababbbbbbabbbbaaaababbaababbbbabbaaaaaabaaababbbabbbabaaaabbababaabaababbabbbbaaabbababbaabbbbbabaaaabbabbbaaababbbaaaababbababaaaaaabababaabbbbbabbabbababbabaabbababbabaababbbbaaabbaabababbabbbaaabbbaaababaabbbaaaaaabbbbabbbbaaaaaabbbabbbbbbaabbaaaabbbabaababbbaaaabbbabaabaababbaabbaaabbaaabbbbbaabbbbabaababbabaabaabaaaaabbabababaaababababaabbbaaabbbabbabbaaabaabaaaabaabbababbbabbbbaaabbaaabbbbbaaaabbbaaabababbbababbaabaaaaaaaabaababaabbbaabaaababaaaabababbabbbbabbbbabbababbabbbbbaaaaababaaaaaabaaababbbabaaaaaaabaaabaababaabbaaaaaabbbbabaaabaabbbaaabbbbbbaabaaaabbbbaaabbbbabbabbaaaaaabaaababbbababbbbababbabaaabbbbbbaabbaaabbbbbaaaaaaaabbbbbaaabbababbbbbabbabababababbabaababaabbaababbbbaaabbaaabbaabbaaabbaaabaababbaababaaaabaaabbbaaaaaababaababaaaabbbbabbababbaabbbaaaabaaaaaabbbbbabbbbbabbbaabaaaaabbaababbbabaabbbbbaaaabbaabbbabbabbaababbabbbaaaaaabababababbbaaababbaaababaaaaaabababbbbababbbbbaabaaaabbaababaaabbaabbbbbaababaabbaababbbbabbbaaabaabbbaaaabbabbbabaabaaabbbaabbbbaabbbaabaaaabbbaaabababaabbabbbbaaaabbaaababaaabbabbbbbbabbbbbaaaaaabbabbbbbaabbbabbaabbbbbabaabaabbabbbbbaabbabaaaabbbaaaaaabbaaabbaaaaabaaabbbbbbbbabbbbaaababbaaaaabbaaabbbbbaabbbababbbbbbbbbaabbabbabaaaabbbbbbaaabbbabababbaabbbabaaaaabbbbaaaaaabbbabbabaaabaaaabbbababbbbaaabaaaaaabbbaabaababaabbabbabaaabaabaabbbbaaabbaabaaabaabbbbbaabbaaaababaaababbaaaabaababbbaaababaaaaaaaabaabbaabbbabbaaababbbbbabababaabaaabababbbbbaabababaaaabbabbbbbbbbbaaababbababbbbbaabbaabbababaaaaabababbabaabaaaabbabbbaaabbaabaaababbabaababaaababaaabaaaabaababaaabbaaabbabbbabbbbaaaaabbabbbaaabbaabbbaaabbbabbabaabaaaaabbaaabbbbbaabbababaaababaabbbaabbabbbabbababababaabbabaabaaaabbbaaabaaaabbbaabbbbabbbaabbabbabababaabbababbbaaabaaabbabbabaababbbababbabbbbaaabaababbbbbbabbbbaabbbaabaababbaaabbaaabbabbbabbbaaaababbababbaaabbabbbaaabbbbbaabbbaabaaaababababbaaaabbbabaaaabbbbaaaabababababbbaaaabbbbbabababbbabababbababbaabbbbbbababababbaababaaaaaaaabbbbbaabbbbabbabaabbabbabaaaaabaabbbbabaababaaabbababaaaabbaaaaaaabababaaaaaaababbabbbaababbbaaaaaaaabbabbbbababbabaaabbbbaabaabbbbbbbabbbabbabbbbaabbababbbbaaababbabaaaabbaabababbabbbbbaaaababbbbbbababbaaaababaaababbbaaaabaaabbababbaabaabaaabbaabbbbababbaaabaaababbbabbbababbbabbabbaaabaabaabbaaabbaaaabaaabaababbabbaabbbbabbbbbabbaaabababababbbaaababbabaaaabbaaabbababbabaaabbbbbbbaaaaababababaaaabbbbabbaabaaaaaabbbbbbabaaaabbabaaabbaaaabbbbbabaaaabaabaabbbaaababbabaaababbbabbaabaaabbbbababbbabaaaababaabbbbbaababaaabababbababbbbbbbabaabababbabbbaabaabbbbabbbabaaabbbabbaaaabbbbabaaa"],
+        {"lead_in": 0.0, "min_confidence": 0.0, "min_coverage": 0.0},
+    ),
+    # ADR-024: two match clusters more than `LONG_WORD` apart, where the later one is
+    # denser. `max(clusters, key=density)` must take the second; forcing the first
+    # anchors the line at the sparse cluster instead (mutation 8).
+    (
+        [
+            word("a", 0.0, 0.2),
+            word("b", 0.3, 0.5),
+            word("c", 10.0, 10.2),
+            word("d", 10.3, 10.5),
+            word("e", 10.6, 10.8),
+            word("f", 10.9, 11.1),
+        ],
+        ["abcdef"],
+        {"lead_in": 0.0, "min_confidence": 0.0, "min_coverage": 0.0},
+    ),
     # one very long ASR word (LONG_WORD) and a repeated lyric line
     (
         [word("aaaaaaaaaaaaaaaaaaaa", 1.0, 4.0), word("b", 4.1, 4.2)],

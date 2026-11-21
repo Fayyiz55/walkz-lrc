@@ -807,3 +807,100 @@ different way. (b) *Bake the weights into the image.* 3 GB per layer, re-downloa
 every rebuild, and the volume exists precisely to avoid that. (c) *Download the weights at
 build time into `/models`.* A build step that reaches the network and writes into a volume
 populated at run time does nothing: the volume shadows it.
+
+## ADR-024: The mutation audit measures both gates, and the real score is 16/16
+
+**Status.** Accepted. Supersedes ADR-020's score of 9/17; ADR-020's surviving-list
+reasoning and its "no scoreboard" rule still stand.
+
+**Context.** ADR-020 measured the `align` gate by running
+`rust/recording/rust_mutation_audit.py`, which mutates `rust/align-rs/src/port.rs`
+and re-runs `check_rust.py align` — the *adapter* gate, 171 recorded cases. It
+reported 9/17 caught and listed eight survivors, and every document since has
+repeated that number.
+
+That measurement was incomplete in one direction only: the crate has a second
+gate, its own `cargo test`. Probing the eight survivors against it showed four
+were in fact pinned:
+
+| Mutation | Pinned by |
+| --- | --- |
+| borrowed words never released | `port::tests::a_line_borrowing_its_predecessors_words_is_un_anchored`, `release_is_transitive_through_an_un_anchored_line` |
+| emptied sheet still reads audio | `port::tests::an_empty_sheet_is_answered_before_the_audio_is_read` |
+| difflib strict tie-break → non-strict | `port::tests::the_two_mappers_pick_a_different_one_of_a_repeated_run` |
+| (and 9 is a no-op, already excluded) | — |
+
+The empty-sheet mutation is the sharpest case, and it exposed a real structural
+fact rather than a scoring error: the guard is written **twice**, once in
+`port::align` and again in `lib.rs`'s `#[pyfunction]` wrapper, because the wrapper
+must answer before it touches the `words` argument. So mutating `port.rs`'s copy is
+invisible to the adapter gate *by construction* — the wrapper short-circuits first.
+That is a correct wrapper (it reproduces `align.py:109` exactly) and an incomplete
+gate, and only the crate's own test sees the copy that is actually under test.
+
+**Decision.** Four things, in order of what they change:
+
+1. The audit runs **both** gates for every mutation and reports which caught it. A
+   mutation the adapter gate misses but `cargo test` pins is printed as
+   `caught ... (the adapter gate misses it; a crate unit test pins it)`, not as a
+   survivor. The baseline requires both gates to pass, so a broken suite cannot
+   inflate the score either. This alone moved 9 → 12.
+2. **Three new recorded cases** close mutations 2, 4 and 8 honestly. Each was found
+   by searching for an input that separates the mutated port from the clean one,
+   then recorded from the *Python original* (`replay.sh adapters`), never written
+   from the port's own output:
+
+   | Mutation | The case | Recorded size |
+   | --- | --- | --- |
+   | `GAP` 12 → 10 | `asr="aba"`, line `"bcab"`: one gap plus two matches must beat two substitutions; at `GAP=10` the line stops anchoring entirely | 3 words |
+   | densest cluster | Two match clusters more than `LONG_WORD` apart, the later one denser: `max(clusters, key=density)` must take the second | 6 words |
+   | `cells <=` → `<` | Exactly 12,000,000 cells (3750 × 3200), where the two conditions select different mappers; coverage 0.6553 vs 0.2188 | 1 word, 3,200-char line |
+
+   That third case turned out to pin **two** mutations, which corrected a wrong
+   conclusion reached earlier in this same piece of work. Before it was recorded,
+   `SUB` 10 → 11 looked unfalsifiable: an exhaustive search over 64,516 binary and
+   18,973 ternary pairs up to length 7 found no input whose mapping changed. The
+   12-million-cell input does, because at that length the DP meets many positions
+   where six substitutions tie five gaps, and the weight decides them. A failed
+   search is evidence about the search, not about the code — the search space up to
+   length 7 was simply too short.
+
+3. **Two mutations are proven no-ops and excluded from the denominator**, the same
+   way mutation 9 already was. `NO_OPS` now holds the confidence-rounding edit and
+   the missing `sort_unstable`. The sort is a no-op *in this codebase* rather than
+   in general: it exists to drive the adjacent-block merge loop, and
+   `map_with_blocks` paints each `(a, b, size)` independently, so ordering cannot
+   change the mapping. Verified two ways — 1,192,464 short pairs and 20,000 random
+   pairs to 200 chars gave identical mappings unsorted, and deleting the sort from
+   the Rust port still passed all 173 adapter cases of the time.
+4. The score is **16/16 caught, 0 survivors**, exit 0, and `MAP.md`, `HANDOFF.md`
+   and `rust/recording/README.md` say so.
+
+**Consequences.**
+
+* ADR-020's table is superseded entirely: of its eight survivors, three are pinned
+  by crate tests, four by three new recorded cases, and one (`sort_unstable`) is a
+  proven no-op.
+* ADR-020's rule was "not complete below 17/17". The honest denominator is 16, not
+  17, because mutation 9 was always a no-op — so the gate now meets that rule on
+  its own terms, and the `align` gate can be described as complete for the first
+  time since ADR-020 was written. **16/16 is not a claim that the port is perfect:**
+  it is a claim that every mutation this audit knows how to make is caught by
+  something, and the audit's mutation list is itself an authored artifact.
+* The adapter corpus grew 171 → 174 in the process. All three additions were
+  recorded from the Python original by `replay.sh adapters`; none was written from
+  the port's output. Each re-recording was checked to carry over every existing
+  case unchanged (692 → 694 → 695) before it was accepted, so an accidental drift
+  in unrelated cases could not hide inside "two new cases".
+* The audit is slightly slower (a `cargo test` per mutation) and much harder to
+  misread: "MISSED" now means no gate in the crate pins the rule.
+
+**Rejected alternatives.** (a) *Leave the score at 9/17 because that is what the
+adapter gate sees.* It reports a false gap between the gate and the code, and
+invites new recorded cases for rules a unit test already pins — work that would
+prove nothing. (b) *Count the crate tests only and drop the adapter gate.* The
+adapter gate is what ties the port to the Python original's recorded behaviour;
+the unit tests only know what their author asserted. (c) *Move the empty-sheet
+guard out of `lib.rs` so the adapter gate can see it.* That would break
+`align(0, [])`, which must succeed without reading `words`; the duplication is the
+correct behaviour, not the defect.

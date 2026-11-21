@@ -16,7 +16,7 @@ text ops (ADR-019).
 | HTTP | `./rust/app-cases/replay.sh` | **284/284**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
-| Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **9/17 caught** — ADR-020; the survivors need new cases |
+| Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
 | Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 31/31 |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
 | App tests | `cd rust/app && cargo test` | 44 unit + 253 recorded cases |
@@ -41,7 +41,7 @@ real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
 
 `align`'s crate cases are partly non-probative — many successes record
 `{"$repr": "Alignment"}` — which is why `align_fields` (171 cases, value by value) is
-listed as the real gate, and why ADR-020 records the audit honestly at 9/17.
+listed as the real gate, and why ADR-020 recorded the audit at 9/17 and ADR-024 corrected it to 16/16.
 
 The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 
@@ -108,9 +108,11 @@ stack — only the sidecar's venv.
    reproduces the recorded `.lrc` byte for byte, and a full `samples/m2-ja` song
    transcribes end to end. The one operational trap is the cold `/models` volume
    (ADR-023) — `rust/CONTAINER-RUST.md` has the fix.
-4. **Close ADR-020** — eight new `align` cases for the surviving mutations. That is a
-   recording job, deliberately not done here: a recording made to fit the port would
-   prove nothing about it.
+4. **ADR-020 is closed by ADR-024** — 16/16 caught, 0 survivors, after measuring the
+   crate's own tests alongside the adapter corpus and adding three cases recorded from
+   the Python original (a gap-vs-substitution sheet, a two-cluster sheet, and a sheet of
+   exactly `MAX_DP_CELLS`). Two mutations are proven no-ops and excluded from the
+   denominator. Nothing is pending here.
 
 ## Traps that cost real time
 

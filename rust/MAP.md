@@ -16,7 +16,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 
 ## Read first, in this order
 
-1. `DECISIONS.md` — ADR-001..023, the source of truth for every choice.
+1. `DECISIONS.md` — ADR-001..024, the source of truth for every choice.
 2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
 3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
 4. `research/` — read a topic before porting any unit it covers.
@@ -47,10 +47,11 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 017 | Checkpoints are reported, not gated on approval |
 | 018 | One binary, two entry points; pure units are library deps |
 | 019 | `to_romaji` stays in the sidecar; `align` is pure Rust |
-| 020 | The `align` gate is partial (9/17); `audio`'s gate was vacuous |
+| 020 | The `align` gate is partial (9/17); `audio`'s gate was vacuous — score superseded by 024 |
 | 021 | The lifted binary does not start, import, or proxy to Python |
 | 022 | The lift is applied by hand, because `app lift` would rewrite the router |
 | 023 | `Containerfile.rust` ships with `/models` as a volume, and a cold volume is a documented first-run step |
+| 024 | The mutation audit measures both gates, and the real score is 16/16 |
 
 ## Units
 
@@ -66,7 +67,7 @@ the Rust port. Gate column names the recording that actually decides it.
 | `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
 | `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
 | `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
-| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 171 + `units/align` 190 | done, gate partial | DP + difflib fallback. 190/190 + 171/171, 18.44x. **Mutation audit 9/17** (ADR-020): the weights, tie-breaks and block sort are unpinned |
+| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 174 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 174/174, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
 | `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
 | `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 16 unit tests |
 | `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 27 unit tests, 28 path cases 0 mismatches |
@@ -175,4 +176,5 @@ full song transcribed end to end (ADR-023 has the cold-`/models` trap). The lift
 substance is done by hand and recorded as ADR-022: the kill switch and `reqwest` are gone,
 the binary links no PyO3, and `rust/app/tests/app_cases.rs` runs the recorded CLI cases
 under `cargo test`. The one open gate item is ADR-020: eight more `align` cases to take
-its mutation audit from 9/17 to 17/17. See `HANDOFF.md` for the resumable state.
+its mutation audit, which ADR-024 closed at 16/16 (ADR-020's 9/17 measured only one of
+the crate's two gates). See `HANDOFF.md` for the resumable state.
