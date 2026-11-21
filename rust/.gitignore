@@ -6,6 +6,9 @@ app-cases/.rust-anything/
 app-cases/replay-report.*.md
 **/cases.jsonl.new
 
+# the mutation audit's restore copies; a leftover means a killed run
+*.rs.bak
+
 # a bridge crate, if one is ever made in tree
 /rust/app/
 target/

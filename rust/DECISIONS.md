@@ -60,7 +60,7 @@ makes the byte-for-byte bar reachable. The sidecar carries the download of
 
 ## ADR-003: lindera + UniDic replaces fugashi for romaji
 
-Status: accepted (2026-11-20)
+Status: superseded by ADR-019 (lindera cannot supply `feature.kana`)
 
 **Context.** `romaji.py` needs three things from the tokeniser: `word.surface`,
 `word.feature.pos1`, `word.feature.pos2`, and `word.feature.kana` (the
@@ -406,7 +406,7 @@ on a patched binary.
 
 ## ADR-016: The Phase 0 gate is justified by a mutation audit, not by the adapter
 
-Status: accepted (2026-11-21)
+Status: accepted (2026-11-21); the `align` conclusion is superseded by ADR-020
 
 **Context.** ADR-015 gates `align`, `lines`, `lrc` and `audio` through
 `rust/recording/adapters.py`, a layer written by hand rather than by
@@ -535,3 +535,119 @@ diverges from the one-binary goal in `MAP.md`. (b) Wire each pure unit as a
 route — invents endpoints the original does not serve, so the HTTP recording
 could not cover them and the route would be untested. (c) Scaffold from the CLI
 recording instead — loses the 284 HTTP cases, which are the larger half.
+
+---
+
+## ADR-019: `to_romaji` stays in the sidecar; `align` is pure Rust
+
+Status: accepted (2026-11-21). Supersedes ADR-003.
+
+**Context.** ADR-003 said to port `romaji` to lindera and escalate if the recorded
+cases could not pass. They cannot. `romaji.py` reads `feature.kana` from MeCab's 26
+fields; lindera 6.2.0's UniDic has 21 columns and no `kana`
+(`rust/research/lindera-unidic.md` §3c). The best substitute, `details()[9]`
+(`pron`), was measured against this repo's own corpus before deciding:
+
+| Measurement | Result |
+| --- | --- |
+| differing `kana`/`pron` tokens | 48 of 703 (6.8%) |
+| `to_romaji` recording | 3 of 244 fail (4% of the 79 Japanese cases) |
+| corpus lines changed | 8 of 348 (2.3%) |
+| `align` timestamps changed | **none** — one confidence moves 0.714 → 0.786 |
+| `align_fields` cases changed | 1 of 171 |
+
+Every failure is vowel length: `遠のいた` → `tounoita` not `toonoita`; `一等星` →
+`ichi tou see` not `ichi tou sei`. Expanding `ー` back to a preceding vowel was
+tried as a recovery and rejected: it fixes 8 of 48 tokens and invents new errors
+(`もう` → `もお`, which romanises to `moo`, not `mou`), because the mark does not
+record which vowel it replaced. `details()[6]` is worse still — it is the lemma
+reading, so `待っ` reads マツ.
+
+**Decision.** `to_romaji` moves into the Python sidecar as a fourth op. `align`
+is ported to Rust, calling `to_romaji` across the pipe. The user chose this over
+accepting the deviation because romaji text reaches the `.lrc` verbatim, so a
+vowel-length change is a visible output change rather than an internal detail.
+
+**Consequences.**
+
+* Romaji mode still needs a Python process, for pure text with no GPU. That is the
+  cost the decision accepts: correctness of the shipped `.lrc` over independence
+  from the interpreter.
+* The sidecar grows a fourth op and its slim venv grows `fugashi` + `unidic-lite`
+  (small: unidic-lite is ~50 MB, fugashi a few hundred KB).
+* `align` depends on the sidecar for `_sound`, so `align` cannot be exercised
+  without it. Its own gate stays whole: the recorded `align_fields` cases run
+  against the sidecar's `to_romaji`, so both sides are compared end to end.
+* The recorded `romaji` cases (1406) stay as the sidecar's gate. They are not
+  re-recorded, because nothing about them changes.
+* `rust/research/lindera-unidic.md` stays as the evidence, not as the plan. If a
+  future lindera ships `kana` (the research notes `lindera-unidic-cwj` would, at
+  ~1.2 GB and off crates.io), the port becomes available again.
+
+**Rejected alternatives.** (a) Accept `pron` and re-baseline — cheaper and pure
+Rust, but changes 3 recorded outputs and 2.3% of corpus lines, all in text the user
+reads. (b) Leave `romaji` in Python *and* never port `align` — loses the gate for
+`align`, which is the hardest unit in Wave B, for no gain. (c) Recover `kana` from
+`pron` by expanding `ー` — measured above: 8 of 48, with new errors.
+
+## ADR-020: The `align` gate is partial (9/18 caught), and `audio` had a vacuous gate
+
+**Status.** Accepted. Recorded as a measurement, not a defect to wish away.
+
+*Supersedes the gate-justification claim in ADR-016 as it applies to `align`:*
+ADR-016's rule still stands, but its conclusion does not hold for this unit until
+the audit reaches 17/17.
+
+**Context.** ADR-016 says a gate is justified by a mutation audit rather than by the
+adapter it runs behind. The recording audit is 11/11. The Rust audit
+(`rust/recording/rust_mutation_audit.py`) was written for `align` and, on its first
+honest run, caught **9 of 18** mutations. One of the 18 was a no-op I wrote by
+mistake (it added `+ 0.0` in both branches), so the effective score is **9/17**.
+
+Surviving mutations, in the order they matter:
+
+| # | Mutation | Why it survives |
+| ---: | --- | --- |
+| 1 | `SUB` 10 → 11 | No recorded case has a matched pair adjacent to a substitution where the cost flip changes the chosen path. The DP is pinned on the *outcome*, not the weights. |
+| 2 | `GAP` 12 → 10 | Same: the corpus has no case whose alignment hinges on gap-vs-substitution balance. |
+| 4 | `cells <= MAX_DP_CELLS` → `<` | Only the 2000-word case is near the boundary, and its `n*m` is nowhere near `12_000_000`. |
+| 8 | densest cluster loses to the first | Clusters in the corpus rarely tie on the key. |
+| 14 | borrowed words never released | The `false &&` guard disables release, but no case has a line whose words overlap a previous line's after clustering. |
+| 15 | emptied sheet still reads the audio | `align(0, [])` is recorded, but the short-circuit returns an empty `Alignment` that is *also* what the general path returns; nothing distinguishes them. |
+| 16 | difflib strict tie-break → non-strict | `autojunk=False` is pinned (ADR-014), the `>` vs `>=` in `find_longest_match` is not. |
+| 17 | the block path drops its `sort_unstable` | The single `_map_with_blocks` case's blocks are already in order. |
+
+Also found and fixed while measuring, because a hanging gate reports as neither
+pass nor fail:
+
+* **A mutation that hangs the gate.** `start = None` → `start = start` while still
+  setting `changed = true` made `release_borrowed_words`' outer loop spin forever.
+  The audit sat at 99.9% CPU for 25 minutes on its *baseline* run. The audit now
+  gives the gate a 180 s timeout and reports a hang as caught, and the mutation
+  itself was rewritten to disable the condition instead of the assignment.
+
+* **`audio`'s adapter gate was vacuous.** `UNITS_WITH_ADAPTER_GATE` named
+  `duration_fields`, which the adapter module has never defined. The prefix filter
+  therefore matched zero cases and the unit reported `0/0 adapter cases match` — a
+  pass. The four real prefixes are `probe_fields`, `decode_fields`,
+  `preview_fields`, `preview_existing_fields`; with them the unit is **13/13**.
+
+**Decision.** Two things, both about honesty of the gate rather than new code:
+
+1. The `align` claim in `MAP.md`/`HANDOFF.md` is stated as *190/190 + 171/171, and
+   9/17 mutations caught*, with the surviving list in `rust/recording/README.md`.
+   The gate is **not** described as complete again unless the audit says 17/17.
+2. Closing the survivors needs **new recorded cases**, not adapter changes: a corpus
+   built to sit on these edges (a substitution beside a gap, a near-`MAX_DP_CELLS`
+   case, tied clusters, overlapping lines, a shuffled block case). That is a
+   recording job, tracked as such, and it does not block Wave C.
+
+**Rejected alternatives.**
+
+* *Re-record the whole `align` corpus with random long sheets.* Recordings are
+  inputs, not oracles: random sheets anchor or error, and neither exercises the
+  weights. The eight survivors are each a specific configuration.
+* *Drop the mutations that survive.* Turns the audit from a measurement into a
+  scoreboard.
+* *Treat the hang as a pass.* It would hide a permanent spin in shipped code.
+* *Leave `audio`'s prefix as-is.* It was already reporting a pass on zero cases.

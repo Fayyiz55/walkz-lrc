@@ -1,21 +1,22 @@
-# Handoff — Wave A and the ML sidecar done, next is wiring and Wave B
+# Handoff — Waves A and B done, next is the sidecar's Rust client and Wave C
 
 Read `MAP.md` first for the plan; this file is only the state, the traps that cost
 time, and what to do next.
 
 ## Where things stand
 
-Phase 0, Wave A and the ML sidecar are done. `rust/app` (the front door) exists and
-replays every recorded case through the original; `rust/sidecar` owns the three GPU
-ops.
+Phase 0, Wave A, Wave B and the ML sidecar are done. `rust/app` (the front door)
+exists and replays every recorded case through the original; `rust/sidecar` owns the
+three GPU ops and the five romaji text ops.
 
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253/253 |
 | HTTP | `./rust/app-cases/replay.sh` | 284/284, fallback rate 100% |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
-| Teeth | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
-| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 27/27 |
+| Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
+| Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **9/17 caught** — see ADR-020; the survivors need new cases |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 31/31 |
 
 Ported, gated and benchmarked:
 
@@ -25,10 +26,18 @@ Ported, gated and benchmarked:
 | `lrc` | 901/901 | 221/221 | 1.89x (5/5 functions) |
 | `lyrics` | 345/345 | — (returns `list[str]`) | 1.89x (2/3) |
 | `lines` | 323/323 | 287/287 | 1.40x (1/2) |
+| `align` | 190/190 | 171/171 | 18.44x (1/1) |
 
 `lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
 `parse_bytes`, 0 mismatches.
+
+`align`'s crate cases are mostly non-probative — all 54 successes record
+`{"$repr": "Alignment"}`, and the 136 failures only prove the error text. The
+`align_fields` adapter recording (171 cases, values compared field by field) is the
+real gate, which is why both are listed. `to_romaji` arrives as a trait so the crate
+stays pure; the PyO3 boundary points it at `stt2lrc.romaji`, and the front door will
+point it at the sidecar (ADR-019).
 
 The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 
@@ -38,12 +47,20 @@ The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 | Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
 | Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
 | Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
-| Protocol tests | 27: framing, stdout guard, error types, daemon, heartbeat, busy |
+| Protocol tests | 31: framing, stdout guard, error types, daemon, heartbeat, busy, text ops, romaji-copy drift |
 | Parity tests | 5 `slow` tests against the app's own `transcribe.py` |
+| Text ops | `romaji`, `romaji_split`, `romaji_fill`, `similarity`, `needs_romaji` — 6 calls in 15 ms, cold |
+| Romaji parity | 1406/1406 recorded cases identical between `src/` and the sidecar copy |
+| Drift guard | `tests/test_romaji_copy.py` fails on any byte difference in the two copies |
 
 Nothing is wired into `rust/app` yet — every unit is still a PyO3 crate, and the
 front door answers everything through the original. The sidecar has no Rust client
 yet either.
+
+`romaji` and `script` are **copied verbatim** into `rust/sidecar/stt2lrc_sidecar/`
+rather than reimplemented: lindera's UniDic has no `feature.kana` column, and the
+best substitute changes vowel length in shipped text (3 of 244 recorded cases).
+Re-copy with `cp`, never by hand — `test_romaji_copy.py` enforces it.
 
 ## What to do next
 
@@ -51,14 +68,12 @@ yet either.
    `rust/sidecar/.venv/bin/python -m stt2lrc_sidecar`, wait for `ready`, keep the
    child warm, restart on 45 s of silence, serialise requests. `rust/research/
    sidecar-protocol.md` §6 is the client spec. No Rust type for the reply exists yet.
-2. **Wave A wiring**: `rust-anything app wire . <unit> --route .../--command ...`
-   for `script`, `lrc`, `lyrics`, `lines`; replay both halves after each.
-3. **Wave B**: `align` (DP + difflib fallback; read `rust/research/align-semantics.md`)
-   and `romaji` (lindera + UniDic; read `rust/research/lindera-unidic.md`). If the
-   recorded romaji cases cannot be reproduced, stop and ask about ADR-003's sidecar
-   fallback.
-4. **Wave C**: `audio` → `jobs` → `cli` → `api`.
-5. **Lift** (`rust-anything app lift`) once the fallback rate is 0 and every unit
+2. **Wave A/B wiring**: `rust-anything app wire . <unit> --route .../--command ...`
+   for `script`, `lrc`, `lyrics`, `lines`, `align`; replay both halves after each.
+   Only `cli` and `api` are wire-able (ADR-018); `align` reaches the app through
+   `jobs`, and its `Sound` must be the sidecar client once that exists.
+3. **Wave C**: `audio` → `jobs` → `cli` → `api`.
+4. **Lift** (`rust-anything app lift`) once the fallback rate is 0 and every unit
    passes gate; then `rust/cutover.sh` (Podman).
 
 ## Traps that cost real time
@@ -139,7 +154,21 @@ These are the ones a resuming session would otherwise rediscover.
 - **The sidecar venv must be pinned at the patch level.** `av` 18.1.1 vs 18.1.0 is
   the decoder that produces the WAV both sides separate; numpy 2.5.5 vs 2.5.4 came
   in unpinned. With `av==18.1.0`/`numpy==2.5.4` the stem digest and every word match.
-- **`100vw` was a real bug** in `web/index.html:1131`, now fixed. Headless Chrome
+- **Two crate-linked `#[pymodule]`s cannot share one extension module.** `align-rs`
+  depends on `script-rs` for `fold`, and both generated a `PyInit__native`; the link
+  failed with a duplicate symbol. Fixed by making `script-rs`'s `pyo3` an optional
+  default feature (`default-features = false` from `align-rs`). Anything that links
+  two ported crates needs the same split.
+- **`align`'s boundary must not read `words` when `lines` is empty.** The source
+  checks `if not lines` first, so `align(0, [])` returns an empty `Alignment`
+  instead of dying on iteration. Converting the argument up front collapsed that
+  into an error and lost 17 cases.
+- **The DP and `difflib` are not interchangeable, and the difference is real output.**
+  On `abc`/`axc` the DP keeps the substitution mapped; `SequenceMatcher` leaves it
+  `None`. On a doubled space the two break the run on opposite sides
+  (`[...,None,5,...]` vs `[...,5,None,...]`). `MAX_DP_CELLS` is therefore a
+  correctness boundary, not just a speed knob — do not "unify" the two paths.
+- **100vw was a real bug** in `web/index.html:1131`, now fixed. Headless Chrome
   gives overlay scrollbars, so overflow probes hid it.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 283/284 until re-recorded.

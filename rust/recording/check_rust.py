@@ -48,7 +48,13 @@ UNITS_WITH_ADAPTER_GATE = {
     "lrc": ("lrc", "rust/lrc-rs", ("parse_fields", "read_fields", "write_fields")),
     "lines": ("lines", "rust/lines-rs", ("build_lines_fields", "collapse_repeats_fields")),
     "align": ("align", "rust/align-rs", ("align_fields",)),
-    "audio": ("audio", "rust/audio-rs", ("duration_fields",)),
+    # `duration_fields` never existed; the adapters define these four. With the wrong
+    # name the unit collected zero cases and reported "0/0 match", which is a pass.
+    "audio": (
+        "audio",
+        "rust/audio-rs",
+        ("probe_fields", "decode_fields", "preview_fields", "preview_existing_fields"),
+    ),
 }
 
 

@@ -399,3 +399,54 @@ def op_transcribe(args: dict) -> dict:
         "language_probability": transcript.language_probability,
         "elapsed_ms": int((time.monotonic() - started) * 1000),
     }
+
+
+# -- text ops: the ones that need MeCab but no GPU ------------------------
+
+
+def op_romaji(args: dict) -> dict:
+    """`to_romaji` over the protocol.
+
+    This op exists because ADR-019 keeps `to_romaji` in Python: lindera cannot
+    supply `feature.kana`, and the closest column changes vowel length in shipped
+    text. Rust's `align` calls this for every word and every lyric line, so it is
+    the one op on the hot path with no GPU behind it.
+    """
+    from .romaji import to_romaji
+
+    return {"romaji": to_romaji(args["text"])}
+
+
+def op_romaji_split(args: dict) -> dict:
+    """`split_pairs` over the protocol: which lines carry a romaji twin."""
+    from .romaji import split_pairs
+
+    pairs = split_pairs(args["lines"], threshold=float(args.get("threshold", 0.72)))
+    return {"pairs": [[text, twin] for text, twin in pairs]}
+
+
+def op_romaji_fill(args: dict) -> dict:
+    """`fill` over the protocol: the sheet with a twin under every bare line."""
+    from .romaji import fill
+
+    rows = [(text, stamp) for text, stamp in args["lines"]]
+    out = fill(
+        rows,
+        replace=bool(args.get("replace", False)),
+        threshold=float(args.get("threshold", 0.72)),
+    )
+    return {"lines": [[text, stamp] for text, stamp in out]}
+
+
+def op_similarity(args: dict) -> dict:
+    """`similarity` over the protocol, for the twin threshold."""
+    from .romaji import similarity
+
+    return {"similarity": similarity(args["original"], args["candidate"])}
+
+
+def op_needs_romaji(args: dict) -> dict:
+    """`needs_romaji` over the protocol. Pure, but it lives beside its siblings."""
+    from .romaji import needs_romaji
+
+    return {"needs": needs_romaji(args["text"])}

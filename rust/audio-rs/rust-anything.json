@@ -1,0 +1,91 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "/home/faiz/project/stt-to-lrc",
+  "unit": "src/stt2lrc/audio.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "audio-rs",
+  "exports": [
+    {
+      "name": "probe",
+      "file": "src/stt2lrc/audio.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "AudioInfo",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "decode",
+      "file": "src/stt2lrc/audio.py",
+      "line": 86,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Path",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "preview",
+      "file": "src/stt2lrc/audio.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "path",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "string | Path",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Path",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "DecodeError",
+      "file": "src/stt2lrc/audio.py",
+      "line": 39,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "AudioInfo",
+      "file": "src/stt2lrc/audio.py",
+      "line": 44,
+      "reason": "class: decorated with `@dataclass`, public class attribute `channels`, public class attribute `codec`, public class attribute `duration`, public class attribute `has_cover`, public class attribute `sample_rate`"
+    }
+  ]
+}

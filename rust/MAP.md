@@ -45,6 +45,9 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 015 | Dataclass results are recorded through a plain-data adapter |
 | 016 | Gate strength is proven by a mutation audit; Checkpoint 0 stands |
 | 017 | Checkpoints are reported, not gated on approval |
+| 018 | One binary, two entry points; pure units are library deps |
+| 019 | `to_romaji` stays in the sidecar; `align` is pure Rust |
+| 020 | The `align` gate is partial (9/17); `audio`'s gate was vacuous |
 
 ## Units
 
@@ -60,9 +63,9 @@ the Rust port. Gate column names the recording that actually decides it.
 | `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
 | `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
 | `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
-| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 692 | open | DP + difflib fallback; hardest unit |
-| `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1398 | open | lindera; `fill` idempotency in CLI cases |
-| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 692 | open | ffprobe/ffmpeg subprocesses, `preview` |
+| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 171 + `units/align` 190 | done, gate partial | DP + difflib fallback. 190/190 + 171/171, 18.44x. **Mutation audit 9/17** (ADR-020): the weights, tie-breaks and block sort are unpinned |
+| `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
+| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 16 unit tests |
 | `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | open | Engine, stages, cache, romaji branch |
 | `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | open | clap; three modes |
 | `api` | `src/stt2lrc/api.py` | 199 | C | `app-cases` 537 | open | axum; 9 routes, 3 upload shapes |
@@ -128,7 +131,18 @@ it is full of `ModuleNotFoundError`.
 by `rust/recording/mutation_audit.py` (11/11).
 
 **Wave A** — done. `script`, `lrc`, `lyrics` and `lines` are ported, gated, and
-benchmarked. Nothing is wired into `rust/app` yet.
+benchmarked. Nothing is wired into `rust/app` yet (ADR-018: pure units are library
+dependencies of `jobs`, not routes).
+
+**Wave B** — `align` is ported, gated and benchmarked: 190/190 crate cases, 171/171
+adapter cases, 18.44x, gate green on all 11 checks. Its `to_romaji` dependency is
+taken as a trait, so the crate is pure and the boundary injects one. `romaji` itself
+stays in Python (ADR-019): lindera's UniDic has no `feature.kana` column, and the
+best substitute changes vowel length in shipped text — 3 of 244 recorded cases,
+which is visible output rather than an internal detail. It lives in the sidecar as
+five text ops. `rust/recording/rust_mutation_audit.py` is the companion check that
+mutates `port.rs` itself: `mutation_audit.py` proves the *recordings* catch a broken
+original, and this one proves the *gate* catches a wrong port.
 
 **ML sidecar** — done. `rust/sidecar` is `transcribe.py` moved verbatim behind a
 JSON-Lines protocol (ADR-001, ADR-013), with its own 5.4 GB venv and 27 protocol
@@ -138,6 +152,16 @@ tests plus 5 GPU parity tests. It has no Rust client yet.
 server, otherwise the CLI. Both halves replay through the original (253 CLI + 284
 HTTP, 100% fallback).
 
-**Next** — the sidecar's Rust client, then Wave A wiring, then Wave B (`align`,
-`romaji`), then Wave C (`audio` → `jobs` → `cli` → `api`). See `HANDOFF.md` for the
-resumable state.
+**Sidecar client** — `rust/sidecar-client` is the Rust half of the pipe: lazy spawn,
+`ready` handshake, one request in flight, a 45 s liveness window against the child's
+15 s heartbeat, `killpg` on the child's own process group (Demucs leaves ffmpeg
+behind otherwise), and a cap on respawns. 24 tests: 13 against a stand-in child, 5
+against the real venv (skipped when it is not built), 6 on the reply types.
+
+A plain Rust binary can call `align` natively through the `Sound` trait, checked by
+building an out-of-tree binary against the crate — so wiring `align` does not need
+Python in the process, only the client for `to_romaji`.
+
+**Next** — the sidecar's Rust client (so `align`'s `Sound` can point at it and
+`jobs` can run), then Wave C (`audio` → `jobs` → `cli` → `api`). See `HANDOFF.md`
+for the resumable state.

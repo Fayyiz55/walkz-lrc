@@ -9,6 +9,8 @@ dependencies = [
     "faster-whisper==1.2.1",
     "av==18.1.0",
     "numpy==2.5.4",
+    "fugashi==1.5.2",
+    "unidic-lite==1.0.8",
 ]
 
 [project.scripts]

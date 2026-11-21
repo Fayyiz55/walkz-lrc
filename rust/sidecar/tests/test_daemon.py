@@ -166,3 +166,31 @@ def test_a_request_sent_immediately_after_a_reply_is_not_refused():
     finally:
         process.kill()
         process.wait()
+
+
+def test_the_text_ops_answer_without_a_gpu():
+    """`romaji` and friends are the one path that must work on a CPU-only box.
+
+    ADR-019 puts them here, and `align` calls `romaji` for every word it sees, so
+    a failure has no GPU to blame. The analyser is loaded lazily inside the op, so
+    this also proves the process does not need torch resident to answer a line.
+    """
+    process = spawn()
+    try:
+        read_event(process)
+        process.stdin.write(
+            json.dumps(
+                {"id": 1, "op": "romaji", "args": {"text": "君が遠のいただけ"}},
+                ensure_ascii=False,
+            )
+            + "\n"
+        )
+        process.stdin.flush()
+        reply = read_event(process, timeout=30.0)
+    finally:
+        process.kill()
+        process.wait()
+
+    assert reply["ok"] is True, reply
+    # The vowel length is the whole point of ADR-019: `toonoita`, not `tounoita`.
+    assert reply["result"]["romaji"] == "kimi ga toonoita dake"

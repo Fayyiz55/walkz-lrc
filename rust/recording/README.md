@@ -181,3 +181,34 @@ That last row is the one to remember. A recording is only as sharp as its
 arguments: 1,406 `romaji` cases gated nothing at all about the single most
 important decision in the port, because none of them was long enough to reach the
 code path where it matters.
+
+## The Rust side's audit is partial: 9/17 (`rust_mutation_audit.py`)
+
+`.venv/bin/python -u rust/recording/rust_mutation_audit.py` mutates
+`rust/align-rs/src/port.rs` and re-runs `check_rust.py align` for each edit. On the
+first honest run it caught 9 of 18; one of the 18 was a no-op, so the effective
+score is **9/17**. ADR-020 records the decision not to describe the `align` gate as
+complete until it is 17/17.
+
+The eight survivors, and what each needs to be caught:
+
+| Mutation | The case that would catch it |
+| --- | --- |
+| `SUB` 10 → 11 | Two matched lyric/ASR tokens whose best path changes when a substitution costs more than one gap |
+| `GAP` 12 → 10 | A sheet where skipping one word beats substituting it — a dropped ASR token between two matches |
+| `cells <= MAX_DP_CELLS` → `<` | A sheet whose `len(words) * len(lyrics)` is inside a hair of `12_000_000` |
+| densest cluster loses to the first | Two clusters with equal key length, where the later one has better confidence |
+| borrowed words never released | Two lyric lines where the second line's words begin before the first line's last word ends |
+| emptied sheet still reads the audio | Impossible as recorded: `align(0, [])` returns the same empty `Alignment` either way, so only a panic-catching case distinguishes them |
+| difflib strict tie-break → non-strict | A `SequenceMatcher` input with two equally long but differently placed matches |
+| block path drops its `sort_unstable` | A `_map_with_blocks` input whose blocks arrive out of order |
+
+Two things to keep in mind when adding these:
+
+* The gate is `check_rust.py align`, which runs the **adapter** cases. A new case
+  must be written by hand in `make_inputs.py` if it needs real `Word` objects —
+  `record` writes them as `{"$repr": "Word"}` and the adapter rejects that.
+* A mutation can **hang** rather than fail. `release_borrowed_words` spins forever
+  if its `changed` flag is set without the body changing, which is what happened
+  here at 99.9% CPU for 25 minutes. The audit now times the gate out at 180 s and
+  reports a hang as caught; keep that timeout.

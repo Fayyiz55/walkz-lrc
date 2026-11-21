@@ -47,6 +47,14 @@ OPS = {
     "separate": ops.op_separate,
     "detect_language": ops.op_detect_language,
     "transcribe": ops.op_transcribe,
+    # Text ops (ADR-019): no GPU, but the same pipe. `romaji` is here because
+    # lindera cannot supply `feature.kana`; the others travel with it because
+    # they share the analyser.
+    "romaji": ops.op_romaji,
+    "romaji_split": ops.op_romaji_split,
+    "romaji_fill": ops.op_romaji_fill,
+    "similarity": ops.op_similarity,
+    "needs_romaji": ops.op_needs_romaji,
     "ping": lambda _args: {"pong": True},
 }
 

@@ -11,12 +11,18 @@
 #       --index-url https://download.pytorch.org/whl/cu124
 #   uv pip install --python .venv/bin/python -r requirements.txt
 #
-# Deliberately absent: fastapi, pydantic, uvicorn, fugashi, unidic-lite,
-# pykakasi, torchaudio, and every `*-cu13` wheel -- ~2.2 GB of things the GPU
-# path never imports. Measured: 5.4 GB against the dev environment's 7.6 GB.
+# `fugashi` + `unidic-lite` are here for ADR-019: `to_romaji` stays in Python
+# because lindera cannot supply `feature.kana`. They cost ~50 MB, not ~2 GB.
+#
+# Deliberately absent: fastapi, pydantic, uvicorn, pykakasi, torchaudio, and
+# every `*-cu13` wheel -- ~2.2 GB of things neither path imports.
 torch==2.6.0
 demucs==4.1.0
 faster-whisper==1.2.1
 # `av` 19 removed the `metadata_errors` kwarg faster-whisper 1.2.1 passes.
 av==18.1.0
 numpy==2.5.4
+# The analyser behind `to_romaji` (ADR-019). Patch-pinned for the same reason as
+# `av`: the tokenisation it produces IS the romaji output.
+fugashi==1.5.2
+unidic-lite==1.0.8
