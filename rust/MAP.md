@@ -113,7 +113,7 @@ config in before each half.
 
 **Pass `--build` to gate the Rust binary.** Without it the script uses the config as
 committed, and the HTTP half's `run` is `rust/app-fixtures/serve.sh`, which starts the
-*Python* app. A run that omits `--build` passes 284/284 against the original and proves
+*Python* app. A run that omits `--build` passes the same count against the original and proves
 nothing about the port — it happened during this work, and the giveaway is one line in
 the report:
 

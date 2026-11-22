@@ -13,7 +13,7 @@ text ops (ADR-019).
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
-| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **284/284**, **fallback rate 0.0%** |
+| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **289/289**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
@@ -33,7 +33,7 @@ Ported, gated and benchmarked:
 | `audio` | — | 13/13 byte-exact | 16 unit tests |
 | `jobs` | 27 unit tests | 537 app cases | 28 path cases, 0 mismatches |
 | `cli` | — | 537 app cases | 253/253 replay |
-| `api` | 44 app tests | 537 app cases | 284/284 replay |
+| `api` | 44 app tests | 537 app cases | 289/289 replay |
 
 `lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
@@ -88,7 +88,7 @@ stack — only the sidecar's venv.
 
 1. **Lift — done by hand, not by `app lift`** (ADR-022). The tool refuses on this
    tree and would satisfy itself by regenerating `units/mod.rs` and `main.rs` from its
-   own axum scaffold, discarding the Starlette-exact router that earns 284/284, then
+   own axum scaffold, discarding the Starlette-exact router that earns 289/289, then
    strip the pyo3 boundaries that the 692 adapter cases load their `.abi3.so` through.
    What it would have added has been done directly: the CLI kill switch is gone, so
    is `reqwest`, `original.rs` became `lifecycle.rs` (the fallback log handshake and
@@ -249,7 +249,7 @@ These are the ones a resuming session would otherwise rediscover.
   the listener. Deleting it would make the next regression silently uncounted.
 - **`replay.sh` without `--build` gates the Python app, not the port.** The HTTP half's
   `run` in `rust-anything.http.json` is `rust/app-fixtures/serve.sh`, which starts
-  uvicorn. Such a run passes 284/284 and proves nothing; the tell is
+  uvicorn. Such a run passes the same count and proves nothing; the tell is
   `Build: rust/app-fixtures/serve.sh` and `Fallback rate: not reported by this
   build` in `replay-report.md`. Always pass
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
