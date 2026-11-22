@@ -124,6 +124,11 @@ async fn main() {
         })
         .expect("starting the worker thread");
 
+    // Say which device the ML sidecar will use, before any job asks. A build that
+    // fell back to CPU looks identical to a GPU one until a song is timed, and the
+    // handshake is the only honest source for it.
+    eprintln!("stt2lrc listening on {address} — {}", backend.device_line());
+
     let app = units::App {
         workdir,
         registry,

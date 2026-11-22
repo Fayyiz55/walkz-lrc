@@ -51,6 +51,26 @@ impl SidecarBackend {
         self.sidecar.stop();
     }
 
+    /// One line naming the device the sidecar will use, for the startup log.
+    ///
+    /// The handshake is the only place this is known — the sidecar decides between
+    /// `cuda` and `cpu` by probing the GPU itself, and a build that silently fell
+    /// back to CPU is otherwise indistinguishable from a fast one until someone
+    /// times a song. This spawns the child early to find out, which is what the
+    /// first job would have done anyway.
+    pub fn device_line(&self) -> String {
+        if self.sidecar.ping().is_err() {
+            return "sidecar: not reachable".to_string();
+        }
+        match self.sidecar.ready() {
+            Some(ready) => match ready.device.as_str() {
+                "cuda" => format!("sidecar: cuda ({})", ready.python),
+                other => format!("sidecar: {other} ({})", ready.python),
+            },
+            None => "sidecar: no handshake".to_string(),
+        }
+    }
+
     /// The `TypeName: message` form, for the engine's `JobError`.
     fn text(error: SidecarError) -> String {
         error.to_port_string()

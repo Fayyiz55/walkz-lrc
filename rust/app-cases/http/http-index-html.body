@@ -67,6 +67,16 @@
     --glass-2: rgba(22, 22, 24, .84);
     --glass-edge: rgba(255, 255, 255, .14);
     --glass-edge-hi: rgba(255, 255, 255, .24);
+    /* The tab strip draws its own edges, and they are the one place a hairline
+       is load-bearing: the selection capsule used to be a second white fill
+       (--glass-2 is --glass at a higher alpha), which composites to 1.08:1
+       against the bar and is therefore invisible on BOTH grounds. A control
+       boundary owes 3:1 (WCAG 1.4.11), so the capsule takes the line colour
+       instead of a lighter glass, and the frame stays quieter so the capsule
+       still reads as the selected thing. Measured against the composited bar:
+       capsule 3.44:1 cream / 3.47:1 ink; frame 1.75 / 1.49. */
+    --edge-frame: rgba(215, 213, 207, .16);
+    --edge-sel: rgba(215, 213, 207, .46);
     --glass-blur: blur(24px) saturate(1.4);
     /* The ground field. A flat canvas gives `backdrop-filter` nothing to blur, so
        the glass bars composited back to exactly the canvas and read as opaque.
@@ -116,6 +126,8 @@
       --glass-2: light-dark(rgba(255, 255, 255, .84), rgba(22, 22, 24, .84));
       --glass-edge: light-dark(rgba(27, 36, 86, .16), rgba(255, 255, 255, .14));
       --glass-edge-hi: light-dark(rgba(255, 255, 255, .70), rgba(255, 255, 255, .24));
+      --edge-frame: light-dark(rgba(27, 36, 86, .28), rgba(215, 213, 207, .16));
+      --edge-sel: light-dark(rgba(27, 36, 86, .55), rgba(215, 213, 207, .46));
       --fx-fill: light-dark(#1B2456, #EDEBE2);
       --fx-shade: light-dark(#2FA8B8, #24366E);
       --fx-line: light-dark(#1B2456, #9FC3D8);
@@ -196,7 +208,7 @@
      hierarchy. Only the selection capsule picks up the material, and even that
      is a fill rather than a blur, for the reason on its own rule. */
   .tabs { position: relative; display: flex; width: fit-content; max-width: 100%; padding: 5px;
-          margin: 0; border: var(--bw) solid var(--glass-edge); border-radius: 13px;
+          margin: 0; border: var(--bw) solid var(--edge-frame); border-radius: 13px;
           background: transparent; }
   /* The capsule is deliberately NOT a second blur. It sits inside the bar, which
      is already sampling what is behind the two of them, so a backdrop-filter
@@ -204,7 +216,7 @@
      visible gain. It reads as a raised surface from its lighter fill plus the
      bright hairline above it — which is what glass looks like on glass. */
   .ind { position: absolute; top: 5px; bottom: 5px; left: 5px; width: 0; z-index: 0;
-         border: var(--bw) solid var(--glass-edge-hi); border-radius: 9px;
+         border: var(--bw) solid var(--edge-sel); border-radius: 9px;
          background: var(--glass-2); }
   /* The pill is driven frame by frame by the spring in the beats block, so it
      carries no CSS transition of its own. Without the core it falls back to
@@ -400,6 +412,10 @@
        half-seen row. This is an override of the same surfaces, not a new one. */
     .floats, .foot, #theme, .tgroup, #toggle-preview, .ind {
       background: var(--canvas); border-color: var(--text); }
+    /* The strip's frame is deliberately the quietest hairline on the page, which
+       is the wrong answer when this query is asking for contrast. It has no fill
+       of its own, so only the edge is strengthened. */
+    .tabs { border-color: var(--text); }
     .floats { border-bottom-width: 2px; }
     .floats::after { background: linear-gradient(var(--canvas), transparent); }
     .foot::before { background: linear-gradient(transparent, var(--canvas)); }
@@ -691,13 +707,14 @@ async function start(mode) {
     // An upload refused outright never becomes a job, so the previous result stays
     // on screen under the error. Clear this tab; the message says what went wrong.
     delete state.sessions[mode];
+    forget(mode);
     if (state.mode === mode) {
       placeWork().classList.remove("on");
       state.job = null; state.rows = []; state.sel = -1;
       $("rows").innerHTML = ""; $("count").textContent = "";
       stopAudio();
     }
-    status.innerHTML = `<span class="err">${error.message}</span>`;
+    status.innerHTML = `<span class="err">${esc(error.message)}</span>`;
   }
 }
 $("go-t").onclick = () => start("transcribe");
@@ -711,6 +728,14 @@ $("go-r").onclick = () => start("romaji");
 // sitting under "Transcribe" — and a job finishing in the other tab repainted the
 // visible table.
 // modes:start — extracted verbatim by tests/test_ui_mode.py.
+// Server text is not markup. `detail` echoes the upload's filename and `job.error`
+// can carry an ffmpeg path, both attacker-influenced, and `paintStatus` writes with
+// `innerHTML` for the progress bar and the warning rows. Escaping the value keeps
+// the markup and drops the payload: a filename is not a place to run code.
+// It lives inside this block because the block is sliced out and run on its own.
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
+  { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
 function stash() {
   if (!state.job) return;
   state.sessions[state.mode] = {
@@ -725,6 +750,7 @@ function switchMode(mode) {
   paintTabs();
   restore();
   renderFiles();
+  rememberMode(mode);
 }
 
 // Only the tab strip and the panels: `openJob` moves to a tab that has no sheet to
@@ -828,7 +854,7 @@ function setPlayhead(time) {
 
 function paintStatus(job) {
   const status = $("status-" + KEY[job.mode]);
-  if (job.stage === "failed") { status.innerHTML = `<span class="err">${job.error}</span>`; return; }
+  if (job.stage === "failed") { status.innerHTML = `<span class="err">${esc(job.error)}</span>`; return; }
   if (job.stage !== "done") {
     // A queued job was a dead bar at 0% for as long as the queue was long. The
     // count comes from /api/health rather than the job, so the recorded job
@@ -841,13 +867,13 @@ function paintStatus(job) {
       return;
     }
     status.innerHTML = `${job.stage} ${job.progress}%<div class="bar"><i style="width:${job.progress}%"></i></div>` +
-      (job.note ? `<div class="hint">${job.note}</div>` : "");
+      (job.note ? `<div class="hint">${esc(job.note)}</div>` : "");
     return;
   }
   // A romaji job that found every twin already in place has nothing to warn about,
   // but saying so is the difference between "it worked" and "did it do anything?".
-  status.innerHTML = job.warnings.map((w) => `<div class="warn">${w}</div>`).join("") +
-    (job.note ? `<div class="hint">${job.note}</div>` : "");
+  status.innerHTML = job.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join("") +
+    (job.note ? `<div class="hint">${esc(job.note)}</div>` : "");
 }
 
 function openJob(job) {
@@ -860,6 +886,7 @@ function openJob(job) {
   clearTimeout(state.timers[state.mode]);
   state.sessions[state.mode] = { job, rows: [], sel: -1, at: 0 };
   state.job = job;
+  remember(job.mode, job.id);
   placeWork().classList.add("on");
   $("rows").innerHTML = "";
   $("count").textContent = "";
@@ -869,6 +896,85 @@ function openJob(job) {
   state.pending = null;
   placeAudio(job);
   poll(state.mode);
+}
+
+// ── surviving a refresh ─────────────────────────────────────────────────────
+// A job outlives the page: the server keeps running it, but the page forgot which
+// one it was, because the URL is always `/` and nothing asked the server what it
+// had. `GET /api/jobs` is a recorded 405 (the Python original answers that too),
+// so the id has to be the page's own memory. Same convention as `stt2lrc.theme`.
+const JOB_KEY = (mode) => `stt2lrc.job.${mode}`;
+// The visible tab is also worth remembering: a refresh that restores the job but
+// lands you on another tab looks exactly like the bug it is meant to fix.
+const MODE_KEY = "stt2lrc.mode";
+
+function remember(mode, id) {
+  try { localStorage.setItem(JOB_KEY(mode), id); } catch {}
+}
+
+function forget(mode) {
+  try { localStorage.removeItem(JOB_KEY(mode)); } catch {}
+}
+
+function rememberMode(mode) {
+  try { localStorage.setItem(MODE_KEY, mode); } catch {}
+}
+
+// Restore the tab before `resume` runs, so the job that belongs to it takes the
+// visible-tab path instead of being parked out of sight.
+function restoreMode() {
+  let mode = null;
+  try { mode = localStorage.getItem(MODE_KEY); } catch {}
+  if (!mode || mode === state.mode || !(mode in KEY)) return;
+  state.mode = mode;
+  paintTabs();
+  renderFiles();
+}
+
+// Reattach to a job this tab left behind. Deliberately quiet: `openJob` follows
+// `job.mode` and would pull the user onto another tab on load, so this stays put
+// and adopts whichever mode the job says it belongs to.
+//
+// Reusing `openJob` for the visible tab is the point: it is the one path already
+// tested for painting a sheet, a failed job and the player, and a second copy of
+// that paint is a second place for the two to drift apart.
+async function resume() {
+  for (const mode of Object.keys(KEY)) {
+    let id = null;
+    try { id = localStorage.getItem(JOB_KEY(mode)); } catch {}
+    if (!id) continue;
+    let job;
+    try {
+      const response = await fetch(`/api/jobs/${id}`);
+      // A restart empties the in-memory table, so the id answers 404. Forget it
+      // rather than leaving a key that can never resolve.
+      if (!response.ok) { forget(mode); continue; }
+      job = await response.json();
+    } catch {
+      continue;
+    }
+    // A second tab may have started something here while this one was loading.
+    if (state.sessions[job.mode]?.job) continue;
+    // A job that failed while the page was closed has no sheet, and `openJob`
+    // paints a container as occupied — an empty table with a live Download button
+    // reads as a success with no rows. Forget it and leave the tab as it was.
+    if (job.stage === "failed") { forget(mode); continue; }
+    if (job.mode === state.mode) {
+      // The visible tab takes the proven path. `openJob` polls, so a job still
+      // running keeps reporting and a finished one simply paints its sheet.
+      openJob(job);
+      // `openJob` starts the table empty for a fresh job; a restored one brings
+      // the rows it already has.
+      state.rows = state.sessions[job.mode].rows = job.rows ?? [];
+      render();
+      continue;
+    }
+    // A background tab keeps its session and only paints its own status line; it
+    // is still polled so its sheet is ready the moment you tap the tab.
+    state.sessions[job.mode] = { job, rows: job.rows ?? [], sel: -1, at: 0 };
+    paintStatus(job);
+    if (job.stage !== "done" && job.stage !== "failed") poll(job.mode);
+  }
 }
 
 // One timer per tab, so a job in a background tab keeps making progress and
@@ -893,6 +999,9 @@ async function poll(mode) {
   session.job = job;
   const visible = state.mode === mode;
   if (job.stage === "failed" || job.stage === "done") clearTimeout(state.timers[mode]);
+  // A finished job is still worth resuming after a refresh — the sheet and the
+  // download are the point of the job — so only a failed one drops its key.
+  if (job.stage === "failed") forget(mode);
   // The tab may have been replaced by a newer job while this request was in flight.
   if (state.sessions[mode] !== session) return;
   paintStatus(job);
@@ -1146,6 +1255,11 @@ $("add").onclick = () => {
 };
 $("download").onclick = () => { if (state.job) location.href = `/api/jobs/${state.job.id}/download`; };
 renderFiles();
+// A refresh used to lose a running job: the server kept working, the page forgot
+// which job it was. The tab comes back first so its job is the visible one, then
+// the remembered ids are asked for once, after the page can paint.
+restoreMode();
+resume();
 // ── ground switch ───────────────────────────────────────────────────────────
 // The head script already applied the stored ground. This only paints the label
 // and runs the reveal: a theme change is a wipe out of the button you pressed,

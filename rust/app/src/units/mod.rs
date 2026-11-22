@@ -289,7 +289,15 @@ fn valid_host_header(value: &str) -> bool {
 
 async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let bytes = match axum::body::to_bytes(body, usize::MAX).await {
+    // A body is buffered before anything can measure it, so the ceiling has to be
+    // here rather than in `save`. The two upload routes carry at most a song and a
+    // lyric file, each capped at `max_upload`, plus multipart overhead; a row
+    // update carries one lyric file's worth of text. Anything past that is refused
+    // before it becomes an allocation — the Python original streams to a spooled
+    // temp file, so it pays disk, and this must not pay RAM instead.
+    let limit = (app.max_upload.saturating_mul(2)).saturating_add(1 << 20);
+    let limit = usize::try_from(limit).unwrap_or(usize::MAX);
+    let bytes = match axum::body::to_bytes(body, limit).await {
         Ok(bytes) => bytes,
         Err(_) => return api::detail(StatusCode::BAD_REQUEST, "unreadable request body"),
     };

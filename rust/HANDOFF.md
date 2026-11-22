@@ -272,7 +272,33 @@ These are the ones a resuming session would otherwise rediscover.
   (ink: blue .22 / aqua .16; cream: deep .07 / blue .05) and the blur finally has
   an edge to soften. Both `prefers-reduced-transparency` and `prefers-contrast`
   remove the field, since it exists only to feed the blur and it costs contrast.
-- Building the PyO3 `.so` for a Python-side check needs a manual copy:
+- **The canonical server is the host unit on the CUDA venv, not the container.**
+  `rust/stt2lrc-host.service` runs `rust/app/target/release/stt2lrc` with
+  `STT2LRC_SIDECAR_PYTHON=rust/sidecar/.venv/bin/python` (torch 2.6.0+cu124). The
+  quadlet's file was moved to `stt2lrc.container.disabled` so the generator stops
+  producing `stt2lrc.service`; renaming it back re-arms the CPU deployment, and both
+  want `:8000` (the host unit declares `Conflicts=stt2lrc.service`). Measured
+  10.0x: 20.0 s vs 200.7 s on the same 75 s clip, both cold-stem (ADR-030).
+- **The server says its device on startup.** `main.rs` prints
+  `stt2lrc listening on <addr> — sidecar: cuda (3.12.14)` by pinging the sidecar
+  early. A build that fell back to CPU reads `sidecar: cpu` and is otherwise
+  indistinguishable from a fast one until someone times a song.
+- **A refresh keeps a job because the page remembers its id, not because the server
+  lists jobs.** `web/index.html` stores `stt2lrc.job.<mode>` and `stt2lrc.mode` and
+  re-fetches `GET /api/jobs/{id}` on load. There is no `GET /api/jobs` (a recorded
+  405), so do not "fix" this with a new route: it would break the Python contract.
+  A server restart legitimately empties the table, and the 404 path drops the key.
+  `tests/test_ui_resume.py` slices the `modes:` block and runs it under node.
+- **Server text goes through `innerHTML`, so it must be escaped.** `esc()` lives
+  *inside* the `modes:` block because that block is extracted and run on its own —
+  put it outside and `tests/test_ui_mode.py` fails with `esc is not defined`. The
+  413 path really does echo the raw upload filename, so the escaping is load-bearing.
+- **`pyjson::loads` has a depth cap and the body read has a ceiling.** Without them
+  a deeply nested `PUT …/rows` aborted the process (taking the running job with it)
+  and an oversize post was allocated before any check. The ceiling is
+  `2 * max_upload + 1 MiB` in `answer()`. Re-prove with the 5000-level array and a
+  382 MB body if either is touched again.
+- **Do not build the PyO3 `.so` for a Python-side check without this copy:**
   `cp rust/<u>-rs/target/debug/lib<u>_rs.so rust/<u>-rs/python/<u>_rs/_native$(python -c "import sysconfig;print(sysconfig.get_config_var('EXT_SUFFIX'))")`.
 
 ## Local environment quirks

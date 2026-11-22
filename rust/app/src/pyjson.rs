@@ -257,6 +257,14 @@ pub struct DecodeError {
     pub message: &'static str,
 }
 
+/// The deepest nesting this parser will follow.
+///
+/// Python's `json.loads` recurses too and raises `RecursionError`, which the app
+/// turns into a 500 with the server still alive. Here the recursion is native
+/// stack, so no limit means a crafted body aborts the process — and that kills
+/// whatever job was running. 128 is far past any real row payload.
+const MAX_DEPTH: usize = 128;
+
 /// Parse a document exactly as `json.loads` does, or fail where it does.
 ///
 /// The seven messages, in the order the decoder can produce them:
@@ -277,6 +285,7 @@ pub fn loads(text: &str) -> Result<Value, DecodeError> {
     let mut parser = Parser {
         chars: &chars,
         at: 0,
+        depth: 0,
     };
     parser.whitespace();
     let value = parser.value()?;
@@ -290,9 +299,25 @@ pub fn loads(text: &str) -> Result<Value, DecodeError> {
 struct Parser<'a> {
     chars: &'a [char],
     at: usize,
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
+    /// One level deeper, or an error rather than a stack overflow.
+    ///
+    /// This parser recurses one stack frame per nesting level, and Python's
+    /// `json.loads` answers `RecursionError` — a catchable exception — where the
+    /// Rust equivalent would abort the whole process and kill any running job
+    /// (ADR-032). The depth is counted rather than the remaining stack because it
+    /// is the same number in every build.
+    fn descend(&mut self) -> Result<(), DecodeError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.error("Recursion limit exceeded"));
+        }
+        Ok(())
+    }
+
     fn error(&self, message: &'static str) -> DecodeError {
         DecodeError {
             pos: self.at,
@@ -322,11 +347,17 @@ impl<'a> Parser<'a> {
             }
             '{' => {
                 self.at += 1;
-                self.object()
+                self.descend()?;
+                let value = self.object();
+                self.depth -= 1;
+                value
             }
             '[' => {
                 self.at += 1;
-                self.array()
+                self.descend()?;
+                let value = self.array();
+                self.depth -= 1;
+                value
             }
             'n' => self.literal("null", Value::Null),
             't' => self.literal("true", Value::Bool(true)),

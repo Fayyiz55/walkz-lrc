@@ -57,6 +57,10 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 027 | CPU and GPU are separate output domains — whisper diverges too, not only Demucs |
 | 028 | The align panel has one box per kind, and a second file is refused, not swapped in |
 | 029 | The glass needs a static ground field; it is removed for reduced transparency and more contrast |
+| 030 | The canonical server is the host binary on the CUDA venv, not the container (10.0x measured) |
+| 031 | A job survives a refresh by remembering its id per tab, not by listing jobs |
+| 032 | Server text is escaped before `innerHTML`, and both parsers bound their recursion |
+| 033 | The tab strip gets its own edge tokens, and the selection capsule owes 3:1 |
 
 ## Units
 
@@ -197,6 +201,9 @@ byte for byte, and a full song transcribed end to end (ADR-023 has the cold-`/mo
 trap). The lift's substance is done by hand and recorded as ADR-022: the kill switch and
 `reqwest` are gone, the binary links no PyO3, and `rust/app/tests/app_cases.rs` runs the
 recorded CLI cases under `cargo test`. ADR-024 closed ADR-020 at 16/16 (the 9/17 had
-measured only one of the crate's two gates). The running service is the quadlet
-`~/.config/containers/systemd/stt2lrc.container` (ADR-026), published on loopback only
-(ADR-025). See `HANDOFF.md` for the resumable state.
+measured only one of the crate's two gates). The running service is the host unit
+`stt2lrc-host.service` on the CUDA venv (ADR-030), published on loopback only
+(ADR-025); the container that ADR-026 made canonical is now a CPU-only alternative,
+its unit-file name moved aside so the quadlet generator stops producing it. A refresh
+keeps a running job (ADR-031), and the request path is escaped and bounded (ADR-032).
+See `HANDOFF.md` for the resumable state.

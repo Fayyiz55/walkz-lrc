@@ -1,0 +1,53 @@
+# stt2lrc — host-native server on the GPU (ADR-030)
+#
+# Install:
+#   cp rust/stt2lrc-host.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now stt2lrc-host.service
+#
+# This is the CUDA path. The container stays CPU by construction (its image
+# installs torch from the +cpu index, and this host has no nvidia-container-
+# toolkit to pass the device in). Measured on this machine, same 75 s clip, both
+# cold-stem: 20.0 s here against 200.7 s in the container, 10.0x. See ADR-027 and
+# ADR-030.
+#
+# The name is deliberately NOT `stt2lrc.service`: the quadlet generator already
+# owns that name, and a hand-written unit with the same name collides with it.
+# Stop and disable the quadlet before enabling this one — two servers cannot both
+# bind :8000.
+
+[Unit]
+Description=stt2lrc (Rust port) — transcription web UI, host-native, CUDA
+Documentation=file:///home/faiz/project/stt-to-lrc/rust/CONTAINER-RUST.md
+# The quadlet's unit is the CPU deployment of the same port; whichever is enabled
+# must win cleanly rather than racing for the bind.
+Conflicts=stt2lrc.service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# The binary resolves web/index.html and the sidecar's package through
+# CARGO_MANIFEST_DIR and relative paths, so the checkout has to be the cwd.
+WorkingDirectory=/home/faiz/project/stt-to-lrc
+ExecStart=/home/faiz/project/stt-to-lrc/rust/app/target/release/stt2lrc
+Environment=PORT=8000
+# Loopback by default; ADR-025. Override only to expose it deliberately.
+Environment=STT2LRC_HOST=127.0.0.1
+Environment=STT2LRC_WORK=/home/faiz/project/stt-to-lrc/work
+# The one line that makes this the GPU deployment: the venv with torch+cu124.
+# The image's /app/.venv is torch+cpu and is not referenced here at all.
+Environment=STT2LRC_SIDECAR_PYTHON=/home/faiz/project/stt-to-lrc/rust/sidecar/.venv/bin/python
+# The sidecar is a child process; a plain `stop` must take it too, not orphan a
+# python holding ~5 GB of VRAM.
+KillMode=mixed
+# A CPU job takes minutes and a GPU job under a minute, but a Demucs pass on a
+# long song can still outlast a short grace period. ADR-noted: a job in progress
+# does die on stop, losing that job; the stem in work/cache survives, so the retry
+# skips separation.
+TimeoutStopSec=120
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

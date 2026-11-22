@@ -1,8 +1,16 @@
 # stt2lrc (Rust port) as a Podman quadlet — source of truth.
 #
+# This is the CPU deployment. It is no longer the canonical server on a machine
+# with a GPU: ADR-030 moved that to `rust/stt2lrc-host.service`, which runs the
+# same binary on the CUDA venv and is measured 10.0x faster on the same song
+# (20.0 s vs 200.7 s, both cold-stem). The image here installs torch from the
+# `whl/cpu` index and cannot be given the GPU on WSL2 (no nvidia-container-toolkit,
+# no CDI spec), so the two are genuinely different devices, not one at two speeds.
+#
 # Install: copy this file to ~/.config/containers/systemd/stt2lrc.container,
 # then `systemctl --user daemon-reload`. The path inside it is this checkout, so
-# edit that before installing if the repo lives somewhere else.
+# edit that before installing if the repo lives somewhere else. Stop and disable
+# the host unit first — both want :8000.
 #
 # Quadlets are enabled by the generator: the unit appears in default.target as
 # soon as the file exists, so `systemctl --user enable` correctly refuses with

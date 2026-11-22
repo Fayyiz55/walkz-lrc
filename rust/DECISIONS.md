@@ -953,7 +953,8 @@ already solves.
 
 ## ADR-026: The canonical server runs as a Podman quadlet, on the CPU image
 
-Status: accepted (2026-11-21)
+Status: active for the container recipe; the *container-as-canonical-server*
+part is superseded by ADR-030
 
 **Context.** A working port is not a running service. After a reboot the
 bare-metal server on 8000 was simply gone, and the two servers left running from
@@ -1129,3 +1130,171 @@ drop boxes.* Rejected in the conversion: content stays opaque, and a blur inside
 the blurred bar would blur a blurred backdrop. (c) *An animated or parallaxed
 gradient.* It would need a reduced-motion path of its own for a background nobody
 is meant to watch.
+
+## ADR-030: The canonical server is the host binary on the CUDA venv
+
+**Context.** ADR-026 made the rootless quadlet the canonical server, publishing
+`127.0.0.1:8000` from `stt2lrc-rust:latest`. That image is CPU by construction
+(`Containerfile.rust` installs torch from `https://download.pytorch.org/whl/cpu`),
+and this host cannot pass the GPU in anyway: there is no `nvidia-container-toolkit`
+and no CDI spec, so `cuInit` inside a container returns 100
+(`CUDA_ERROR_NO_DEVICE`) even with `/dev/dxg` and `/usr/lib/wsl` mounted. Verified
+on this machine: the image's own interpreter reports `torch 2.6.0+cpu, cuda False`,
+while `rust/sidecar/.venv` reports `2.6.0+cu124, cuda True, RTX 3070`.
+
+The cost was measured rather than assumed, same 75 s clip, both cold-stem, one run
+each on the same machine:
+
+| Run | Device | Wall time |
+| --- | --- | --- |
+| host unit `stt2lrc-host.service` | CUDA | **20.0 s** |
+| `stt2lrc-rust:latest` on `:8001` | CPU | **200.7 s** |
+
+**10.0x**, and the earlier longer-song figure in CONTAINER-RUST.md (50.4 s CUDA vs
+370.0 s CPU, 7.3x) points the same way. The user asked for the GPU by name.
+
+**Decision.** `rust/stt2lrc-host.service` is the canonical server: a
+`systemd --user` unit whose `ExecStart` is `rust/app/target/release/stt2lrc`,
+`WorkingDirectory` at the checkout, `STT2LRC_SIDECAR_PYTHON` pointing at
+`rust/sidecar/.venv/bin/python`. The quadlet is stopped, its unit-file name is
+moved aside so the generator stops producing `stt2lrc.service`, and the host unit
+declares `Conflicts=stt2lrc.service` so the two can never both hold `:8000`.
+
+The unit is deliberately **not** called `stt2lrc.service`: the quadlet generator
+owns that name, and a hand-written file with it is a collision rather than a
+replacement.
+
+**Consequences.** This supersedes the *container-as-canonical-server* half of
+ADR-026 only; ADR-025's loopback default and ADR-023's warm-model rule still hold,
+and the container remains a working CPU deployment for a machine with no GPU. The
+CPU and GPU output domains stay separate (ADR-027) — a stem separated on CPU is
+reused by a GPU run, so any timing comparison must clear `work/cache` first, and
+switch deployments deliberately rather than comparing across them.
+
+**Rejected alternatives.** (a) *Keep the container and install the toolkit.* It
+still needs a ~5 GB CUDA wheel rebuild plus `nvidia-ctk` on WSL2, and the image's
+torch index makes the current image unusable on GPU no matter what is passed in.
+(b) *Run both and let the user pick a port.* Two deployments sharing one stem cache
+across two device domains is exactly the ADR-027 trap, and it doubles what has to
+be kept green. (c) *Leave the quadlet enabled and rely on `Conflicts=`.* Whichever
+systemd resolves first would win, which is not a decision.
+
+## ADR-031: A job survives a refresh by remembering its id per tab
+
+**Context.** The server keeps a running job alive, but the page lost it: the URL is
+always `/`, nothing on load asks the server what it has, and `GET /api/jobs` answers
+`405 Method Not Allowed` — a recorded gate case, because the Python original does
+the same. So a refresh during a long Demucs pass showed an empty panel while the
+work continued.
+
+**Decision.** `web/index.html` stores the last job id per mode under
+`stt2lrc.job.<mode>` and the visible tab under `stt2lrc.mode` — the same
+`localStorage` convention as `stt2lrc.theme`. On load, `restoreMode()` runs before
+`resume()`, which asks `GET /api/jobs/{id}` (a route that already exists) for each
+remembered id and reattaches through the already-tested `openJob` path.
+
+The restore is deliberately quiet and follows the *job's* mode, never the mode it
+was remembered under, so a background job is adopted into its own tab instead of
+pulling the user across on load. A `404` forgets the key, and a job that failed
+while the page was away forgets it too rather than painting an empty table with a
+live Download button.
+
+**Consequences.** No new route, no change to the job JSON, and no gate re-record
+beyond the page body snapshot that any `web/index.html` edit needs. The honest
+limit: the id is the *page's* memory, so a refresh on a different device cannot
+find it — that would need `GET /api/jobs`, and therefore a Python change first.
+
+**Rejected alternatives.** (a) *Add `GET /api/jobs`.* Refused: it breaks the
+byte-for-byte contract with the Python original, the same trap that stopped a
+`position` field. (b) *Put the id in the URL only (`?job=<id>`).* Survives a hard
+refresh but not the common case of a reload with the address bar untouched, and it
+makes the id a shared link to someone else's machine it cannot resolve on.
+(c) *Keep the whole job in `localStorage`.* Rows are the server's truth and an
+editable sheet would race the poll; only the id is safe to keep.
+
+## ADR-032: Server text is escaped before markup, and both parsers bound recursion
+
+**Context.** A read-only audit found three defects on the request path, two of
+which are code the Python original does not share:
+
+1. `paintStatus` and `start` wrote `job.error`, `job.note`, `job.warnings` and the
+   upload's `detail` through `innerHTML`. The 413 path echoes the raw upload
+   filename, so a file named `x.<img src=x onerror=…>.mp3` came back as live markup.
+2. `POST /api/jobs` read the body with `to_bytes(body, usize::MAX)`, so a large
+   post was an allocation before any size check ran. The Python original streams to
+   a spooled temp file and caps while copying, so the two never agreed on this.
+3. `pyjson::loads` recursed once per nesting level with no limit, where Python's
+   `json.loads` raises `RecursionError` — a catchable exception — for the same
+   input. Deep JSON aborted the Rust process and took the running job with it.
+
+**Decision.** `esc()` escapes server text at the four `innerHTML` sinks; it lives
+inside the `modes:` block because that block is extracted and run on its own by
+`tests/test_ui_mode.py`. The body ceiling is `2 * max_upload + 1 MiB`, applied in
+`answer()` where the buffering happens. `pyjson` counts depth and returns
+`Recursion limit exceeded` past 128, which surfaces as a `422` like any other
+decode error.
+
+Proven, not assumed: the shipped `paintStatus` run under node emits
+`&lt;img src=x onerror=alert(1)&gt;` and keeps its own `<div class="warn">`; a
+5000-level array answers `422` with the server still up; a 382 MB body is refused
+in 0.19 s with the process at 164 MB RSS.
+
+**Consequences.** Four `esc()` calls and one depth counter; no recorded case moved,
+because none of the gate cases carry a hostile filename, a deep body or an oversize
+post. The escaping is deliberately at the sink rather than at the source: the
+server still echoes the filename verbatim, which is what the recorded 413 body
+expects, and the page is what stops it being markup.
+
+**Rejected alternatives.** (a) *Strip the filename from the 413 message.* Cleaner,
+but it changes a recorded response body for a bug the client can fix on its own.
+(b) *Set a CSP and treat that as the fix.* Useful in depth, not a fix: the page has
+one inline script and one inline style, so a policy strong enough to stop the
+payload would need extracting both, for a file that ships as one page on purpose.
+(c) *Rely on `DefaultBodyLimit`.* It does not apply to a manual `to_bytes`, and the
+limit has to be the same number `_save` enforces.
+
+## ADR-033: The tab strip gets its own edge tokens, and the capsule owes 3:1
+
+**Context.** "I don't see any line between time my lyrics, maybe need to add a line
+black so it feel visible." The report was about the selected tab, and it was
+literally true. The capsule's fill is `--glass-2`, which is `--glass` at a higher
+alpha — the same colour — so capsule against bar composited to **1.08:1** on both
+grounds (cream `rgb(253,253,253)` against `rgb(243,244,244)`; ink identical). Its
+border was `--glass-edge-hi`, `white .70`, which measures **1.01:1** on cream: a
+white line inside a white fill. The strip's own frame, `--glass-edge`, was
+1.36:1. Nothing about the strip was visible except the label's colour change.
+
+**Decision.** Two dedicated tokens, rather than repurposing the bars' existing
+`--glass-edge` / `--glass-edge-hi`:
+
+- `--edge-frame: rgba(215,213,207,.16)` — the strip's outline, kept deliberately
+  quiet so it frames without competing with the capsule.
+- `--edge-sel: rgba(215,213,207,.46)` — the capsule's outline, the one that has to
+  be seen.
+
+Under `@supports (color: light-dark())` they become
+`light-dark(rgba(27,36,86,.28), rgba(215,213,207,.16))` and
+`light-dark(rgba(27,36,86,.55), rgba(215,213,207,.46))`, because a cream ground
+needs navy and an ink ground needs the warm grey. The capsule keeps its lighter
+fill; the *line* is what carries the selection.
+
+`prefers-contrast: more` adds `.tabs { border-color: var(--text) }`. The frame is
+the quietest hairline on the page by design, which is the wrong answer when the
+query is asking for contrast back; both contrast modes already forced `.ind` to
+`var(--line)` / `var(--text)`.
+
+**Consequences.** Measured from the shipped CSS against the composited bar:
+capsule **3.44:1 cream / 3.47:1 ink**, clearing WCAG 1.4.11's 3:1 for a control
+boundary; frame 1.75 / 1.49, deliberately below it because it is a group boundary
+and not a control. `--glass-edge` and `--glass-edge-hi` are untouched, so the bars
+did not change. The capsule is still a fill and not a second `backdrop-filter` —
+the existing reason for that holds and is unrelated to this fix.
+
+**Rejected alternatives.** (a) *Repurpose `--glass-edge-hi` for the capsule.* It
+would have raised the bars' edges too, and the report was not about the bars.
+(b) *Give the capsule a solid `var(--line)` border everywhere.* Passes easily but
+reads as a drawn box rather than glass, and the light-dark pair gets the right
+weight on each ground without a second rule. (c) *Add a bottom rule under the tab
+strip* (a literal "line between"). It would separate the strip from the panel,
+which was never hard to see, and leave the actual defect — an invisible selection
+— in place.
