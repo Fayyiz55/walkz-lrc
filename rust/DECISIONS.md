@@ -1599,3 +1599,82 @@ delete.* Stopping through Demucs and Whisper means a cancellation path through b
 GPU stages; the wasted GPU time is the cheaper half. (c) *Delete by job id.* Frees
 nothing, because the directory has a different id. (d) *Also drop the stem cache.*
 Content-addressed and shared; that would make one clear slow the next song.
+
+## ADR-040: A second timed reference, and why it did not rescue the target
+
+**Status.** Active. Does not change ADR-034; the target in `tools/accuracy.py` is
+unchanged and still missed.
+
+ADR-034 left one timed reference, `samples/m2-ja/1-06`, which cannot distinguish a
+per-song floor from a bug. The suite was also carrying a second, unnoticed one:
+`samples/test-sample-add-romaji/1-01 growth and mannerism` ships a **fully timed**
+`.lrc` with its `.m4a`, and was used only by the *romaji* case — the one mode whose
+contract is never to move a timestamp. So its timings were checked for stability and
+never once used to grade Time my lyrics, the mode that has to derive them.
+
+### It is a real oracle, not our own output
+
+Before grading against it, it was checked against onsets detected in its own vocal
+stem, with the same detector on both references:
+
+                        median |ref−onset|   within 300 ms   signed median
+    growth     (38)          50 ms              100%             −15 ms
+    m2-ja      (64)          40 ms              100%             +30 ms
+
+Our own alignment of growth manages 42% within 300 ms, so a sheet produced by this
+tool would score like our output, not like this. Both references are genuinely
+independent timing sheets; note also that their signed medians have **opposite
+signs**, which is the same disagreement seen again from the other side.
+
+It is now an `align` case beside its `romaji` case, with `strip_times` so the run
+cannot see the answers.
+
+### The second song contradicted the first
+
+Measured through the running service, on the seeded stems it actually uses:
+
+                        median   within ±300 ms   worst
+    m2-ja       (64)     170 ms        75%         570 ms
+    growth      (38)     370 ms        42%         720 ms
+
+Cross-checked against stem onsets, both references land 100% within 300 ms of a real
+onset (median 50 ms and 40 ms), so the miss is our output, not the oracle.
+
+**No single `lead_in` serves both.** Calling the aligner directly on the two cached
+stems, they want opposite corrections — growth peaks at 74% around −0.55/−0.60,
+m2-ja at 77% at −0.15 — and the best worst-song anywhere in the range −0.60 … 0.00 is
+**64% at −0.45**, below both isolated peaks. A per-song
+estimate from the stem scored *worse* on both (growth 24% at −0.03, m2-ja 64% at
+−0.08), so the deviation is not a correctable constant either.
+
+**Rejected.** (a) *Move `lead_in` to the joint optimum.* Below both peaks, and tuning
+one constant to two songs without a mechanism. (b) *Estimate `lead_in` per song from
+stem onsets.* Measured; worse on both. (c) *Fit a per-song correction from the
+reference.* That is reading the answer key. (d) *Lower `GOOD_WITHIN` until it
+passes.* The miss is a true description of the residual.
+
+### A near-miss worth recording
+
+Analysing growth on an **unseeded** stem produced a 16.3 s single-mora "word" (`ミ`)
+said to cover the first two lyrics, which looked like a general defect in
+`sung_holes()`: it counts a window as *heard* when any word overlaps it, so one
+enormous word would hide real singing from the gap pass.
+
+On the **seeded** stem the service uses (ADR-013, `DEFAULT_SEED = 0`) that word does
+not exist — the gap pass recovered those lyrics at 23.88 s and growth's worst line is
+720 ms, not a constant 14.5 s. The long words that do survive (`編` 5.76 s, `聴`
+8.04 s) sit over non-vocal intro material and cost nothing.
+
+So the suspected bug was a property of an unseeded stem, not of the shipped path. It
+was nearly written up as a defect because the offline reproduction skipped seeding;
+the service's own numbers and its cached stem are what disproved it. The lesson is
+the same as ADR-027's: reproduce on the stem the service actually used, not on a
+convenient one.
+
+`m2-ja` does keep one word, `視`, over 26 s of near-silence (peak 0.029). It costs
+nothing today — 0/64 lines interpolate and that song's worst line is 570 ms — so it
+is noted, not fixed.
+
+Gate: `tools/accuracy.py` now scores 6 cases (4 align: 2 untimed inputs and 2 timed
+references). Both timed ones miss 120 ms/90% and print both songs' numbers instead of
+a one-song excuse. 319 Python tests, 253/253 CLI, 289/289 HTTP, 0.0% fallback.

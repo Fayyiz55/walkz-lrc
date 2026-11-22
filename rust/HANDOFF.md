@@ -325,12 +325,21 @@ These are the ones a resuming session would otherwise rediscover.
   `rust/sidecar/stt2lrc_sidecar/ops.py` (the canonical Rust host on :8000). Fixing
   only the Python one makes `tools/accuracy.py` pass while the live service is
   unchanged — which is exactly how the first version looked green.
-- **`tools/accuracy.py` scores 4/5, and the fifth is a known target miss.** The
-  `m2-ja` align case sits at 170 ms median / 75% within ±300 ms / 570 ms worst
-  against targets of 120 ms / 90%. Four levers were measured and all are already
-  best (`lead_in` sweep, phrase shifts, line-length correlation, stanza repair); the
-  residual is Whisper word boundaries on legato singing. Do not "fix" it by moving a
-  threshold — the note above `TARGET_MS` records the numbers.
+- **`tools/accuracy.py` scores 4/6, and both failures are timed references missing a
+  target — not regressions.** `m2-ja` sits at 170 ms median / 75% within ±300 ms /
+  570 ms worst; `growth (as align)` at 370 ms / 42% / 720 ms; targets are 120 ms /
+  90%. Two references is the point (ADR-040): they want **opposite** `lead_in`
+  corrections (growth peaks 74% around −0.55/−0.60, m2-ja 77% at −0.15, best
+  worst-song 64% at −0.45), so no single global value serves both and a per-song
+  estimate from the stem scored worse on both. Do not "fix" it by moving a
+  threshold, and do not tune `lead_in` to one song — the note above `TARGET_MS`
+  records both songs' numbers.
+- **Measure alignment on the *seeded* stem, not one you separated yourself.** An
+  unseeded demucs run gave growth a 16.3 s single-mora word that appeared to swallow
+  its first two lyrics; the seeded stem the service uses (ADR-013, `DEFAULT_SEED =
+  0`) does not produce it, and growth's worst line is 720 ms, not a constant 14.5 s.
+  The cached stem under `work/cache/` is the one to reuse. This nearly became a
+  wrong bug report; it is ADR-027's lesson again.
 - **Clear calls `DELETE /api/jobs/{id}` fire-and-forget, and clears the tab either
   way.** A failed request must not strand a finished sheet; a 404 is the ordinary
   case after a restart. `state.playerJob` needs resetting (else `attachAudio` skips
