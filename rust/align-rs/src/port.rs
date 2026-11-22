@@ -181,6 +181,11 @@ pub fn align<W: Word>(
                     first = first.min(owner);
                     last = last.max(owner);
                 }
+                // The run that anchored the line can start mid-line: the model mishears
+                // the opening, so those characters never match. If the opening's own
+                // characters reach back over continuous singing, the sung line began
+                // there and the run is a late anchor.
+                first = reach_back(&mapping, &owners, words, lo, begin, first)?;
                 let start = words[first].start()?;
                 let end = py_max(words[last].end()?, start + MIN_DURATION);
                 fit.start = Some(start);
@@ -366,6 +371,33 @@ fn sound_form(text: &str, sound: &dyn Sound) -> Result<String, String> {
     } else {
         Ok(text.to_string())
     }
+}
+
+/// `_reach_back`: the word a line actually begins on, when its opening was misheard.
+///
+/// `best_run` anchors a line on the stretch that matched. A line the model misheard at the
+/// start anchors *late*, on a word sung part-way through it: the opening characters are in
+/// the sheet, they just have no exact match of their own. Character mapping still places
+/// them against the ASR, so their earliest word is a real word with a real time — the line's
+/// opening, not an estimate. Only continuous singing is followed (`CONTINUOUS`): a stray
+/// mapped character across an instrumental break would otherwise drag the line back seconds.
+fn reach_back<W: Word>(
+    mapping: &[Option<usize>],
+    owners: &[usize],
+    words: &[W],
+    lo: usize,
+    begin: usize,
+    anchor: usize,
+) -> Result<usize, String> {
+    let Some(opening) = mapping[lo..begin].iter().find_map(|mapped| *mapped) else {
+        return Ok(anchor);
+    };
+    let first = owners[opening];
+    if first >= anchor {
+        return Ok(anchor);
+    }
+    let gap = words[anchor].start()? - words[first].end()?;
+    Ok(if gap <= CONTINUOUS { first } else { anchor })
 }
 
 /// `_best_run`: the densest stretch of one line to anchor on.
@@ -936,6 +968,32 @@ mod tests {
         assert_eq!(result.lines[0].start, 0.92);
         assert!((result.lines[1].start - (0.92 + MIN_LINE_GAP)).abs() < 1e-12);
         assert_eq!(result.lines[1].end, 1.4 + MIN_LINE_GAP);
+    }
+
+    #[test]
+    fn a_misheard_opening_anchors_the_line_where_it_was_sung() {
+        // ADR-043. The lyric is `あいそ` but the model heard two other syllables first, so
+        // `あ` and `い` have no exact match and `best_run` can only anchor on `そ` — the third
+        // word. Reaching back to the word the opening maps onto puts the line at 1.0 s, which
+        // is where it was sung. Nothing is estimated: that word's own time is used.
+        let words = words_of(&[("x", 1.0, 1.3), ("y", 1.35, 1.7), ("そ", 1.8, 2.2)]);
+        let lines = ["あいそ".to_string()];
+        let result = align(&words, &lines, 0.0, 0.0, 0.0, 0.0, &NoSound).expect("relaxed");
+        assert_eq!(result.anchored, 1);
+        assert_eq!(result.lines[0].start, 1.0);
+        assert_eq!(result.lines[0].end, 2.2);
+    }
+
+    #[test]
+    fn the_opening_is_only_followed_across_continuous_singing() {
+        // Same words, same anchor, but the opening sits before an instrumental break. Reaching
+        // back over that silence is the failure `best_run` exists to prevent, so the line keeps
+        // the anchor it earned at 6.0 s instead of jumping to 1.0 s.
+        let words = words_of(&[("x", 1.0, 1.3), ("y", 1.35, 1.7), ("そ", 6.0, 6.4)]);
+        assert!(6.0 - 1.7 > CONTINUOUS);
+        let lines = ["あいそ".to_string()];
+        let result = align(&words, &lines, 0.0, 0.0, 0.0, 0.0, &NoSound).expect("relaxed");
+        assert_eq!(result.lines[0].start, 6.0);
     }
 
     #[test]

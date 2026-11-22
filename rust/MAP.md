@@ -76,7 +76,7 @@ the Rust port. Gate column names the recording that actually decides it.
 | `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
 | `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
 | `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
-| `align` | `src/stt2lrc/align.py` | 503 | B | `units/adapters` 174 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 174/174, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
+| `align` | `src/stt2lrc/align.py` | 553 | B | `units/adapters` 177 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 177/177, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
 | `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
 | `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 16 unit tests |
 | `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 27 unit tests, 28 path cases 0 mismatches |
@@ -104,7 +104,7 @@ Three recordings, all green, all replayable from the tree:
 | --- | --- | ---: | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253 | The binary end to end, stdout/stderr/exit/files |
 | HTTP | `./rust/app-cases/replay.sh` | 284 | Every route, status code and body |
-| Units | `./rust/recording/replay.sh` | 4,849 | Each module's functions, value by value |
+| Units | `./rust/recording/replay.sh` | 4,856 | Each module's functions, value by value |
 
 `rust-anything` keeps exactly one recording config per repo and the CLI and HTTP
 halves need different `run` commands, so both live as

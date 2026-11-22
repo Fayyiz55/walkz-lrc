@@ -89,7 +89,7 @@ stack — only the sidecar's venv.
 1. **Lift — done by hand, not by `app lift`** (ADR-022). The tool refuses on this
    tree and would satisfy itself by regenerating `units/mod.rs` and `main.rs` from its
    own axum scaffold, discarding the Starlette-exact router that earns 289/289, then
-   strip the pyo3 boundaries that the 692 adapter cases load their `.abi3.so` through.
+   strip the pyo3 boundaries that the 698 adapter cases load their `.abi3.so` through.
    What it would have added has been done directly: the CLI kill switch is gone, so
    is `reqwest`, `original.rs` became `lifecycle.rs` (the fallback log handshake and
    the shutdown handler), and `rust/app/tests/app_cases.rs` runs the 253 CLI cases
@@ -330,21 +330,32 @@ These are the ones a resuming session would otherwise rediscover.
   `rust/sidecar/stt2lrc_sidecar/ops.py` (the canonical Rust host on :8000). Fixing
   only the Python one makes `tools/accuracy.py` pass while the live service is
   unchanged — which is exactly how the first version looked green.
-- **`tools/accuracy.py` scores 4/6, and both failures are timed references missing a
-  target — not regressions.** Both sit at 165 ms median (growth 82% within ±300 ms,
-  m2-ja 84%, worst 1020/710 ms) against 120 ms / 90%, *after* ADR-041's
-  `duration_lead`. Before it they were 370 ms / 42% and 170 ms / 75%. Two things are
-  settled and should not be re-litigated without a new measurement: `lead_in` alone
+- **`tools/accuracy.py` scores 4/6, and one failure is a timed reference missing a
+  target — not a regression.** m2-ja now **passes** at 110 ms / 98% after ADR-043;
+  growth is 145 ms / 89% and still short, at its measured floor (110 ms / 89% with
+  the answer key): its remaining error is ASR recall, not timing code (ADR-042).
+  Two things are settled and should not be re-litigated without a new measurement:
+  `lead_in` alone
   cannot take the remainder (it is not a constant, and the two songs want opposite
   corrections), and **onset snapping cannot either — provably**, because placing
   every line on its nearest detectable onset by reading the answer key still only
   reaches 155 ms for growth. Do not lower the threshold; the note above `TARGET_MS`
   records both songs' numbers and why the ceiling is where it is.
+- **A misheard opening does not mean the line's start is lost; it means the anchor
+  is late.** `_reach_back` (ADR-043) starts a line on the word its *unmatched
+  opening* characters map onto, when that word is continuous with the anchor
+  (`CONTINUOUS`, 0.5 s). `_best_run` only clusters **exact** matches, so a line whose
+  opening the model misheard has no evidence there and anchors mid-line. The opening
+  is always substitution-mapped — requiring an exact match on it never fires. Do not
+  drop the `CONTINUOUS` guard: it is what stops growth's repeated chorus line being
+  dragged 1.4 s back across an instrumental break.
 - **`duration_lead` exists in both implementations and the service opts in at 0.5.**
   `align()` defaults it to `0.0` so callers and recordings keep the old timing; the
   service passes `STT2LRC_DURATION_LEAD`. It shifts **only `start`**, by a fraction
-  of the line's own *first covered word's* duration — moving `end` too produced
-  overlapping lines on both references. If you touch it, measure on both references
+  of the line's own *first word's* duration — moving `end` too produced
+  overlapping lines on both references. Since ADR-043 that first word may be the one
+  `_reach_back` found, so the shift is measured on the word the line really starts
+  on. If you touch it, measure on both references
   through the running binary: calling the aligner directly and rebuilding the server
   are different measurements, and only the second one is the shipped service.
 - **Measure alignment on the *seeded* stem, not one you separated yourself.** An

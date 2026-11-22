@@ -1,6 +1,6 @@
 # Unit recordings — the gate every ported unit must pass
 
-Seven recordings, 4,849 cases. `rust-anything diff` replays one against a Rust
+Seven recordings, 4,856 cases. `rust-anything diff` replays one against a Rust
 build and compares every result value by value. A unit is not ported until its
 recording passes `N/N`.
 
@@ -12,9 +12,9 @@ recording passes `N/N`.
 | `units/lrc/` | `src/stt2lrc/lrc.py` | 897 | pytest `test_lrc.py` + generated spread |
 | `units/lyrics/` | `src/stt2lrc/lyrics.py` | 341 | pytest `test_lyrics.py` + generated spread |
 | `units/lines/` | `src/stt2lrc/lines.py` | 323 | pytest `test_lines.py` + generated spread |
-| `units/align/` | `src/stt2lrc/align.py` | 189 | pytest `test_align.py` + generated spread |
+| `units/align/` | `src/stt2lrc/align.py` | 190 | pytest `test_align.py` + generated spread |
 | `units/romaji/` | `src/stt2lrc/romaji.py` | 1398 | pytest `test_romaji*.py` + generated spread |
-| `units/adapters/` | `align`, `lines`, `lrc`, `audio` results | 692 | plain-data rewrites of those four |
+| `units/adapters/` | `align`, `lines`, `lrc`, `audio` results | 698 | plain-data rewrites of those four |
 
 Each directory holds `cases.jsonl` (the recording) and `manifest.json` (the
 `rust-anything` bridge manifest: which functions the unit exports, and where).
@@ -186,7 +186,7 @@ code path where it matters.
 
 `.venv/bin/python -u rust/recording/rust_mutation_audit.py` mutates
 `rust/align-rs/src/port.rs` and checks each edit against **both** gates: the adapter
-corpus (`check_rust.py align`, 174 cases) and the crate's own `cargo test`. Both must
+corpus (`check_rust.py align`, 177 cases) and the crate's own `cargo test`. Both must
 pass before the baseline counts, and a mutation caught by either gate is reported as
 caught — with which one, because they pin different rules.
 

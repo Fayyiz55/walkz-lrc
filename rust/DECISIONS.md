@@ -1848,3 +1848,67 @@ against this floor — not another constant.
   growth for nothing.
 - *Lower `GOOD_WITHIN`.* Growth's floor is 89%; lowering the bar to 0.85 would hide a
   real ASR-recall limit.
+
+## ADR-043. A misheard opening anchors late, and its own words put it back
+
+- Date: 2026-11-22
+- Status: active
+
+### Context
+
+ADR-042 measured m2-ja's floor at 80 ms / 95% and named the cause: the aligner
+anchors on the wrong word. The approved next step was forced alignment. Before
+building one, the cheapest question was whether the right word is *already in hand*.
+
+It is. `_best_run` clusters **exact** matches, so a line whose opening the model
+misheard has no exact evidence there and anchors on its first clean run — a word
+sung part-way through the line. But the character alignment has still mapped those
+opening characters, by substitution, onto the words the model did hear over them.
+Those are real words with real times. The signal is visible without the answer key:
+late lines have 13–15% of their line unmatched before the anchor, on-time lines
+0–3% (m2-ja 2.6 vs 0.1 characters).
+
+### Decision
+
+`_reach_back`: when a line's opening characters map to a word sung before the
+anchored word, and the two are **continuous singing**, the line starts on that
+earlier word. `lead_in` and `duration_lead` then apply to it, exactly as they do
+today — one change, which word the line starts on, and nothing retuned.
+
+`CONTINUOUS` (0.5 s) is the boundary, not a new constant. It already means "the same
+continuous singing", and it is what separate the useful reach (gaps ≤0.34 s) from
+the harmful one (growth's two regressions were 1.06 s apart, across a break).
+
+Measured through the rebuilt host binary:
+
+                    before            after
+    growth       165 ms  82%      145 ms  89%   (floor 110 / 89%)
+    m2-ja        165 ms  84%      110 ms  98%   (floor  80 / 95%)
+
+**m2-ja passes the gate** — 110 ms median and 98% within ±300 ms against a 120 ms /
+90% target. growth moves four points and stays short of the bar at its measured
+floor, as ADR-042 predicted it must.
+
+Per line, 12 lines changed on m2-ja and all 12 improved (9 late-by-340–710 ms became
+within 220 ms). It is not a rescale: the correction differs per line because it is
+that line's own opening.
+
+### Rejected
+
+- *Forced alignment (the approved plan).* Not needed to pass m2-ja, and this is
+  strictly smaller: no phoneme model, no G2P, no new dependency, and it works on
+  Japanese and English through the path that already exists. Kept as the answer for
+  growth, whose floor requires better ASR recall rather than better choosing.
+- *Estimate the opening's duration from the line's own singing rate.* Measured:
+  same 98% but 130 ms median, because a rate is a guess where the word times are
+  already known. It was the first hypothesis and it is worse than the truth.
+- *Use the earliest mapped prefix character with no continuity guard.* Growth's
+  repeated chorus line is dragged back 1.4 s by a stray match across a break
+  (1230 ms worst, 84%).
+- *Require an exact match on the prefix character.* Never fires: the opening is
+  always substitution-mapped, by definition — it is the part with no exact match.
+- *Require a run of ≥2 prefix matches.* Costs m2-ja 3 points to fix growth's break
+  case, which `CONTINUOUS` handles for free.
+- *Guard with `_release_borrowed_words`' rule instead.* Measured worse (145/82%):
+  the harmful prefixes belong to the line's own preceding words often enough that
+  "not the previous line's word" is the wrong test.
