@@ -85,7 +85,7 @@ the Rust port. Gate column names the recording that actually decides it.
 | `transcribe` | `src/stt2lrc/transcribe.py` | 455 | — | sidecar 42 + 5 slow | done | Moved to `rust/sidecar`; JSON-Lines, seeded (ADR-013). **Gap pass lives in both copies** (ADR-034) |
 | `web/index.html` | `web/index.html` | 2,198 | — | keep (asset) | — | Served unchanged by axum. Clear = tab reset + `forget` + DELETE (ADR-038/039) |
 | `tools/eval.py` | `tools/eval.py` | 72 | — | keep (dev tool) | — | Stays Python |
-| `tools/reference_onsets.py` | `tools/reference_onsets.py` | 168 | — | keep (dev tool) | — | Is each timed reference independent of our own output? Spectral flux plus a shuffled control; 155/90 ms against 399/439 ms (ADR-040/041) |
+| `tools/reference_onsets.py` | `tools/reference_onsets.py` | 143 | — | keep (dev tool) | — | Is each timed reference independent of our own output? Spectral flux plus a shuffled control; 155/90 ms against 399/439 ms (ADR-040/041) |
 | `tools/accuracy.py` | `tools/accuracy.py` | 666 | — | keep (dev tool) | — | Three-mode scorecard against `samples/`; 4/6 at 165 ms on both references, target provably unreachable by snapping (ADR-041) |
 | `tests/` | `tests/*.py` | — | — | keep (reference) | — | The recording source for every unit |
 
