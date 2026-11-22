@@ -1780,3 +1780,71 @@ rose 720 → 1020 ms. `end`-safe and monotonic, but it is a real trade and the r
 - *Drop `lead_in` and keep only `duration_lead`.* Worse on the worst song (68% vs 82%).
 - *Lower `GOOD_WITHIN` until the target passes.* The target stays 120 ms / 90% and
   stays missed; the ceiling above is why it should stay.
+
+## ADR-042. Where the last 17% lives: one song is ASR recall, the other is fixable
+
+- Date: 2026-11-22
+- Status: active
+
+### Context
+
+ADR-041 left both references at 165 ms. Asking "is it fixable?" needed a measurement
+of the *floor* rather than another guess, so the remaining error was decomposed.
+
+**It is not the lead any more.** The signed residual is now +20 ms (growth) and
++130 ms (m2-ja) — no longer the one-sided −210 ms that `duration_lead` was built for.
+Re-sweeping a single global `lead_in` with `duration_lead=0.5` still has its best
+worst-song at −0.20, so there is nothing left to win there. (`−0.15` would take
+m2-ja to 92%, but drops growth to 74%; that is the same "two songs want opposite
+values" trap ADR-040 recorded.)
+
+**The tail is anchoring, not timing.** Every line over 300 ms is now *late*
+(+350 … +1020 ms) and nearly all of them sit where the transcript has a hole: the
+aligner cannot anchor on a phrase Whisker never wrote down, so it anchors on the next
+word it did. One growth line (+1020 ms) and m2-ja's +710 ms sit in loud holes (stem
+RMS 1.53x and 1.08x average) — the singing is there and Whisper dropped it, which is
+ADR-034's problem again.
+
+**Tried and failed: let the gap pass see the holes.** `sung_holes()` has 1 s energy
+resolution and a 3.0 s minimum, so sub-second holes are structurally invisible to it.
+Lowering the minimum to 1.0 s changed growth from 165/82% to 165/82% and left the
++1020 ms line exactly where it was: the slice is too short for Whisper to decode
+anything new. The 3.0 s minimum is not the bug.
+
+### The floor, measured with the answer key
+
+Best possible choice of anchor word, plus the best single global offset swept over
+every value:
+
+                      median   within ±300 ms   verdict
+    growth             110 ms        89%         target UNREACHABLE
+    m2-ja               80 ms        95%         target reachable
+
+So the two failures are **different problems**, which the scorecard could not say
+before:
+
+- **growth is at the transcript's limit.** 89% is where a perfect chooser lands, one
+  point under the 90% bar. It needs better ASR recall (`sung_holes`, a different
+  model, forced alignment), not better timing code. Its 38 lines also give a coarse
+  score: one line is 2.6 points.
+- **m2-ja is genuinely fixable and is 6 points from passing.** Its words support 95%.
+  What is missing is choosing the *right* word more often, which is exactly what
+  forced alignment would buy.
+
+### Decision
+
+Record the decomposition, keep the target, keep both songs in the scorecard. The next
+attempt at this target is a forced-alignment or better-recall experiment, measured
+against this floor — not another constant.
+
+### Rejected
+
+- *Move `lead_in` to −0.15 to pass m2-ja.* Passes one song, drops the other to 74%,
+  and is per-song tuning from the answer key.
+- *Cap the `duration_lead` shift to repair the tail.* Measured: the max stays 1020 ms
+  until the cap is tight enough to wreck the median (250 ms cap → growth 71%). The
+  tail is not caused by an oversized shift.
+- *Lower `_HOLE_MINIMUM`.* Tried; no change, and it would cost 7 extra model calls on
+  growth for nothing.
+- *Lower `GOOD_WITHIN`.* Growth's floor is 89%; lowering the bar to 0.85 would hide a
+  real ASR-recall limit.
