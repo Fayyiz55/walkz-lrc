@@ -312,7 +312,30 @@ These are the ones a resuming session would otherwise rediscover.
   `2 * max_upload + 1 MiB` in `answer()`. Re-prove with the 5000-level array and a
   382 MB body if either is touched again.
 - **Do not build the PyO3 `.so` for a Python-side check without this copy:**
-  `cp rust/<u>-rs/target/debug/lib<u>_rs.so rust/<u>-rs/python/<u>_rs/_native$(python -c "import sysconfig;print(sysconfig.get_config_var('EXT_SUFFIX'))")`.
+  `cp rust/<u>-rs/target/debug/lib<u>_rs.so rust/<u>-rs/python/<u>_rs/_native$(python -c "import sys;print(sysconfig.get_config_var('EXT_SUFFIX'))")`.
+- **Whisper drops stanzas, and a slice's transcript is relative to its own start.**
+  On `samples/m2-ja/1-06` the first pass emitted nothing for 158.4–181.9 s while the
+  stem is singing there; ADR-034 adds a gap pass that re-transcribes loud, wordless
+  spans. Two things will bite anyone touching it:
+  (a) `_slice_stem` writes audio starting at 0, so **every recovered word must be
+  shifted by the slice's start**. Forgetting it still *looks* fixed — the words
+  arrive, the hole closes — while they all pile up at ~1.5 s. Assert
+  `start + 0.5`, not just which words came back.
+  (b) It exists **twice**: `src/stt2lrc/transcribe.py` (CLI, container fallback) and
+  `rust/sidecar/stt2lrc_sidecar/ops.py` (the canonical Rust host on :8000). Fixing
+  only the Python one makes `tools/accuracy.py` pass while the live service is
+  unchanged — which is exactly how the first version looked green.
+- **`tools/accuracy.py` scores 4/5, and the fifth is a known target miss.** The
+  `m2-ja` align case sits at 170 ms median / 75% within ±300 ms / 570 ms worst
+  against targets of 120 ms / 90%. Four levers were measured and all are already
+  best (`lead_in` sweep, phrase shifts, line-length correlation, stanza repair); the
+  residual is Whisper word boundaries on legato singing. Do not "fix" it by moving a
+  threshold — the note above `TARGET_MS` records the numbers.
+- **Measure the stem, not the mix, before blaming the aligner.** On `m2-ja` every
+  100 ms window of the *mix* peaks near 0.98, so it cannot adjudicate an onset; the
+  *stem* shows 5–9 during the instrumental and 813–3568 in the disputed stanza. The
+  harness's `_energies` uses the mix (no `/stem` route exists), so it can only prove
+  "not digital silence".
 
 ## Local environment quirks
 

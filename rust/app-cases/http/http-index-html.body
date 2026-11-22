@@ -329,6 +329,47 @@
                     box-shadow: var(--sh); cursor: pointer; margin-left: auto; }
   #sound[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
+  /* ── the now-playing pane ──────────────────────────────────────────────────
+     A read-only window on the line that is playing, above the editable sheet.
+     Two things it must not do: chain its scroll into the page behind it, and
+     move the edit selection. The second is the JS's job (`nowSync` only ever
+     touches `.now`; `state.sel` is the cursor and stays put), the first is
+     `overscroll-behavior`.
+
+     max-height, not height: an empty pane should collapse, and ten 39 px lines
+     is the same rhythm the editable rows use, so a line lands in the same place
+     in both boxes. */
+  .nowbox { margin: 0 0 14px; border: var(--bw) solid var(--line-soft); border-radius: 12px;
+            background: var(--surface); overflow: hidden; }
+  .nowbox[hidden] { display: none; }
+  .nowhead { display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+             border-bottom: var(--bw) solid var(--line-soft); }
+  .nowtitle { font: 800 11px/1 var(--mono); letter-spacing: .13em; text-transform: uppercase;
+              color: var(--dim); margin-right: auto; }
+  #now-follow { font: 700 11px/1 var(--mono); letter-spacing: .05em; color: var(--text);
+                background: none; border: var(--bw) solid var(--line-soft); border-radius: 7px;
+                padding: 7px 9px; cursor: pointer; }
+  #now-follow:hover { background: var(--surface-2); }
+  #now-follow[aria-pressed="true"] { color: var(--accent-text); border-color: var(--accent-text); }
+  /* `position: relative` is load-bearing, not decoration: follow measures a line
+     with `offsetTop`, which is relative to the nearest *positioned* ancestor. Without
+     it the pane's own lines report their distance from the page (~1192 px), the
+     "is it visible" test always says no, and the scroll target lands a screen away
+     from the line it meant to show. */
+  .now { list-style: none; margin: 0; padding: 0; position: relative;
+         max-height: calc(10 * 39px); overflow-y: auto; overscroll-behavior: contain;
+         scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { .now { scroll-behavior: auto; } }
+  .now li { padding: 6px 10px; border-top: var(--bw) solid var(--line-soft);
+            font-size: 14px; line-height: 1.45; color: var(--dim); }
+  .now li:first-child { border-top: 0; }
+  /* One lyric can have two rows (Japanese, then its romaji twin). The twin is
+     smaller and dimmer in place, because it is a reading, not a second line. */
+  .now li .rw { display: block; font-size: 12px; color: var(--dim); opacity: .75; }
+  .now li.now { color: var(--text); background: color-mix(in srgb, var(--accent) 17%, transparent);
+                box-shadow: inset 4px 0 0 var(--accent-text); }
+  .now li.now .rw { color: var(--text); opacity: .8; }
+
   table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
   th { text-align: left; font-weight: 800; font-size: 11px; line-height: 1; font-family: inherit; letter-spacing: .13em; text-transform: uppercase;
        color: var(--dim); padding: 0 10px 9px; }
@@ -422,6 +463,14 @@
     .tab[aria-selected="true"] { color: var(--text); }
     th, .count, .sub, .hint, .status { color: var(--text); }
     td { border-top-color: var(--line); }
+    /* The pane dims every line that is not playing, which is the wrong trade when
+       this query asks for contrast: the whole sheet stays readable and only the
+       playhead is marked. The mark itself gets a solid fill so it survives. */
+    .now li, .now li .rw { color: var(--text); opacity: 1; }
+    .nowbox { border-color: var(--text); }
+    .now li { border-top-color: var(--line); }
+    .now li.now { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+    #now-follow { border-color: var(--text); }
   }
 
   @media (max-width: 520px) {
@@ -429,7 +478,7 @@
     /* 44px touch targets. The bar's controls were 41 and 43, and the sheet's
        buttons 36 — fine for a pointer, too small for a thumb. min-height rather
        than more padding, so the label stays optically centred in both cases. */
-    .tab, #theme, .go, #toggle-preview, .tgroup > button { min-height: 44px; }
+    .tab, #theme, .go, #toggle-preview, .tgroup > button, #now-follow { min-height: 44px; }
     .tab { padding: 0 11px; font-size: 12.5px; }
     #theme { padding: 0 12px; }
     .tgroup > button { padding: 0 10px; }
@@ -514,6 +563,13 @@
         </div>
         <button id="toggle-preview">Show .lrc</button>
       </div>
+      <section class="nowbox" id="nowbox" hidden>
+        <div class="nowhead">
+          <span class="nowtitle">Now playing</span>
+          <button id="now-follow" aria-pressed="true" title="Keep the pane on the line that is playing">Follow: on</button>
+        </div>
+        <ol class="now" id="now" aria-label="Lyrics following the playhead"></ol>
+      </section>
       <table><thead><tr><th>Time</th><th>Text</th></tr></thead><tbody id="rows"></tbody></table>
       <pre id="preview" hidden></pre>
       <div class="foot">
@@ -780,6 +836,11 @@ function restore() {
     $("rows").innerHTML = "";
     $("count").textContent = "";
     $("preview").textContent = "";
+    // Nothing is playing in an empty tab, so the pane goes away with the sheet
+    // rather than sitting there as an empty box.
+    $("now").innerHTML = "";
+    nowShow(false);
+    nowIndex = -1;
     // One player for three tabs means the other song is the one loaded; leaving it
     // playing under an empty tab would be a song with no sheet on screen.
     stopAudio();
@@ -793,6 +854,8 @@ function restore() {
   // and an empty table with a working Download button would read as a success.
   if (session.job.stage === "failed") work.classList.remove("on");
   placeAudio(session.job);
+  // `render()` rebuilds the pane too (it mirrors the rows); `placeAudio` above is
+  // what decides whether this job has a playhead to follow at all.
   render();
   loadPreview();
   paintStatus(session.job);
@@ -815,6 +878,8 @@ function placeAudio(job) {
   const plays = job.plays_audio !== false;
   $("player").hidden = !plays;
   for (const id of ["play-sel", "sound", "split", "add"]) $(id).hidden = !plays;
+  // No audio, no playhead, so no pane: it would follow nothing.
+  nowShow(plays);
   $("hint").innerHTML = plays
     ? `Click a time to jump to that line — the table stays silent until you turn sound on.
        Click the text to edit it. <b>Play selected</b> still plays when you ask it to.
@@ -890,6 +955,11 @@ function openJob(job) {
   placeWork().classList.add("on");
   $("rows").innerHTML = "";
   $("count").textContent = "";
+  // A new job has no rows yet, so the pane must not keep the previous song's lines
+  // on screen while its own first poll is in flight.
+  $("now").innerHTML = "";
+  nowIndex = -1;
+  setFollow(true);
   // The player streams the server's transcode, not the uploaded file: an upload can
   // be ALAC, DSD or WavPack, which the pipeline decodes and no browser plays — that
   // is what left the player at 0:00 / 0:00 on an ALAC song.
@@ -1025,6 +1095,109 @@ async function poll(mode) {
 }
 // modes:end
 
+// follow:start — extracted verbatim by tests/test_ui_follow.py.
+// The pane answers one question: which lyric is playing? It marks with its own
+// `.now` class and never touches `state.sel` — the selection is where your
+// cursor is, and a playhead that grabs it while you type is worse than no
+// follow at all.
+//
+// Entries come from `toEntries`, so a Japanese line and its romaji twin stay one
+// lyric: they share a timestamp, and lighting them one after the other would
+// make the pane flicker twice a verse.
+let nowIndex = -1;    // the entry currently lit; -1 for none
+let followOn = true;  // false once a human scrolls the pane by hand
+
+function nowBuild() {
+  const pane = $("now");
+  pane.innerHTML = "";
+  for (const entry of toEntries()) {
+    const li = document.createElement("li");
+    entry.rows.forEach((row, i) => {
+      if (i === 0) { li.textContent = row.text; return; }
+      // The twin is a reading of the line above, not a second lyric.
+      const part = document.createElement("span");
+      part.className = "rw";
+      part.textContent = row.text;
+      li.append(part);
+    });
+    pane.append(li);
+  }
+  nowIndex = -1;
+}
+
+// The entry that owns `at`: the last one whose start is not in the future.
+// Before the first lyric nothing is playing yet, and lighting line one through a
+// long intro would claim the singer is already there.
+function nowAt(at) {
+  const entries = toEntries();
+  let found = -1;
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i].start <= at + 0.001) found = i;
+    else break;
+  }
+  return found;
+}
+
+function nowPaint(index) {
+  if (index === nowIndex) return nowIndex;
+  nowIndex = index;
+  const pane = $("now");
+  let lit = null;
+  for (const [i, li] of [...pane.children].entries()) {
+    li.classList.toggle("now", i === index);
+    if (i === index) lit = li;
+  }
+  // Scroll only when the line has actually left the window: a pane that re-centres
+  // on every line twitches, and a line already visible should stay where it is.
+  if (lit) {
+    const top = lit.offsetTop;
+    const bottom = top + lit.offsetHeight;
+    const viewTop = pane.scrollTop;
+    if (top < viewTop || bottom > viewTop + pane.clientHeight) {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      pane.scrollTo({
+        top: Math.max(top - pane.clientHeight / 2 + lit.offsetHeight / 2, 0),
+        behavior: calm ? "auto" : "smooth",
+      });
+    }
+  }
+  return index;
+}
+
+function nowSync(at) {
+  return followOn ? nowPaint(nowAt(at)) : -1;
+}
+
+function setFollow(on) {
+  followOn = on;
+  $("now-follow").setAttribute("aria-pressed", String(on));
+  $("now-follow").textContent = on ? "Follow: on" : "Follow: off";
+}
+
+// Re-arming has to catch up on the spot: waiting for the next line would leave
+// the pane showing the wrong lyric for up to a chorus.
+function nowRearm() {
+  setFollow(true);
+  nowSync($("player").currentTime);
+}
+
+// Add romaji has no audio and so no playhead; a pane that follows nothing is dead
+// weight, and a hidden pane must not come back still paused.
+function nowShow(plays) {
+  $("nowbox").hidden = !plays;
+  if (!plays) setFollow(true);
+}
+
+// Your hand on the pane outranks the playhead: if you scroll back to re-read a
+// line, follow stops instead of yanking you forward. Any deliberate seek or line
+// click re-arms it.
+$("now").addEventListener("wheel", () => setFollow(false), { passive: true });
+$("now").addEventListener("touchstart", () => setFollow(false), { passive: true });
+$("now-follow").onclick = () => (followOn ? setFollow(false) : nowRearm());
+$("player").addEventListener("timeupdate", () => nowSync($("player").currentTime));
+$("player").addEventListener("seeked", () => nowRearm());
+// follow:end
+
 function render() {
   const body = $("rows");
   body.innerHTML = "";
@@ -1064,6 +1237,10 @@ function render() {
   });
   $("count").textContent = `${state.rows.length} rows`;
   if (state.sel >= 0) $("rows").children[state.sel]?.scrollIntoView({ block: "nearest" });
+  // The pane mirrors the rows above it, so every rebuild of one rebuilds the
+  // other: an edit, a nudge, a poll landing new rows. Re-sync after, because the
+  // new list starts unlit and the song may already be past its next line.
+  if (state.job) { nowBuild(); nowSync($("player").currentTime); }
 }
 function autosize(area) { area.style.height = "auto"; area.style.height = area.scrollHeight + "px"; }
 

@@ -18,6 +18,9 @@ the client's framing, timeouts and death handling — not parity, which
 * `garbage`    — answers with a line that is not JSON.
 * `slow`       — beats happily but answers only after `SCENARIO_DELAY` seconds.
 * `badready`   — never announces `ready`.
+* `idle`       — ready, answers once, then exits after `SCENARIO_IDLE` seconds of
+                 being left alone, the way the real child does after its 10-minute
+                 idle timeout. The client must notice before it writes.
 """
 
 from __future__ import annotations
@@ -54,7 +57,24 @@ def main() -> int:
     )
 
     last_beat = time.monotonic()
+    idle_deadline = None
+    if SCENARIO == "idle":
+        idle_deadline = time.monotonic() + float(os.environ.get("SCENARIO_IDLE", "0.5"))
     while True:
+        if idle_deadline is not None:
+            # The real child prints `bye` and exits when left alone. Do both, so a
+            # client that only watches for a closed pipe is tested on the same path
+            # as one that reads the farewell.
+            if time.monotonic() >= idle_deadline:
+                send({"event": "bye", "reason": "idle"})
+                return 0
+            # There is no request to block on, so poll the deadline and the pipe.
+            # `select` would be tidier; a sleep is enough for a stand-in and keeps
+            # the script dependency-free.
+            time.sleep(0.05)
+            import select  # noqa: PLC0415 — only this scenario needs it
+            if not select.select([sys.stdin], [], [], 0)[0]:
+                continue
         line = sys.stdin.readline()
         if not line:
             return 0

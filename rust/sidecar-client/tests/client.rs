@@ -270,3 +270,34 @@ fn a_clean_exit_is_respawned_on_the_next_request() {
     );
     sidecar.stop();
 }
+
+/// The bug this pins: the sidecar idle-exits after 10 minutes (ADR-007), but the
+/// handle still holds a dead `Child`. `ensure` returned early on
+/// `child.is_some() && ready.is_some()`, so the first request after the exit wrote
+/// into a closed pipe and failed the user's job with
+/// `SidecarDied: could not write the request: Broken pipe` — even though a
+/// respawn was one line of code away.
+///
+/// A dead child must be noticed *before* the write, not turned into a job error.
+#[test]
+fn an_idle_exit_is_respawned_instead_of_breaking_the_request() {
+    let mut config = config("idle");
+    config.env.push(("SCENARIO_IDLE".to_string(), "0.4".to_string()));
+    let sidecar = Sidecar::new(config);
+
+    // First call: proves the child is up and answers.
+    sidecar.ping().expect("the stand-in answers a ping");
+    let first = sidecar.ready().expect("ready was recorded");
+
+    // Let the child print `bye` and exit, exactly as it does after its idle
+    // timeout. Nothing tells the client; it has to find out.
+    std::thread::sleep(Duration::from_millis(900));
+
+    // The user's job. It must run on a fresh child, not fail on a broken pipe.
+    let result = sidecar
+        .call::<serde_json::Value>("echo", serde_json::json!({"a": 1}), Duration::from_secs(10))
+        .expect("an idle exit must be respawned, not reported as a job failure");
+    assert_eq!(result["echo"]["a"], 1, "the fresh child answered: {result:?}");
+    sidecar.stop();
+    let _ = first;
+}

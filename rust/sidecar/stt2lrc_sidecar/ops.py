@@ -38,6 +38,9 @@ __all__ = [
     "separate",
     "detect_language",
     "transcribe",
+    "transcribe_with_gaps",
+    "sung_holes",
+    "merge_words",
     "MODEL_ID",
     "CONFIDENCE_GATE",
 ]
@@ -283,6 +286,185 @@ def transcribe(
     return Transcript(words, info.language, float(info.language_probability))
 
 
+# -- the gap pass -----------------------------------------------------------
+#
+# Whisper's recall is not uniform. On `samples/m2-ja/1-06 Tale of the Deep-sea
+# Lily` it emitted nothing between 158.4 s and 181.9 s while the vocal stem is
+# singing at 174-176.5, 178-178.5 and 182-184.5: a whole stanza, gone. The aligner
+# then had no words for four lines, interpolated three and anchored the fourth on a
+# coincidental character match 7.8 s late.
+#
+# The hole is visible without a transcript: the stem is loud and no word covers it.
+# Find those spans, transcribe each one again, and keep what comes back.
+
+# One second of energy is enough to see a stanza and cheap enough to always pay for.
+_ENERGY_STEP = 1.0
+_HOLE_MINIMUM = 3.0   # a hole shorter than this is a breath, not a lost line
+_HOLE_PAD = 1.5       # give the model a run-up; it needs context to decode
+_SLICE_ATTEMPTS = 4   # a song with more holes than this is a broken stem, not recall
+
+# `_energy_profile` reports mean absolute int16 amplitude, so full scale is 32768.
+# On the reference stem the instrumental sits at 5-9 and the quietest sung second
+# in the recovered stanza is 813 against a p95 of 4794. A floor of 40 is above any
+# dither or tape noise and below anything that could be a voice, which is what
+# keeps a uniformly quiet track from reading as one long hole.
+_AUDIBLE_MEAN = 40.0
+_LOUD_SHARE = 0.15    # of the p95; 0.25 called the stanza's first second "quiet"
+
+
+def sung_holes(
+    energy: list[float],
+    words: list[Word] | tuple[Word, ...] = (),
+    step: float = _ENERGY_STEP,
+    *,
+    minimum: float = _HOLE_MINIMUM,
+    pad: float = _HOLE_PAD,
+) -> list[tuple[float, float]]:
+    """Spans where the stem is loud for longer than `minimum` and no word covers it.
+
+    A window counts as *heard* when a word overlaps it, not when a word starts in
+    it: a word that runs across three windows has covered all three. Quiet runs are
+    a rest, and a run shorter than `minimum` is a breath, not a lost stanza.
+    """
+    if not energy:
+        return []
+    ordered = sorted(energy)
+    reference = ordered[int(len(ordered) * 0.95)] or 0.0
+    floor = max(_AUDIBLE_MEAN, reference * _LOUD_SHARE)
+
+    def heard(start: float, end: float) -> bool:
+        return any(word.start < end and word.end > start for word in words)
+
+    runs: list[tuple[int, int]] = []
+    run_start: int | None = None
+    for index, value in enumerate(energy):
+        missing = value >= floor and not heard(index * step, (index + 1) * step)
+        if missing and run_start is None:
+            run_start = index
+        elif not missing and run_start is not None:
+            runs.append((run_start, index))
+            run_start = None
+    if run_start is not None:
+        runs.append((run_start, len(energy)))
+
+    limit = len(energy) * step
+    padded: list[tuple[float, float]] = []
+    for start, end in runs:
+        if (end - start) * step < minimum:
+            continue
+        span = (max(start * step - pad, 0.0), min(end * step + pad, limit))
+        if padded and span[0] <= padded[-1][1]:
+            padded[-1] = (padded[-1][0], max(padded[-1][1], span[1]))
+        else:
+            padded.append(span)
+    return padded
+
+
+def merge_words(
+    original: list[Word], recovered: list[Word], *, spans: list[tuple[float, float]]
+) -> list[Word]:
+    """Put `recovered` into `spans`, replacing whatever was in those spans.
+
+    A re-run is given padding, so it can overhear a word that is also in the
+    original outside the span. Those duplicates are dropped: the transcript is a
+    timeline, and the same syllable twice at the same second is not a lyric.
+    """
+    def inside(word: Word) -> bool:
+        return any(start <= word.start < end for start, end in spans)
+
+    kept = [word for word in original if not inside(word)]
+    seen = {(word.text, round(word.start, 1)) for word in kept}
+    for word in recovered:
+        key = (word.text, round(word.start, 1))
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(word)
+    return sorted(kept, key=lambda word: word.start)
+
+
+def transcribe_with_gaps(
+    stem: str | Path,
+    *,
+    language: str | None,
+    model_id: str = MODEL_ID,
+    beam_size: int = 5,
+    _words=None,
+    _energy=None,
+    _slice=None,
+    _on_slice=None,
+) -> Transcript:
+    """`transcribe`, then a second pass over any loud span it left out.
+
+    Returns the same `Transcript` the plain call would, with the recovered words
+    merged in. The detected language is the first pass's: the gap pass looks for
+    words, it does not re-decide what language the song is in.
+    """
+    words_of = _words or (lambda path, **kwargs: transcribe(path, **kwargs))
+    energy_of = _energy or (lambda path: _energy_profile(path))
+    slice_of = _slice or _slice_stem
+    seen_slice = _on_slice or (lambda start, end: None)
+
+    first = words_of(stem, language=language, model_id=model_id, beam_size=beam_size)
+    try:
+        profile, _duration = energy_of(stem)
+    except Exception:  # noqa: BLE001 — a stem we cannot measure is not a lost transcript
+        return first
+    spans = sung_holes(profile, first.words)[:_SLICE_ATTEMPTS]
+    if not spans:
+        return first
+
+    recovered: list[Word] = []
+    for start, end in spans:
+        seen_slice(start, end)
+        try:
+            slice_path = slice_of(stem, start, end)
+            # The slice begins at `start`, so Whisper's times are relative to it.
+            # Forgetting this offset is invisible in a unit test that never looks at
+            # the numbers and fatal in practice: the stanza came back at 1.5 s.
+            recovered.extend(
+                Word(word.text, word.start + start, word.end + start, word.probability)
+                for word in words_of(
+                    slice_path, language=language, model_id=model_id, beam_size=beam_size
+                ).words
+            )
+        except Exception:  # noqa: BLE001 — a failed slice must not lose the transcript
+            continue
+    if not recovered:
+        return first
+    return Transcript(
+        merge_words(first.words, recovered, spans=spans),
+        first.language,
+        first.language_probability,
+    )
+
+
+def _slice_stem(stem: str | Path, start: float, end: float) -> Path:
+    """A temporary 16 kHz mono slice of the stem, for one re-transcription."""
+    import tempfile
+    import wave
+
+    import numpy as np
+
+    samples, rate = _read_mono(stem, start, end)
+    if rate != 16_000:
+        target = int(round(len(samples) * 16_000 / rate))
+        samples = np.interp(
+            np.linspace(0, len(samples) - 1, target, dtype="float32"),
+            np.arange(len(samples), dtype="float32"),
+            samples,
+        )
+    handle = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+    handle.close()
+    path = Path(handle.name)
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(16_000)
+        out.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+    return path
+
+
 _MODELS: dict[str, object] = {}
 
 
@@ -379,7 +561,7 @@ def op_detect_language(args: dict) -> dict:
 def op_transcribe(args: dict) -> dict:
     """`transcribe` over the protocol. No rounding: the writer owns centiseconds."""
     started = time.monotonic()
-    transcript = transcribe(
+    transcript = transcribe_with_gaps(
         args["stem"],
         language=args.get("language"),
         beam_size=int(args.get("beam_size", 5)),

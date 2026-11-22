@@ -1298,3 +1298,147 @@ weight on each ground without a second rule. (c) *Add a bottom rule under the ta
 strip* (a literal "line between"). It would separate the strip from the panel,
 which was never hard to see, and leave the actual defect — an invisible selection
 — in place.
+
+---
+
+## ADR-034: A loud, wordless span in the vocal stem is transcribed again
+
+**Context.** `tools/accuracy.py` scored the only timed reference,
+`samples/m2-ja/1-06 Tale of the Deep-sea Lily`, at a 190 ms median but only 70% of
+lines within ±300 ms and a **7790 ms** worst line. The worst four lines were all
+`もっと縋ってよ` / `もういらないからさ` / `ねぇ` / `そっと塞いでよ`, crammed into
+182.1–183.5 s against reference times of 174.31, 175.44, 178.11 and 182.43.
+
+Three hypotheses were tested and killed. The aligner was not at fault: line 47 *was*
+anchored, just on a coincidental `そっと`/`もっと` match. The reference was not at
+fault: measuring the vocal stem second by second shows real singing at 174–176.5,
+178–178.5 and 182–184.5 — exactly the reference times. Energy in the **mix** could
+not adjudicate (every window peaks near 0.98), which is why the check had to be run
+on the stem.
+
+The root cause is Whisper's recall: the first pass emitted **nothing** between
+158.4 s and 181.9 s. Re-transcribing only the 168–186 s slice recovered the stanza
+on the first attempt (`そっと座ってよ` at 174.06, `もういらないからさ` at 175.32,
+`ねぇ` at 177.88).
+
+**Decision.** After the first pass, find spans where the stem is loud and no word
+overlaps them, re-transcribe each span on its own, and merge the words back:
+1. A window is *heard* when a word **overlaps** it, not when a word starts in it.
+2. "Loud" is `0.15 × p95` with an absolute floor of 40 (mean absolute int16). The
+   reference stem's instrumental sits at 5–9 and its quietest sung second at 813.
+3. A run shorter than 3 s is a breath; padding is 1.5 s per side, clamped to the
+   track, and padded runs that touch are merged into one slice.
+4. At most 4 slices per song, and any failure (energy read, slice, decode) returns
+   the first-pass transcript unchanged. A repair pass must never be able to make a
+   job worse than not having it.
+
+**The offset is the whole trap.** `_slice_stem` writes audio that starts at 0, so
+Whisper's times are slice-relative and must be shifted by the slice's start. The
+first implementation forgot this and appeared to work — the recovered words arrived,
+the hole closed — while every one of them landed at ~1.5 s and the worst-line error
+stayed at 7510 ms. A merge test that only checks *which* words came back cannot see
+it; the test asserts `start + 0.5`.
+
+**Result.** 7510 → **570 ms** worst line through the live GPU service, all four
+lines anchor, and the score went 190 ms median / 70% within ±300 ms / 7790 ms worst
+to **170 ms / 75% / 570 ms**.
+
+**What is left, and why it is not tuned away.** Four levers were measured against
+this reference and every one is already at its best:
+
+* `lead_in`: -0.2 wins over -0.6 … +0.3 on both the whole reference and the
+  high-confidence onsets, and the trend asks for *more* negative — so the residual
+  is not a lead-in error. (This also re-confirms the `_lead_in()` default; it was
+  already right.)
+* Phrase-initial shifts: every variant (anchor after a gap, +0.15 … +0.3 s) scored
+  worse than leaving it alone.
+* Line length: no correlation — 200 ms for short lines, 120 ms for long ones.
+* Stanza repair: that *was* real, and it is the part this ADR fixed.
+
+Against the 11 lines where the reference agrees with the stem's own onset to within
+150 ms, the reference scores 100% within ±300 ms and this aligner scores 55%, every
+one of them **early**. The residual is in Whisper's word boundaries on legato
+singing, where the stem is uniformly loud and there is no onset to snap to. The
+90% target is left in place deliberately: reaching it on 64 lines of one song would
+be fitting the sample, not fixing the aligner.
+
+**Consequences.** Two implementations carry this, because the sidecar owns its own
+copy: `src/stt2lrc/transcribe.py` (used by `jobs.py`, and by the container's Python
+fallback) and `rust/sidecar/stt2lrc_sidecar/ops.py` (used by the canonical Rust
+host). They must be changed together or the accuracy harness will pass against one
+server and fail against the other — which is exactly how the Python-only version
+looked fixed while the live service was unchanged. Costs one extra Whisper pass per
+hole, roughly 1 s per slice; a song with no holes pays only the energy read.
+
+**Rejected.** (a) *Raise the aligner's sampling or drop `min_confidence`.* The words
+were not there to sample; a lower bar would have anchored more lines on noise.
+(b) *Interpolate the missing lines better.* Three of the four were already
+interpolated by character count and were up to 6.7 s off, because interpolation
+cannot know where a stanza starts. (c) *Pass Silero VAD back in.* ADR-009's note
+already records it deleting real stanzas; it would deepen this hole, not close it.
+(d) *Re-run the whole song a second time and take the union.* Costs a full pass on
+every song and still cannot say which output is right where the two disagree.
+
+---
+
+## ADR-035: The now-playing pane is a second scroll box that follows the audio
+
+**Context.** The user asked for "another box with 10 lines of lyrics with another
+scroll, so i can scroll this on box without using the main scroll", and then
+"when i play the music, the lyrics will follow also". The `.lrc` table is the
+authoritative sheet and is tall; reading along with playback meant the whole page
+scrolling, which moves the player controls and the tab strip off screen.
+
+**Decision.** A second pane (`#nowbox`) shows the same lines, at ~10 rows, with its
+own `overflow-y: auto`, and highlights the line the audio is inside.
+
+* The highlight is `.now` on the pane's `<li>` only. It **never** touches
+  `state.sel`, so clicking a row in the main table keeps its selected state while
+  the pane marks a different line — two independent meanings, two independent marks.
+* Follow is driven by `timeupdate`, `seeked` and `play`, and only scrolls when the
+  lit line has left the pane's view: a line already visible must not jitter.
+* A manual `wheel` or `touchmove` in the pane turns follow off and shows
+  `Follow: on/off`; pressing it re-arms and jumps to the current line.
+* Hidden when `plays_audio` is false: a romaji-only job has no timeline to follow.
+* `aria-live` stays **off**. A line changing every few seconds would flood a screen
+  reader; the pane is a visual aid, and the table is the accessible document.
+
+**The bug worth recording.** `.now` must keep `position: relative`. Without it,
+`offsetTop` measured from the page (~1192 px) instead of the pane, so the scroll
+target was computed against the wrong origin and the highlight never came into
+view. No node-stub test can catch this — it is a computed-layout fact — so it is
+pinned by a CSS assertion in `tests/test_ui_follow.py`, and the live check is
+`litTop: 405` inside a pane with `scrollTop: 236`.
+
+**Consequences.** The pane is deliberately `var(--surface)`, not glass, so
+`prefers-reduced-transparency` has nothing to undo inside it. `#now-follow` joins
+the 44 px phone hit-target rule. Under `prefers-contrast: more` the pane stops
+dimming unplayed lines and strengthens the mark and border.
+
+**Rejected.** (a) *One box, taller, with the page scroll locked.* That is the
+problem being reported. (b) *Re-use the main table and scroll it with
+`scrollIntoView`.* `scrollIntoView` walks up every scroll ancestor, so it would
+drag the page down and undo exactly what the pane exists to prevent.
+
+---
+
+## ADR-036: An idle sidecar is respawned, not reported as a broken pipe
+
+**Context.** ADR-007 has the sidecar exit after ~10 minutes idle. The client's
+`ensure()` only checked that a child handle existed, so after an idle exit the next
+job wrote to a dead pipe and failed with `broken pipe` — a user-visible error for
+behaviour that was designed in.
+
+**Decision.** `ensure()` calls `try_wait()` on the handle before using it and
+respawns when the child has been reaped. `kill()` skips signalling a child that
+`try_wait()` reports as already gone, because the pid may have been reused by an
+unrelated process by then.
+
+**Consequences.** Idle exit stays a resource saving instead of becoming a bug. Two
+races are now covered by `an_idle_exit_is_respawned_instead_of_breaking_the_request`
+plus the `idle` scenario in `tests/fake_sidecar.py`.
+
+**Rejected.** (a) *Remove the idle exit.* Gives back the memory the rule exists to
+release, on a machine that is also running the GPU. (b) *Have the app retry the
+request.* Retrying hides the stale handle rather than fixing it, and doubles the
+cost of a genuinely failed call.

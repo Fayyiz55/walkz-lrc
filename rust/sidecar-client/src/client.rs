@@ -223,15 +223,22 @@ impl Inner {
     /// (see `spawn`), so this is also safe against killing ourselves.
     fn kill(&mut self) {
         if let Some(mut child) = self.child.take() {
-            let pid = child.id();
-            #[cfg(unix)]
-            {
-                use nix::sys::signal::{Signal, killpg};
-                use nix::unistd::Pid;
-                let _ = killpg(Pid::from_raw(pid as i32), Signal::SIGKILL);
+            // A child this crate has already reaped (an idle exit noticed by
+            // `ensure`) has no process left to signal, and its pid may since have
+            // been reused by an unrelated process — `killpg` would then hit the
+            // wrong group. `try_wait` answers that question without side effects.
+            let gone = matches!(child.try_wait(), Ok(Some(_)));
+            if !gone {
+                let pid = child.id();
+                #[cfg(unix)]
+                {
+                    use nix::sys::signal::{Signal, killpg};
+                    use nix::unistd::Pid;
+                    let _ = killpg(Pid::from_raw(pid as i32), Signal::SIGKILL);
+                }
+                // `kill` covers non-unix and the case where the group is already gone.
+                let _ = child.kill();
             }
-            // `kill` covers non-unix and the case where the group is already gone.
-            let _ = child.kill();
             let _ = child.wait();
         }
         self.stdin = None;
@@ -286,8 +293,20 @@ impl Sidecar {
     }
 
     /// Ensure a child is running and has announced `ready`.
+    ///
+    /// A live `Child` is not the same as a live process: the sidecar exits of its
+    /// own accord after its idle timeout (ADR-007), and until something reaps it
+    /// the handle still looks healthy. Trusting `child.is_some()` here meant the
+    /// first request after an idle exit wrote into a closed pipe and failed the
+    /// user's job with `Broken pipe`, when a respawn was one step away.
     fn ensure(&self, inner: &mut Inner) -> Result<(), SidecarError> {
-        if inner.child.is_some() && inner.ready.is_some() {
+        // `try_wait` reaps an exited child and reports it. This is the only honest
+        // liveness check available without touching the pipe.
+        let exited = inner
+            .child
+            .as_mut()
+            .is_some_and(|child| !matches!(child.try_wait(), Ok(None)));
+        if inner.child.is_some() && inner.ready.is_some() && !exited {
             return Ok(());
         }
         inner.kill();
