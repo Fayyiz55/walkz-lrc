@@ -1442,3 +1442,33 @@ plus the `idle` scenario in `tests/fake_sidecar.py`.
 release, on a machine that is also running the GPU. (b) *Have the app retry the
 request.* Retrying hides the stale handle rather than fixing it, and doubles the
 cost of a genuinely failed call.
+
+## ADR-037: No `uv.lock` — the GPU torch wheel is installed by hand
+
+**Status.** Active.
+
+A `uv.lock` appeared in the repo root (113 KB, 1041 lines, 09:17 on 2026-11-22),
+untracked and never committed. It was deleted and added to `.gitignore`.
+
+**Why it cannot be trusted here.** `uv lock` resolves every package against the
+index it is configured with, and this project has no `[tool.uv.sources]`. So it
+resolved `torch` against plain PyPI and pinned **2.2.2**, while the README's
+install path pulls **2.6.0+cu124** from `--index-url .../whl/cu124`, which is the
+only torch on this machine that sees the RTX 3070. The lock is internally valid
+(`uv lock --check` passes against `pyproject.toml`); it is simply not the truth
+about how this project is installed.
+
+`uv sync --dry-run` on it reported **"Would uninstall 79 packages"**, starting
+with `torch==2.6.0+cu124`. Committing it would have made the next `uv sync`
+silently remove the GPU build — the single thing ADR-027 and ADR-030 exist to
+protect — and the failure would surface as a 10× slowdown, not an error.
+
+**Decision.** No lockfile. `.gitignore` carries `uv.lock` with the reason inline.
+The install procedure stays the README's two `pip` commands.
+
+**Rejected.** (a) *Commit it as-is.* Ships a lockfile that uninstalls the GPU.
+(b) *Adopt uv properly.* The honest version of this: add `[tool.uv.sources]`
+pointing torch at the CUDA index, re-lock so it pins `2.6.0+cu124`, and make
+`uv sync` the documented install. That is a real change to the install contract
+and needs its own ADR — it is not a lockfile-cleanup side effect. Nothing is
+broken today by not having it, so it does not earn that risk yet.
