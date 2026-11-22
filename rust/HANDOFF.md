@@ -255,6 +255,11 @@ These are the ones a resuming session would otherwise rediscover.
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 283/284 until re-recorded.
+- **Write code that uploads to cleanup its own uploads.** `tools/accuracy.py` uploaded
+  every sample and never deleted anything; 25 orphans, 893 MB, accumulated while its
+  scorecard kept printing green. A leaking harness looks exactly like a passing one,
+  which is why nothing caught it. `DELETE /api/jobs/{id}` (ADR-039) is the cleanup, and
+  it must run on the failure path too. `work/cache/` is separate and shared — leave it.
 - **Uploads may only be swept at start-up, never at `done`.** `/api/jobs/{id}/audio`
   serves `job.source` out of `work/uploads/<id>/` — the original itself when its
   codec is already playable, or a `preview.mp3` written beside it — so pruning a
