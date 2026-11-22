@@ -63,6 +63,17 @@ pub struct AudioInfo {
     pub has_cover: bool,
 }
 
+/// What a lyrics lookup needs from the file itself.
+///
+/// Beside [`AudioInfo`] rather than inside it: that struct's shape is pinned by the
+/// recorded adapter cases, and nothing in the port reads these.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tags {
+    pub artist: String,
+    pub title: String,
+    pub duration: f64,
+}
+
 /// The unit's own error. The boundary turns this into the Python `DecodeError`
 /// class, so callers' `except audio.DecodeError` keeps working.
 #[derive(Clone, Debug, PartialEq)]
@@ -148,6 +159,46 @@ pub fn probe(name: &str, source: &str) -> Result<AudioInfo, DecodeError> {
             .iter()
             .any(|stream| string_of(stream.get("codec_type")) == "video"),
     })
+}
+
+/// `tags`: the artist, title and duration a file carries, or empty strings.
+///
+/// Never fails. A lookup that cannot read metadata is a lookup that does not happen,
+/// so a missing file, a silent ffprobe and a file with no tags all answer the same
+/// way. `ffprobe` passes tag names through as the container spells them (`ARTIST`
+/// from ID3v2.3, `artist` from MP4), so the match is case-insensitive.
+pub fn tags(source: &str) -> Tags {
+    let output = match Command::new("ffprobe")
+        .args(["-v", "error", "-print_format", "json", "-show_format", source])
+        .output()
+    {
+        Ok(output) if output.status.success() => output,
+        _ => return Tags::default(),
+    };
+    let payload: serde_json::Value = match serde_json::from_slice(&output.stdout) {
+        Ok(payload) => payload,
+        Err(_) => return Tags::default(),
+    };
+    tags_of(&payload)
+}
+
+fn tags_of(payload: &serde_json::Value) -> Tags {
+    let format = payload.get("format");
+    let tag = |name: &str| -> String {
+        let tags = format.and_then(|format| format.get("tags"));
+        let Some(map) = tags.and_then(|tags| tags.as_object()) else {
+            return String::new();
+        };
+        map.iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| string_of(Some(value)).trim().to_string())
+            .unwrap_or_default()
+    };
+    Tags {
+        artist: tag("artist"),
+        title: tag("title"),
+        duration: truthy(format.and_then(|format| format.get("duration"))).unwrap_or(0.0),
+    }
 }
 
 /// `decode`: to 44.1 kHz stereo 16-bit WAV, or a `DecodeError`.
@@ -351,6 +402,47 @@ mod tests {
         assert_eq!(info.sample_rate, 22_050);
         assert_eq!(info.channels, 1);
         assert_eq!(info.duration, 1.0);
+    }
+
+    /// The two spellings a real library throws at this: ID3v2.3 writes `ARTIST`,
+    /// MP4 writes `artist`. Both must be found, and the closing `(` matters — the
+    /// lookup cuts the title there when the tag string finds nothing.
+    #[test]
+    fn tags_finds_either_spelling_and_keeps_the_raw_title() {
+        let payload = serde_json::json!({"format": {
+            "duration": "236.805011",
+            "tags": {
+                "ARTIST": "Leo/need",
+                "TITLE": "Tale of the Deep-sea Lily (feat. 星乃一歌, 望月穂波 & Hatsune Miku)"
+            }
+        }});
+        let found = tags_of(&payload);
+        assert_eq!(found.artist, "Leo/need");
+        assert_eq!(
+            found.title,
+            "Tale of the Deep-sea Lily (feat. 星乃一歌, 望月穂波 & Hatsune Miku)"
+        );
+        assert_eq!(found.duration, 236.805011);
+    }
+
+    /// No tags at all is the common case for a downloaded file, and it is not an
+    /// error: the caller falls back to the filename.
+    #[test]
+    fn tags_without_a_tags_object_is_empty_rather_than_an_error() {
+        let found = tags_of(&serde_json::json!({"format": {"duration": "1.0"}}));
+        assert_eq!(found.artist, "");
+        assert_eq!(found.title, "");
+        assert_eq!(found.duration, 1.0);
+        assert_eq!(tags_of(&serde_json::json!({})), Tags::default());
+    }
+
+    /// The subprocess half: a real file with no tags, and a real missing file.
+    #[test]
+    fn tags_of_a_real_file_and_a_missing_one_both_answer() {
+        let silence = tags(&fixture("silence.mp3"));
+        assert_eq!(silence.artist, "");
+        assert_eq!(silence.duration, 0.444063);
+        assert_eq!(tags("/nonexistent/nope.mp3"), Tags::default());
     }
 
     #[test]

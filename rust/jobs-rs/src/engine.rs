@@ -28,8 +28,18 @@ use lrc_rs::port::{self as lrc, Line};
 use crate::registry::Registry;
 use crate::{
     CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, Gpu, Job, JobError, MIN_STEM_BYTES, Mode, SpokenWord,
-    Stage, Text, TextSound, duration_lead, latin_ratio, lead_in,
+    Stage, Text, TextSound, duration_lead, latin_ratio, lead_in, lyrics, lyrics::Lyrics,
 };
+
+/// What the lyric lookup decided.
+enum Asked {
+    /// The job is finished: the lines were timed already.
+    Done,
+    /// The words are in hand; the align half supplies the timing.
+    Align,
+    /// No lyrics, or no answer: the original path.
+    Miss,
+}
 
 /// One placed word, as `align` reads it.
 struct PlacedWord {
@@ -110,6 +120,9 @@ pub struct Engine<'a> {
     pub cache_cap: u64,
     gpu: &'a dyn Gpu,
     text: &'a dyn Text,
+    /// Where published lyrics come from. `None` means never ask, and never even
+    /// read the file's tags — the CLI's default, whose recordings run offline.
+    lyrics: Option<&'a dyn Lyrics>,
     registry: Arc<Registry>,
 }
 
@@ -120,6 +133,33 @@ impl<'a> Engine<'a> {
         text: &'a dyn Text,
     ) -> Result<Self, JobError> {
         Self::with_cap(workdir, gpu, text, DEFAULT_CACHE_CAP_GB)
+    }
+
+    /// The same engine, with or without a lyric lookup in front of the GPU.
+    ///
+    /// `None` means never ask — and never even read the file's tags. The CLI passes
+    /// that, because its recorded cases are replayed with no network. A separate
+    /// constructor rather than a fourth `Engine::new` argument, so every caller that
+    /// does not want a lookup keeps the spelling it has.
+    pub fn looking_up(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+        lyrics: Option<&'a dyn Lyrics>,
+        registry: Arc<Registry>,
+    ) -> Result<Self, JobError> {
+        let mut engine = Self::build(workdir, gpu, text, DEFAULT_CACHE_CAP_GB, registry)?;
+        engine.lyrics = lyrics;
+        Ok(engine)
+    }
+
+    pub fn with_cap(
+        workdir: impl Into<PathBuf>,
+        gpu: &'a dyn Gpu,
+        text: &'a dyn Text,
+        cache_cap_gb: f64,
+    ) -> Result<Self, JobError> {
+        Self::build(workdir, gpu, text, cache_cap_gb, Arc::new(Registry::new()))
     }
 
     /// The same engine, publishing into a table the caller already holds.
@@ -134,15 +174,6 @@ impl<'a> Engine<'a> {
         registry: Arc<Registry>,
     ) -> Result<Self, JobError> {
         Self::build(workdir, gpu, text, DEFAULT_CACHE_CAP_GB, registry)
-    }
-
-    pub fn with_cap(
-        workdir: impl Into<PathBuf>,
-        gpu: &'a dyn Gpu,
-        text: &'a dyn Text,
-        cache_cap_gb: f64,
-    ) -> Result<Self, JobError> {
-        Self::build(workdir, gpu, text, cache_cap_gb, Arc::new(Registry::new()))
     }
 
     fn build(
@@ -172,6 +203,7 @@ impl<'a> Engine<'a> {
             cache_cap: (cache_cap_gb * 1_000_000_000.0) as u64,
             gpu,
             text,
+            lyrics: None,
             registry,
         })
     }
@@ -314,16 +346,102 @@ impl<'a> Engine<'a> {
     }
 
     fn pipeline(&self, job: &mut Job, work: &Path) -> Result<(), JobError> {
+        // Published lyrics are better input than Whisper's hearing, so a lookup that
+        // has them skips the GPU entirely (ADR-044). A miss costs one request.
+        let mut timed_by_us = false;
+        if job.mode == Mode::Transcribe {
+            match self.consult_lookup(job, work)? {
+                Asked::Done => {
+                    self.publish(job);
+                    return Ok(());
+                }
+                Asked::Align => timed_by_us = true,
+                Asked::Miss => {}
+            }
+        }
+
         job.stage = Stage::Decoding;
         self.publish(job);
         let stem = self.stem(job, work)?;
-        let rows = self.rows_for(job, &stem)?;
+        let rows = self.rows_for(job, &stem, timed_by_us)?;
         if !rows.is_empty() {
             job.output = lrc::compose(&rows, false).map_err(JobError)?;
         }
         job.rows = rows;
+        if timed_by_us {
+            // Set last: `stem` writes its own note on a cache hit, and this one is
+            // about where the words came from.
+            job.note = "lyrics: LRCLIB (plain), timing from the song".to_string();
+        }
         self.publish(job);
         Ok(())
+    }
+
+    /// Ask LRCLIB about a song that came without lyrics.
+    fn consult_lookup(&self, job: &mut Job, work: &Path) -> Result<Asked, JobError> {
+        let (Some(source), Some(client)) = (job.source.clone(), self.lyrics) else {
+            return Ok(Asked::Miss);
+        };
+        job.stage = Stage::Lookup;
+        self.publish(job);
+
+        let named = match job.title.as_str() {
+            "" => crate::py_stem(Path::new(&job.display_title())),
+            title => title.to_string(),
+        };
+        let asked = lyrics::query(&source, &named);
+        if asked.duration <= 0.0 || asked.title.is_empty() {
+            // Nothing to ask about.
+            return Ok(Asked::Miss);
+        }
+        let Some(found) = client.lookup(&asked.artist, &asked.title, asked.duration) else {
+            return Ok(Asked::Miss);
+        };
+
+        match found {
+            lyrics::Found::Instrumental => Err(JobError(
+                "LRCLIB lists this track as instrumental, so there are no lyrics to time"
+                    .to_string(),
+            )),
+            lyrics::Found::Synced(lines) => {
+                job.stage = Stage::Building;
+                self.publish(job);
+                job.rows = self.with_twins(lines)?;
+                job.note = "lyrics: LRCLIB (synced)".to_string();
+                job.output = lrc::compose(&job.rows, false).map_err(JobError)?;
+                Ok(Asked::Done)
+            }
+            lyrics::Found::Plain(lines) => {
+                // The community's words, Whisper's timing: the align half reads a
+                // file, so the text goes where the user's own would have gone.
+                let path = work.join("lrclib.txt");
+                std::fs::write(&path, lines.join("\n"))
+                    .map_err(|error| JobError(format!("could not write the lyrics: {error}")))?;
+                job.lyrics_path = Some(path);
+                Ok(Asked::Align)
+            }
+        }
+    }
+
+    /// Add a romaji twin under every Japanese line, at the line's own stamp.
+    ///
+    /// The same rule `_transcribed` applies, and it is why a synced hit needs no
+    /// GPU at all: the times are the community's and only the romaji needs the
+    /// analyser.
+    fn with_twins(&self, lines: Vec<Line>) -> Result<Vec<Line>, JobError> {
+        let mut rows: Vec<Line> = Vec::with_capacity(lines.len() * 2);
+        for line in lines {
+            let text = line.text.clone();
+            let stamp = line.time;
+            rows.push(line);
+            if self.text.needs_romaji(&text).map_err(JobError)? {
+                let twin = self.text.to_romaji(&text).map_err(JobError)?;
+                if !twin.is_empty() && twin != text {
+                    rows.push(Line::new(stamp, twin));
+                }
+            }
+        }
+        Ok(rows)
     }
 
     /// Romaji mode: fill the missing twins into a file that is already timed.
@@ -448,7 +566,7 @@ impl<'a> Engine<'a> {
     }
 
     /// `_rows`: detect, transcribe, then whichever mode's line builder.
-    fn rows_for(&self, job: &mut Job, stem: &Path) -> Result<Vec<Line>, JobError> {
+    fn rows_for(&self, job: &mut Job, stem: &Path, aligned: bool) -> Result<Vec<Line>, JobError> {
         let mut language = job
             .language
             .clone()
@@ -491,7 +609,7 @@ impl<'a> Engine<'a> {
             ));
         }
 
-        if job.mode == Mode::Align {
+        if job.mode == Mode::Align || aligned {
             job.stage = Stage::Aligning;
             self.publish(job);
             self.aligned(job, &words)
@@ -1138,6 +1256,266 @@ mod remove_tests {
         assert_eq!(registry.pending(), 1);
         assert!(remove_job(&registry, &dir, &id));
         assert_eq!(registry.pending(), 0, "the worker must not pop a dead id");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The lyric lookup's three answers, and the miss that must change nothing.
+///
+/// Driven through the real engine with a fake `Lyrics` and a `Gpu` that is a bug to
+/// reach where the point is that it is *not* reached — which is the whole claim
+/// ADR-044 makes about a synced hit.
+#[cfg(test)]
+mod lookup_tests {
+    use super::*;
+
+    /// One real, tagless file, so the query has a duration and a filename title.
+    fn song() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app-fixtures/audio/tone.m4a")
+    }
+
+    struct Found(Option<crate::lyrics::Found>);
+    impl Lyrics for Found {
+        fn lookup(&self, artist: &str, title: &str, duration: f64) -> Option<crate::lyrics::Found> {
+            assert_eq!(artist, "", "no tags in the fixture");
+            assert_eq!(title, "tone", "the filename, with no suffix");
+            assert_eq!(duration, 1.0);
+            self.0.clone()
+        }
+    }
+
+    /// A CPU side: `decode` is the first thing a transcribe reaches.
+    struct NeverGpu;
+    impl Gpu for NeverGpu {
+        fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            Err("decode must not be reached".to_string())
+        }
+        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            Err("separate must not be reached".to_string())
+        }
+        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            Err("detect_language must not be reached".to_string())
+        }
+        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+            Err("transcribe must not be reached".to_string())
+        }
+    }
+
+    struct FakeText;
+    impl Text for FakeText {
+        fn needs_romaji(&self, text: &str) -> Result<bool, String> {
+            Ok(text.contains('あ'))
+        }
+        fn to_romaji(&self, text: &str) -> Result<String, String> {
+            Ok(format!("romaji:{text}"))
+        }
+        fn split_pairs(&self, lines: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
+            Ok(lines.iter().map(|line| (line.clone(), None)).collect())
+        }
+        fn fill(&self, _: &[(String, f64)], _: bool) -> Result<Vec<(String, f64)>, String> {
+            Ok(Vec::new())
+        }
+        fn read_lrc(&self, _: &Path) -> Result<Vec<Line>, String> {
+            Ok(Vec::new())
+        }
+        /// The lyric file the lookup wrote, whichever path it landed at.
+        fn parse_lyrics(&self, path: &Path) -> Result<Vec<String>, String> {
+            let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+            Ok(text.lines().map(|line| line.to_string()).collect())
+        }
+    }
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "stt2lrc-lookup-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch");
+        dir
+    }
+
+    fn job() -> Job {
+        let mut job = Job::new(Mode::Transcribe);
+        job.source = Some(song());
+        job
+    }
+
+    /// The point of the feature: a timed hit needs no GPU, and a Japanese line gets
+    /// its romaji twin at the line's own stamp rather than a fresh time.
+    #[test]
+    fn a_synced_hit_composes_without_touching_the_gpu() {
+        let dir = scratch();
+        let found = Found(Some(crate::lyrics::Found::Synced(vec![
+            Line::new(1.5, "あのね".to_string()),
+            Line::new(3.0, "plain english".to_string()),
+        ])));
+        let mut engine =
+            Engine::looking_up(&dir, &NeverGpu, &FakeText, Some(&found), Arc::new(Registry::new()))
+                .expect("engine");
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(job.note, "lyrics: LRCLIB (synced)");
+        assert_eq!(job.rows.len(), 3, "the twin sits under its own line");
+        assert_eq!(job.rows[1].text, "romaji:あのね");
+        assert_eq!(job.rows[1].time, 1.5);
+        assert_eq!(job.output, lrc::compose(&job.rows, false).unwrap());
+        assert_eq!(job.output, "[00:01.50]あのね\n[00:01.50]romaji:あのね\n[00:03.00]plain english");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Untimed words are the align half's job: the words are the community's, the
+    /// timing is the song's, and the note says which.
+    #[test]
+    fn a_plain_hit_is_timed_by_the_song() {
+        let dir = scratch();
+        let found = Found(Some(crate::lyrics::Found::Plain(vec![
+            "wait".to_string(),
+            "for me".to_string(),
+        ])));
+        struct Words;
+        impl Gpu for Words {
+            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+                std::fs::write(target, b"wav").expect("a stem");
+                Ok(target.to_path_buf())
+            }
+            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
+                Ok(wav.to_path_buf())
+            }
+            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+                Ok(("en".to_string(), 1.0))
+            }
+            fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+                // Eight bytes clears `MIN_STEM_BYTES`' cousin on the stem; the engine
+                // only checks the cached size, and this is a fresh directory.
+                Ok(vec![
+                    SpokenWord {
+                        text: "wait".to_string(),
+                        start: 1.0,
+                        end: 1.4,
+                        probability: 1.0,
+                    },
+                    SpokenWord {
+                        text: "for".to_string(),
+                        start: 1.4,
+                        end: 1.6,
+                        probability: 1.0,
+                    },
+                    SpokenWord {
+                        text: "me".to_string(),
+                        start: 1.6,
+                        end: 1.9,
+                        probability: 1.0,
+                    },
+                ])
+            }
+        }
+        let mut engine =
+            Engine::looking_up(&dir, &Words, &FakeText, Some(&found), Arc::new(Registry::new()))
+                .expect("engine");
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(job.note, "lyrics: LRCLIB (plain), timing from the song");
+        assert_eq!(
+            job.rows.iter().map(|row| row.text.as_str()).collect::<Vec<_>>(),
+            ["wait", "for me"],
+            "the community's words, not Whisper's"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An instrumental record fails before Demucs, and says why.
+    #[test]
+    fn an_instrumental_record_fails_with_its_own_reason() {
+        let dir = scratch();
+        let found = Found(Some(crate::lyrics::Found::Instrumental));
+        let mut engine =
+            Engine::looking_up(&dir, &NeverGpu, &FakeText, Some(&found), Arc::new(Registry::new()))
+                .expect("engine");
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert_eq!(
+            job.error,
+            "LRCLIB lists this track as instrumental, so there are no lyrics to time"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A miss is invisible: the job runs exactly as it did before the feature.
+    #[test]
+    fn a_miss_leaves_the_original_path_alone() {
+        let dir = scratch();
+        let found = Found(None);
+        let mut engine =
+            Engine::looking_up(&dir, &NeverGpu, &FakeText, Some(&found), Arc::new(Registry::new()))
+                .expect("engine");
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert_eq!(
+            job.error, "decode must not be reached",
+            "the original path, starting at decode"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The CLI's constructor must never ask: its recorded cases run with no network.
+    #[test]
+    fn the_default_engine_does_not_look_anything_up() {
+        let dir = scratch();
+        let mut engine = Engine::new(&dir, &NeverGpu, &FakeText).expect("engine");
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert_eq!(job.error, "decode must not be reached");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A title the user typed is already a title; stripping a suffix off it turns
+    /// `Mr. Brightside` into `Mr` and asks about a different song. The stem rule
+    /// belongs to a filename, and only to a filename.
+    #[test]
+    fn a_typed_title_is_asked_as_typed() {
+        let dir = scratch();
+        struct Asker(std::sync::Mutex<Vec<String>>);
+        impl Lyrics for Asker {
+            fn lookup(&self, artist: &str, title: &str, _: f64) -> Option<crate::lyrics::Found> {
+                self.0
+                    .lock()
+                    .expect("lock")
+                    .push(format!("{title}|{artist}"));
+                None
+            }
+        }
+        let asker = Asker(std::sync::Mutex::new(Vec::new()));
+        let mut engine =
+            Engine::looking_up(&dir, &NeverGpu, &FakeText, Some(&asker), Arc::new(Registry::new()))
+                .expect("engine");
+        let mut typed = job();
+        typed.title = "Mr. Brightside".to_string();
+        let id = engine.submit(typed).id;
+        engine.run_all();
+
+        assert_eq!(
+            asker.0.lock().expect("lock").first(),
+            Some(&"Mr. Brightside|".to_string()),
+            "the typed title, not its first dot-separated word"
+        );
+        assert_eq!(engine.get(&id).expect("the job").stage, Stage::Failed);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

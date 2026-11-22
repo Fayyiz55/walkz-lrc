@@ -10,6 +10,13 @@ all nine HTTP routes, and the text pipeline. The only Python on the serving path
 the ML sidecar, which owns Demucs and faster-whisper (ADR-001) and the five romaji
 text ops (ADR-019).
 
+**A transcribe job asks LRCLIB first** (ADR-044). The server looks the song up by its
+own tags before decoding: a timed community copy skips the GPU entirely (romaji is
+the only thing still added), untimed words go through the align half, and an
+instrumental record fails at once and says so. Misses and every network failure fall
+through to the path below, unchanged. `STT2LRC_LRCLIB=off` turns it off; the CLI never
+has it, because its recorded cases are replayed with no network.
+
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
@@ -30,8 +37,8 @@ Ported, gated and benchmarked:
 | `lyrics` | 345/345 | — (returns `list[str]`) | 1.89x (2/3) |
 | `lines` | 323/323 | 287/287 | 1.40x (1/2) |
 | `align` | 190/190 | 171/171 | 18.44x (1/1) |
-| `audio` | — | 13/13 byte-exact | 16 unit tests |
-| `jobs` | 27 unit tests | 537 app cases | 28 path cases, 0 mismatches |
+| `audio` | — | 13/13 byte-exact | 19 unit tests |
+| `jobs` | 46 unit tests | 537 app cases | 28 path cases, 0 mismatches |
 | `cli` | — | 537 app cases | 253/253 replay |
 | `api` | 44 app tests | 537 app cases | 289/289 replay |
 
@@ -131,6 +138,18 @@ These are the ones a resuming session would otherwise rediscover.
 - **`rust-anything build` hard-fails when the `.so` is older than the sources** —
   "is older than the crate's sources, so diff would test the previous port". Build
   the crate before `build`.
+- **A stale `_native.cpython-*.so` silently shadows every fresh build.** The crates
+  are `abi3-py39`, so a build writes `_native.abi3.so`; but Python prefers a
+  platform-tagged `_native.cpython-312-x86_64-linux-gnu.so` whenever one exists, and
+  an old interpreter-specific build left behind in `python/<pkg>/` wins over it
+  forever. Every gate then tests code nobody edited. `rust_mutation_audit.py` scored
+  **7/16** that way while the same tree at clean HEAD scored 16/16 — the audit was
+  mutating a file nothing loaded. Symptom is exact: a mutation builds fine, the gate
+  still says all cases match, and mutating an unrelated constant changes nothing.
+  Check with `.venv/bin/python -c "import sys; sys.path.insert(0,'rust/<crate>/python');
+  import <pkg>._native as m; print(m.__file__)"` and delete any
+  `_native.cpython*.so` that is not `.abi3`. `lyrics-rs` and `lines-rs` carried the
+  same leftovers.
 - **`rust-anything diff` reads `cases.jsonl` from the crate dir**, not from
   `rust/recording/units/<unit>/`. Copy it in (`cp rust/recording/units/<u>/cases.jsonl
   rust/<u>-rs/cases.jsonl`) after re-recording.

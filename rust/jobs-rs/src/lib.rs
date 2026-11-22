@@ -71,6 +71,8 @@ impl Mode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
     Queued,
+    /// Asking LRCLIB for published lyrics before the GPU is spent (ADR-044).
+    Lookup,
     Decoding,
     Separating,
     Detecting,
@@ -85,6 +87,7 @@ impl Stage {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Queued => "queued",
+            Self::Lookup => "lookup",
             Self::Decoding => "decoding",
             Self::Separating => "separating",
             Self::Detecting => "detecting",
@@ -98,10 +101,13 @@ impl Stage {
 
     /// The percentage the UI and the progress line show.
     ///
-    /// `FAILED` has no entry in the source's table and so reports 0.
+    /// `FAILED` has no entry in the source's table and so reports 0. `LOOKUP` has
+    /// no entry either: it is this port's own stage, a few seconds in front of
+    /// `DECODING`'s 6%.
     pub fn progress(self) -> u32 {
         match self {
             Self::Queued => 0,
+            Self::Lookup => 3,
             Self::Decoding => 6,
             Self::Separating => 14,
             Self::Detecting => 52,
@@ -533,6 +539,7 @@ pub fn dump(job: &Job) -> String {
 }
 
 pub mod engine;
+pub mod lyrics;
 pub mod registry;
 
 /// The GPU half of the pipeline, as the engine needs it.
@@ -621,6 +628,7 @@ mod tests {
     #[test]
     fn the_stage_ladder_reports_the_recorded_percentages() {
         assert_eq!(Stage::Queued.progress(), 0);
+        assert_eq!(Stage::Lookup.progress(), 3);
         assert_eq!(Stage::Decoding.progress(), 6);
         assert_eq!(Stage::Separating.progress(), 14);
         assert_eq!(Stage::Detecting.progress(), 52);

@@ -14,8 +14,8 @@ must not be renamed on the wire or on disk.
 | `transcribe` | No lyrics: listen to the song and write the lines. | `Mode::Transcribe` |
 | `align` | Lyrics supplied, no timing: keep the text, add timestamps. The UI calls it **Time my lyrics**. | `Mode::Align` |
 | `romaji` | Lyrics timed, no romaji: insert twins under Japanese lines. No audio. The UI calls it **Add romaji**. | `Mode::Romaji` |
-| **Stage** | The pipeline's current step. **exact** (`as_dict["stage"]`, `_STAGE_PROGRESS`) | `Stage` (`Queued`, `Decoding`, `Separating`, `Detecting`, `Transcribing`, `Aligning`, `Building`, `Done`, `Failed`) |
-| **progress** | The integer percent attached to a stage. Fixed per stage, not measured: queued 0, decoding 6, separating 14, detecting 52, transcribing 58, aligning 82, building 92, done 100. **exact** | `Stage::progress() -> u8` |
+| **Stage** | The pipeline's current step. **exact** (`as_dict["stage"]`, `_STAGE_PROGRESS`) | `Stage` (`Queued`, `Lookup`, `Decoding`, `Separating`, `Detecting`, `Transcribing`, `Aligning`, `Building`, `Done`, `Failed`) |
+| **progress** | The integer percent attached to a stage. Fixed per stage, not measured: queued 0, **lookup 3** (this port only), decoding 6, separating 14, detecting 52, transcribing 58, aligning 82, building 92, done 100. **exact** | `Stage::progress() -> u32` |
 
 ## The text pipeline
 
@@ -88,6 +88,10 @@ must not be renamed on the wire or on disk.
 | **playable codec** | `mp3`, `aac`, `opus`, `vorbis`, `flac`, plus any `pcm_*`. | `PLAYABLE_CODECS` |
 | **sung span** | First and last second of the vocal stem that carries real amplitude — a 95th-percentile reference with a 25% floor. Language detection samples inside it. | `transcribe::sung_span` |
 | **confidence gate** | 0.8. A detected language below it is reported and then overridden to `ja`, with a warning. | `CONFIDENCE_GATE` |
+| **tags** | The artist, title, album and duration a file's own tags carry, read with ffprobe. Empty strings when there are none. Never fails: a file without metadata is a file without a lookup. | `audio::tags` → `Tags` |
+| **lyric lookup** | Ask LRCLIB for published lyrics before spending the GPU. Transcribe mode only, server only, `STT2LRC_LRCLIB=off` to disable. Disabled means *no work*: not even the file's tags are read. Fails open: offline, timeout, 404, 429 and a bad body all mean "no match". | `lyrics::Lyrics`, `Engine::looking_up` |
+| **synced / plain hit** | A record's timed lines are used as they are (no GPU at all); untimed words are written to a lyric file and timed by the align half. | `lyrics::Found` |
+| **lookup window** | ±2 s of the probed duration. A record outside it is a different version and is not a match. | `lyrics::WINDOW` |
 
 ## Files and the wire
 

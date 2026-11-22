@@ -78,8 +78,8 @@ the Rust port. Gate column names the recording that actually decides it.
 | `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
 | `align` | `src/stt2lrc/align.py` | 553 | B | `units/adapters` 177 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 177/177, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
 | `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
-| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 16 unit tests |
-| `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 27 unit tests, 28 path cases 0 mismatches |
+| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 19 unit tests |
+| `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 46 unit tests, 28 path cases 0 mismatches |
 | `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | done | Three modes. 253/253 CLI replay, 0% fallback |
 | `api` | `src/stt2lrc/api.py` | 215 | C | `app-cases` 537 | done | axum; 10 routes, 3 upload shapes, DELETE frees the upload (ADR-039). 289/289 HTTP replay, 0% fallback |
 | `transcribe` | `src/stt2lrc/transcribe.py` | 455 | — | sidecar 42 + 5 slow | done | Moved to `rust/sidecar`; JSON-Lines, seeded (ADR-013). **Gap pass lives in both copies** (ADR-034) |

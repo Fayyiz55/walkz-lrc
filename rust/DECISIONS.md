@@ -1912,3 +1912,94 @@ that line's own opening.
 - *Guard with `_release_borrowed_words`' rule instead.* Measured worse (145/82%):
   the harmful prefixes belong to the line's own preceding words often enough that
   "not the previous line's word" is the wrong test.
+
+## ADR-044. A transcribe job asks LRCLIB before it spends the GPU
+
+- Date: 2026-11-23
+- Status: active
+
+### Context
+
+ADR-042 and ADR-043 measured where the remaining error lives: a line Whisper never
+heard cannot be time anywhere, so the ceiling is ASR recall, not the aligner. Better
+input text is therefore the accuracy lever, and published lyrics are better input
+than a machine's hearing.
+
+Checked live on 2026-11-23. LRCLIB (`lrclib.net`) is free, keyless, CORS-open and
+returns `syncedLyrics`, `plainLyrics`, `instrumental`, artist, album and duration.
+Musixmatch needs an account and paid plans for lyrics; Genius's API returns metadata
+and annotations but never lyric text.
+
+Two measurements fixed the shape of the call. `GET /api/get` requires an exact
+`track_name` **and** `artist_name` — without the artist it is a 400 — and it 404s on
+a file already in this repo: `samples/m2-ja`, tagged `artist=Leo/need`,
+`title=Tale of the Deep-sea Lily (feat. 星乃一歌, 望月穂波 & Hatsune Miku)`. The same
+strings on `GET /api/search` return 0 rows, but the title cut at its first bracket
+returns exactly one record: 237.0 s against ffprobe's 236.805, carrying 60 timed
+Japanese lines. The community copy is right; the tag string is the thing that is
+wrong.
+
+### Decision
+
+`Mode::Transcribe` jobs with no lyric file consult LRCLIB before decoding, from
+`jobs-rs/src/lyrics.rs`. Not `app/`, which was the first plan: the lookup is the
+engine's own step, and a module in the front door would need a second seam so the
+engine's tests could answer without a network. Beside `Gpu` and `Text` it costs one
+trait and no new plumbing. Only transcribe: an align or romaji upload already
+carries the user's words, and second-guessing that is not this feature's job.
+
+**Search, never `get`.** One request, and a second with the title cut at its first
+`(` or `[` and the artist dropped, but only when the first attempt *answered* with
+no usable record. A transport failure ends the ladder: retrying a dead network
+would make every job pay the six-second budget twice. `get`'s exact match is
+exactly what real tags break, and both endpoints carry the same payload.
+
+**Metadata from the file's own tags**, read by a new `audio_rs::port::tags()`;
+`probe` and `AudioInfo` stay as recorded. `Artist - Title` in the filename is the
+fallback when there are no tags.
+
+**Ranking is local and dull.** Within ±2 s of the probed duration, closest first, a
+`syncedLyrics` record breaking a tie. Duration is the discriminator LRCLIB itself
+documents, and the row editor stays the backstop; there is no chooser.
+
+`syncedLyrics` is parsed by `lrc_rs::port::parse`, blank rows are dropped (real
+bodies contain `[00:10.40] ` — a tag and one space), romaji twins are added at the
+line's own stamp and the result composed. **The GPU is never touched**, which is
+minutes into seconds. A `plainLyrics`-only hit is written to a lyric file and handed
+to the existing align pipeline: the community's words, Whisper's timing. An
+`instrumental` record fails immediately and says so, rather than after Demucs
+reports a silent stem.
+
+**Fail open, always.** Offline, timeout, 404, 429 or a malformed body all mean "no
+match": today's path runs and the job records a note. Six-second global timeout, and
+`User-Agent: stt2lrc/0.1`, because LRCLIB asks to be identified. Nothing about the
+network may fail, block or delay a job.
+
+**On for the server, off for the CLI.** The CLI's 253 recorded cases are the port's
+byte-for-byte contract and are replayed without a network, so the CLI builds a plain
+`Engine::new` and never has a client at all; the server, the canonical entry point,
+has the lookup on. `STT2LRC_LRCLIB=off` gives the server the same plain engine. Off
+means no work rather than a client that answers "no": the tags are not read, the
+`lookup` stage is never published, and a recording cannot become a live request by
+accident.
+
+`Stage::Lookup` (3%) is the visible half, for the runs that do ask. No recorded case
+reaches a transcribe run today — the audio CLI cases are a missing file, a wrong
+suffix and an undecodable one, and the HTTP 202s are lyrics-only — so the gate cannot
+touch the network.
+
+### Rejected
+
+- *`/api/get` first, `search` on 404.* Two round trips against a ~90/min budget, and
+  the measurement above says `get` misses the files we actually hold.
+- *A new `lrclib-rs` crate.* A manifest, a `COPY` line and a crate boundary for one
+  call that nothing outside the engine wants. The module is two hundred lines.
+- *Putting the module in `app/`, where the front door lives.* The engine owns the
+  hook, the stage and the tests, so a module there would still need the trait, plus
+  a way for the engine's own tests to answer without a network.
+- *Adding artist/title to `AudioInfo`.* Its shape is pinned by recorded
+  adapter cases; a separate reader costs one function and moves no recorded output.
+- *Dropping instrumental records silently.* Then an instrumental track runs Demucs
+  and fails with a message about the vocal stem, which names the wrong cause.
+- *A chooser UI among matches.* Wrong-version lyrics are the real risk and duration
+  is the cheapest honest discriminator; a picker is a screen for a 1-in-20 case.

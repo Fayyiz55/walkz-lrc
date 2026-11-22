@@ -103,7 +103,29 @@ async fn main() {
     // The engine is built before the listener so a work directory it cannot create
     // stops the process, as `jobs.Engine(WORKDIR)` does at import time.
     let backend: &'static SidecarBackend = Box::leak(Box::new(SidecarBackend::with_defaults()));
-    let engine = match Engine::sharing(workdir.clone(), backend, backend, Arc::clone(&registry)) {
+
+    // A song with published lyrics should not be re-heard from scratch: the lookup
+    // runs before the GPU on the server, and never on the CLI, whose recorded cases
+    // are the port's contract and are replayed with no network (ADR-044).
+    let lookup = matches!(
+        std::env::var("STT2LRC_LRCLIB")
+            .ok()
+            .as_deref()
+            .map(str::trim),
+        None | Some("") | Some("1") | Some("on") | Some("true") | Some("yes")
+    );
+    let built = if lookup {
+        Engine::looking_up(
+            workdir.clone(),
+            backend,
+            backend,
+            Some(&jobs_rs::lyrics::LRCLIB),
+            Arc::clone(&registry),
+        )
+    } else {
+        Engine::sharing(workdir.clone(), backend, backend, Arc::clone(&registry))
+    };
+    let engine = match built {
         Ok(engine) => engine,
         Err(error) => {
             eprintln!("error: {}", error.0);
