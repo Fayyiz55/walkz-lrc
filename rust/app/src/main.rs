@@ -110,6 +110,12 @@ async fn main() {
             std::process::exit(2);
         }
     };
+    // The table is in memory, so anything left under `uploads/` belongs to a
+    // process that is gone: its job id answers nothing, and `/api/jobs/{id}/audio`
+    // is the only reader, so this is the one moment those bytes are provably
+    // unreachable. A finished job's upload is *not* pruned — its player streams
+    // from it.
+    engine.sweep_uploads();
     std::thread::Builder::new()
         .name("worker".to_string())
         .spawn(move || {

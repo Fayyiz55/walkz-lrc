@@ -1057,3 +1057,75 @@ divergence survives an identical stem), and it doubles Demucs work whenever the
 same song is run through both paths. (c) *Amend ADR-013's sentence in place.* ADRs
 are never rewritten; this supersedes only that one inference, and ADR-013's decision
 is untouched.
+
+## ADR-028: One file per box, split in the page only
+
+**Context.** "Time my lyrics" had a single drop zone that sniffed each dropped
+file's extension and filed it into `files.align.audio` or `files.align.lyrics`.
+Its input carried `multiple`, and the handler looped, assigning into *one* slot
+per kind. Dropping two songs therefore kept the last one and said nothing: the
+wrong file was transcribed with no error. The API was never the problem —
+`POST /api/jobs` already takes exactly one `audio` and one `lyrics` (Python
+`api.py` and the Rust port alike). This is a UI correctness defect.
+
+**Decision.** Split the align panel into two boxes, one per kind, and enforce one
+file at both layers:
+
+* `accept` on each input is the filter a *picker* can express.
+* Drag-and-drop ignores `accept`, so `wireDrop` also takes a `kind`: a lyric
+  dropped on the song box is refused, and a second file is refused rather than
+  replacing the first. A refusal reuses the existing shake (`sttBeat`'s
+  `ignored`), so there is no new animation.
+* A filled box replaces its drop zone with the file name and a `×` that clears
+  only that slot; `#go-a` re-disables while either slot is empty.
+* Transcribe and Add romaji keep their single box, unchanged: their one box is
+  already unambiguous. The `role="button"` a11y fix is applied to all three.
+
+**Consequences.** The page and the gate move together: `http-index-html` records
+`GET /` verbatim, so the body snapshot was re-recorded and the HTTP gate returned
+to 284/284. `src/`, `tests/` and the API are untouched.
+
+**Rejected alternatives.** (a) *Keep one box and auto-route two dropped files.*
+It guesses, and the guess is invisible; strict matching is predictable and the
+per-box `accept` already tells the user what belongs where. (b) *Add `position`
+to the job JSON for the queue display.* The job body is compared byte-for-byte to
+the Python original and `src/` is frozen, so a Rust-only field fails every
+polling case; `/api/health` already publishes the count. (c) *Prune `work/uploads`
+when a job finishes.* `/api/jobs/{id}/audio` streams `job.source` from that
+directory, so it would silence a finished sheet. The job table is in memory, so
+after a restart no id answers at all and those bytes are provably unreachable:
+`Engine::sweep_uploads` runs at start-up and nowhere else.
+
+## ADR-029: The glass needs a ground field, and both contrast modes remove it
+
+**Context.** The glass bars carried `backdrop-filter: blur(24px) saturate(1.4)`
+and were still invisible. That was not a CSS bug: `backdrop-filter` samples what
+is *behind* the element, and the page's canvas was a flat `#161618`. Blurring a
+flat colour returns that colour, and `saturate()` needs colours to saturate, so
+the bar composited back to exactly `--canvas` and read as an opaque strip. The
+material was present and had nothing to act on.
+
+**Decision.** Keep the material and give it something to sample: one `body::before`
+layer, `position: fixed`, `inset: 0`, `z-index: -1`, holding two large radial
+washes in the existing 118deg blue/aqua family - ink: `#2E3E96` at .22 top-left and
+`#35B3C4` at .16 bottom-right; cream: `#1B2456` at .07 and `#2E3E96` at .05. The
+layer is **static**: no drift, no parallax, so `prefers-reduced-motion` needs
+nothing. It is removed outright under `prefers-reduced-transparency` (with no blur
+there is nothing to feed) and under `prefers-contrast: more` (the wash costs
+contrast, and that query asks for it back).
+
+**Consequences.** The blur finally has an edge: where a blob crosses a bar it
+reads diffused, and on the open page it reads sharp. Measured contrast still
+clears AA on both grounds - `--text` 14.19:1 on washed ink (from 15.78),
+`--dim` 6.80:1 (from 7.56), `--dim` on cream 4.85:1 (from 5.51). Aqua stays at
+artwork presence and never carries text; the accent still belongs to `.go` alone;
+and the two-blur-region rule is unchanged (`body::before` is a paint layer, not a
+`backdrop-filter`).
+
+**Rejected alternatives.** (a) *Change nothing; the material shows when content
+scrolls under it.* True, but with an empty page it is mathematically identical to
+an opaque bar, which is what prompted the question. (b) *Put glass on the cards and
+drop boxes.* Rejected in the conversion: content stays opaque, and a blur inside
+the blurred bar would blur a blurred backdrop. (c) *An animated or parallaxed
+gradient.* It would need a reduced-motion path of its own for a background nobody
+is meant to watch.

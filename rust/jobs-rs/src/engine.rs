@@ -176,6 +176,29 @@ impl<'a> Engine<'a> {
         })
     }
 
+    /// Delete every upload staged by a previous process.
+    ///
+    /// The job table is in memory, so after a restart no job exists and every
+    /// directory under `uploads/` is unreachable: nothing answers `/api/jobs/{id}`
+    /// for it, and `/api/jobs/{id}/audio` — the one endpoint that reads those
+    /// bytes — 404s on the unknown id. Deleting them at start-up is therefore the
+    /// safe boundary. Deleting them when a job finishes is *not*: `/audio` serves
+    /// `job.source` from that same directory, either the original when the codec
+    /// is already playable or a `preview.mp3` written beside it, so a sheet's
+    /// player would go silent the moment it was pruned.
+    pub fn sweep_uploads(&self) {
+        let uploads = self.workdir.join("uploads");
+        let Ok(entries) = std::fs::read_dir(&uploads) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            // Only directories: a stray file is not ours to guess about.
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
     /// The table this engine publishes into. The server holds the same `Arc`.
     pub fn registry(&self) -> Arc<Registry> {
         Arc::clone(&self.registry)
@@ -950,5 +973,30 @@ mod tests {
         assert_eq!(percent(0.805), "80%");
         assert_eq!(percent(0.375), "38%");
         assert_eq!(percent(0.0), "0%");
+    }
+
+    /// A restart leaves uploads no job can reach, and only a restart may delete
+    /// them. Pruning at `done` would silence a finished sheet: `/audio` streams
+    /// `job.source` out of this very directory.
+    #[test]
+    fn sweep_uploads_removes_only_directories() {
+        let dir = scratch();
+        let engine_text = text();
+        let engine = Engine::new(&dir, &NoGpu, &engine_text).expect("engine");
+        let uploads = dir.join("uploads");
+        let staged = uploads.join("0123456789ab");
+        std::fs::create_dir_all(&staged).expect("staged dir");
+        std::fs::write(staged.join("audio.mp3"), b"bytes").expect("staged file");
+        // A stray file is not a staged upload, so it must survive.
+        std::fs::write(uploads.join("README"), b"not ours").expect("stray file");
+
+        engine.sweep_uploads();
+
+        assert!(!staged.exists(), "a staged upload must go");
+        assert!(
+            uploads.join("README").exists(),
+            "a plain file is not a staged upload"
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

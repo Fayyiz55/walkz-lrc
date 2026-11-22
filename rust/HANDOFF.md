@@ -255,6 +255,23 @@ These are the ones a resuming session would otherwise rediscover.
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 283/284 until re-recorded.
+- **Uploads may only be swept at start-up, never at `done`.** `/api/jobs/{id}/audio`
+  serves `job.source` out of `work/uploads/<id>/` — the original itself when its
+  codec is already playable, or a `preview.mp3` written beside it — so pruning a
+  finished job's directory silences its player. The job table is in memory, so
+  after a restart no job answers that id and the bytes are provably unreachable;
+  `Engine::sweep_uploads` runs there and nowhere else.
+- **A queued job's wait is read from `/api/health`, not the job.** The job JSON is
+  compared byte-for-byte against recordings of the Python original, and `src/` is
+  frozen, so a Rust-only `position` field would fail every polling case. `/api/health`
+  already publishes `{"queue": N}`; the page subtracts one (its own entry) and
+  renders `queued — 2 ahead of you`.
+- **The glass bars need something behind them to read as glass.** They carry
+  `backdrop-filter`, but a flat canvas returns the same flat colour, so the bar
+  composited back to exactly `--canvas`. `body::before` adds two static washes
+  (ink: blue .22 / aqua .16; cream: deep .07 / blue .05) and the blur finally has
+  an edge to soften. Both `prefers-reduced-transparency` and `prefers-contrast`
+  remove the field, since it exists only to feed the blur and it costs contrast.
 - Building the PyO3 `.so` for a Python-side check needs a manual copy:
   `cp rust/<u>-rs/target/debug/lib<u>_rs.so rust/<u>-rs/python/<u>_rs/_native$(python -c "import sysconfig;print(sysconfig.get_config_var('EXT_SUFFIX'))")`.
 

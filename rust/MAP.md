@@ -16,7 +16,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 
 ## Read first, in this order
 
-1. `DECISIONS.md` — ADR-001..027, the source of truth for every choice.
+1. `DECISIONS.md` — ADR-001..029, the source of truth for every choice.
 2. `GLOSSARY.md` — the domain's words, so every unit names a thing the same way.
 3. `ANALYZE.md` — the generated shape: 13 files, 2,136 lines, 2 units, dependency fit.
 4. `research/` — read a topic before porting any unit it covers.
@@ -55,6 +55,8 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 025 | The server binds loopback by default; the container overrides it |
 | 026 | The canonical server runs as a Podman quadlet, on the CPU image |
 | 027 | CPU and GPU are separate output domains — whisper diverges too, not only Demucs |
+| 028 | The align panel has one box per kind, and a second file is refused, not swapped in |
+| 029 | The glass needs a static ground field; it is removed for reduced transparency and more contrast |
 
 ## Units
 

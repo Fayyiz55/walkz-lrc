@@ -68,6 +68,11 @@
     --glass-edge: rgba(255, 255, 255, .14);
     --glass-edge-hi: rgba(255, 255, 255, .24);
     --glass-blur: blur(24px) saturate(1.4);
+    /* The ground field. A flat canvas gives `backdrop-filter` nothing to blur, so
+       the glass bars composited back to exactly the canvas and read as opaque.
+       Two static washes give the material an edge to soften; the alpha is low
+       enough that --dim still clears AA on both grounds. */
+    --wash-1: rgba(46, 62, 150, .22); --wash-2: rgba(53, 179, 196, .16);
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   @supports (color: light-dark(#000, #fff)) {
@@ -96,6 +101,10 @@
                               linear-gradient(118deg, #2E3E96, #35B3C4));
       --grad-mark: light-dark(linear-gradient(118deg, #1B2456, #2E3E96),
                               linear-gradient(118deg, #2E3E96, #35B3C4));
+      /* The field is lighter on cream: the same alphas that read as a wash on
+         ink read as stains on paper, and paper wants far less. */
+      --wash-1: light-dark(rgba(27, 36, 86, .07), rgba(46, 62, 150, .22));
+      --wash-2: light-dark(rgba(46, 62, 150, .05), rgba(53, 179, 196, .16));
       /* The drawn marks invert with the ground. On ink a mark is paper with a
          navy shadow; on cream it is ink with an aqua shadow, which is the
          manga relationship (dark line, flat tone, paper) and keeps aqua as
@@ -122,9 +131,19 @@
 
   * { box-sizing: border-box; }
   html { background: var(--canvas); }
-  body { margin: 0; background: var(--canvas); color: var(--text);
+  /* The ground field. A flat canvas returns the same flat colour out of
+     `backdrop-filter`, so the glass bars were mathematically identical to an
+     opaque bar. Two static washes behind everything give the blur an edge to
+     soften: where a blob crosses a bar it reads diffused, and on the open page
+     it reads sharp. No animation and no parallax, so reduced motion needs
+     nothing; the two contrast modes remove it outright. */
+  body { margin: 0; color: var(--text);
          font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
          -webkit-font-smoothing: antialiased; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+                 background:
+                   radial-gradient(70vmax 70vmax at 8% 0%, var(--wash-1), transparent 62%),
+                   radial-gradient(80vmax 80vmax at 96% 100%, var(--wash-2), transparent 66%); }
   /* The page column. Three siblings share it — the title block, the bar and the
      panels — so the width lives in one class rather than on <main>, which the
      bar is no longer inside. */
@@ -215,6 +234,29 @@
   .files div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 2px;
                border-bottom: var(--bw) solid var(--line-soft); }
   .files b { color: var(--text); font-weight: 700; }
+
+  /* Two boxes, one kind each. The pair is only used by "Time my lyrics", which
+     needs a song and a lyric file: one box for both invited a single drop of
+     two songs, and its handler kept the last one silently. */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .slot { min-width: 0; }
+  .slot .drop { height: 100%; }
+  /* A filled box stops being a target and becomes a statement of what will be
+     sent. Solid edge, no dashed invitation, and the clear control beside it. */
+  .slot.is-filed .drop { display: none; }
+  .filed { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+           min-height: 88px; padding: 12px 14px; border: var(--bw) solid var(--line);
+           border-radius: var(--r); background: var(--surface); box-shadow: var(--sh); }
+  .filed[hidden] { display: none; }
+  .filed b { min-width: 0; font-size: 13px; font-weight: 700; color: var(--text);
+             overflow-wrap: anywhere; }
+  /* 32px visually, 44px of thumb. The padding is the target, the glyph is not. */
+  .x { flex: none; appearance: none; display: grid; place-items: center;
+       inline-size: 32px; block-size: 32px; padding: 0; border: var(--bw) solid var(--line);
+       border-radius: 9px; background: var(--surface-2); color: var(--dim);
+       font: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
+  .x:hover { color: var(--text); border-color: var(--accent-text); }
+  .x:active { transform: translateY(1px); }
 
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
   label.field { display: flex; gap: 7px; align-items: center; font-size: 12.5px;
@@ -333,6 +375,10 @@
      liquid-glass.md: reduce transparency -> opaque, increase contrast ->
      stronger fills and edges, reduce motion -> no morph (the wipe above). */
   @media (prefers-reduced-transparency: reduce) {
+    /* The field goes with the material: with no blur there is nothing to sample,
+       and the washes exist only to give the glass something to bite on. The
+       canvas returns to flat, and the bar is the opaque surface it already is. */
+    body::before { display: none; }
     .floats, .foot { background: var(--surface); border-color: var(--line);
                      -webkit-backdrop-filter: none; backdrop-filter: none; }
     /* The edge fades end in the bar's own fill, so they have to follow it to the
@@ -348,6 +394,8 @@
     .tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: var(--text); }
   }
   @media (prefers-contrast: more) {
+    /* The wash costs contrast, and this query asks for it back. */
+    body::before { display: none; }
     /* Near-solid fills and a defined edge, so a label never sits over a
        half-seen row. This is an override of the same surfaces, not a new one. */
     .floats, .foot, #theme, .tgroup, #toggle-preview, .ind {
@@ -373,6 +421,10 @@
     .go { padding-block: 0; }
     .floats { padding: 8px 14px; }
     .drop { padding: 22px 14px; }
+    /* Side by side, two boxes of this width leave a 12px column for the label.
+       Stacked, each keeps the full width and the thumb gets a real target. */
+    .pair { grid-template-columns: 1fr; }
+    .x { inline-size: 44px; block-size: 44px; }
   }
 </style>
 </head>
@@ -412,8 +464,8 @@
   <main>
   <section class="panel on" id="p-transcribe">
     <p class="sub">No lyrics yet? The song is transcribed and the lines are timed for you.</p>
-    <input type="file" id="file-t" multiple hidden>
-    <div class="drop" id="drop-t" tabindex="0">
+    <input type="file" id="file-t" accept=".mp3,.m4a,.mp4,.aac,.flac,.wav,.wv,.dsf,.dff,.ogg,.opus,.aiff,.aif,.wma,audio/*" hidden>
+    <div class="drop" id="drop-t" tabindex="0" role="button" aria-label="Choose one audio file">
       <strong>Drop one audio file, or click</strong>
       <span>mp3 · m4a · flac · wav · wv · dsf — up to 80 MB, 15&nbsp;minutes</span>
     </div>
@@ -464,12 +516,34 @@
     <p class="sub">Already have the lyrics but no timing? Upload the song and the lyric file.
        Your text is kept exactly; only timestamps are added. A file that already has romaji
        lines is read as pairs, not as extra lines.</p>
-    <input type="file" id="file-a" multiple hidden>
-    <div class="drop" id="drop-a" tabindex="0">
-      <strong>Drop the song and the lyric file, or click</strong>
-      <span>audio: mp3 · m4a · flac · wav · wv · dsf — lyrics: .lrc · .txt · .srt</span>
+    <!-- Two boxes, not one. One box took both kinds and had `multiple`, and its
+         handler assigned every file into a single slot: dropping two songs kept
+         the last one and said nothing, so the wrong file was transcribed with no
+         warning. One box per kind, one file each, and the picker filters. -->
+    <div class="pair">
+      <div class="slot" id="slot-audio">
+        <input type="file" id="file-a" accept=".mp3,.m4a,.mp4,.aac,.flac,.wav,.wv,.dsf,.dff,.ogg,.opus,.aiff,.aif,.wma,audio/*" hidden>
+        <div class="drop" id="drop-a" tabindex="0" role="button" aria-label="Choose the song">
+          <strong>Drop the song, or click</strong>
+          <span>mp3 · m4a · flac · wav · wv · dsf</span>
+        </div>
+        <div class="filed" id="filed-audio" hidden>
+          <b></b>
+          <button type="button" class="x" id="clear-audio" aria-label="Remove the song">×</button>
+        </div>
+      </div>
+      <div class="slot" id="slot-lyrics">
+        <input type="file" id="file-l" accept=".lrc,.txt,.srt,.text" hidden>
+        <div class="drop" id="drop-l" tabindex="0" role="button" aria-label="Choose the lyrics">
+          <strong>Drop the lyrics, or click</strong>
+          <span>.lrc · .txt · .srt</span>
+        </div>
+        <div class="filed" id="filed-lyrics" hidden>
+          <b></b>
+          <button type="button" class="x" id="clear-lyrics" aria-label="Remove the lyrics">×</button>
+        </div>
+      </div>
     </div>
-    <div class="files" id="files-a"></div>
     <div class="row">
       <label class="field">Language
         <select id="lang-a"><option value="auto" selected>detect</option>
@@ -484,8 +558,8 @@
     <p class="sub">Already have timestamps but no romaji? Upload the <b>.lrc</b> and a romaji line is
        added under every Japanese line. Your timestamps are kept exactly, English lines are left
        alone, and a romaji line the file already has is kept as you wrote it.</p>
-    <input type="file" id="file-r" multiple hidden>
-    <div class="drop" id="drop-r" tabindex="0">
+    <input type="file" id="file-r" accept=".lrc,.txt,.srt,.text" hidden>
+    <div class="drop" id="drop-r" tabindex="0" role="button" aria-label="Choose one timed lyric file">
       <strong>Drop the timed .lrc, or click</strong>
       <span>.lrc · .txt · .srt — with timestamps already in it. No song needed.</span>
     </div>
@@ -500,7 +574,7 @@
   </main>
 
 <script>
-const state = { job: null, rows: [], sel: -1, mode: "transcribe", sessions: {}, timers: {} };
+const state = { job: null, rows: [], sel: -1, mode: "transcribe", sessions: {}, timers: {}, queue: 0 };
 const $ = (id) => document.getElementById(id);
 // One letter per mode, matching the ids in the markup: `#status-t`, `#drop-a`,
 // `#go-r`. Ternaries here would have to be rewritten a third time for a third tab.
@@ -524,6 +598,20 @@ document.querySelectorAll(".tab").forEach((tab) => tab.onclick = () =>
 
 function renderFiles() {
   const mode = state.mode;
+  // "Time my lyrics" has one box per kind, so each is painted on its own: the
+  // filled box replaces its drop zone with the file name and a clear control.
+  if (mode === "align") {
+    for (const key of ["audio", "lyrics"]) {
+      const chosen = files.align[key];
+      const slot = $("slot-" + key);
+      const filed = $("filed-" + key);
+      slot.classList.toggle("is-filed", Boolean(chosen));
+      filed.hidden = !chosen;
+      if (chosen) filed.querySelector("b").textContent = chosen.name;
+    }
+    $("go-a").disabled = !(files.align.audio && files.align.lyrics);
+    return;
+  }
   for (const key of ["audio", "lyrics"]) {
     const box = $("files-" + KEY[mode]);
     const chosen = files[mode][key];
@@ -537,29 +625,33 @@ function renderFiles() {
     box.append(line);
   }
   $("go-t").disabled = !files.transcribe.audio;
-  $("go-a").disabled = !(files.align.audio && files.align.lyrics);
   $("go-r").disabled = !files.romaji.lyrics;
 }
 
-function wireDrop(dropId, inputId, mode) {
+// One box, one kind, one file. `accept` filters the picker but drag-and-drop
+// ignores it, so the kind is checked here too — and a second file is refused
+// rather than replacing the first, which is what silently lost a song before.
+function wireDrop(dropId, inputId, mode, kind) {
   const drop = $(dropId);
   const input = $(inputId);
   const take = (list) => {
-    let taken = false, ignored = false;
-    for (const file of list) {
-      const isLyric = /\.(lrc|txt|srt|text)$/i.test(file.name);
-      // Transcribe reads only a song; Add romaji reads only a lyric file. Dropping
-      // the wrong kind is ignored rather than filed into a slot that mode never sends.
-      if (isLyric && mode === "transcribe") { ignored = true; continue; }
-      if (!isLyric && mode === "romaji") { ignored = true; continue; }
-      files[mode][isLyric ? "lyrics" : "audio"] = file;
-      taken = true;
-    }
+    const isLyric = (file) => /\.(lrc|txt|srt|text)$/i.test(file.name);
+    // A single-kind box takes the one file it wants and refuses the rest; the
+    // single-box modes keep sniffing, since their box legitimately takes either.
+    const wants = (file) =>
+      kind === "lyrics" ? isLyric(file)
+      : kind === "audio" ? !isLyric(file)
+      : isLyric(file) ? mode !== "transcribe" : mode !== "romaji";
+    const available = [...list];
+    const chosen = available.find(wants);
+    const taken = Boolean(chosen);
+    if (chosen) files[mode][kind ?? (isLyric(chosen) ? "lyrics" : "audio")] = chosen;
     state.mode = mode;
     renderFiles();
     // The drawn reaction is told what happened rather than guessing from the
-    // DOM: a refused file must not look like a filed one.
-    window.sttBeat?.("drop", { drop, taken, ignored: ignored && !taken });
+    // DOM: a refused file must not look like a filed one. Extra files on a
+    // one-file box are refused, so `taken` and `ignored` can both be true.
+    window.sttBeat?.("drop", { drop, taken, ignored: available.length > 1 || !taken });
   };
   // Clearing the value matters: re-picking the same file fires no `change` when
   // the input still holds it, so a retry after a bad file would do nothing.
@@ -571,8 +663,12 @@ function wireDrop(dropId, inputId, mode) {
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("hot"); take(e.dataTransfer.files); };
 }
 wireDrop("drop-t", "file-t", "transcribe");
-wireDrop("drop-a", "file-a", "align");
+wireDrop("drop-a", "file-a", "align", "audio");
+wireDrop("drop-l", "file-l", "align", "lyrics");
 wireDrop("drop-r", "file-r", "romaji");
+for (const key of ["audio", "lyrics"]) {
+  $("clear-" + key).onclick = () => { files.align[key] = null; renderFiles(); };
+}
 
 async function start(mode) {
   const status = $("status-" + KEY[mode]);
@@ -734,6 +830,16 @@ function paintStatus(job) {
   const status = $("status-" + KEY[job.mode]);
   if (job.stage === "failed") { status.innerHTML = `<span class="err">${job.error}</span>`; return; }
   if (job.stage !== "done") {
+    // A queued job was a dead bar at 0% for as long as the queue was long. The
+    // count comes from /api/health rather than the job, so the recorded job
+    // responses stay byte-identical to the original's. /api/health counts the
+    // jobs waiting, which includes this one, so "ahead" is that minus one.
+    if (job.stage === "queued") {
+      const ahead = Math.max((state.queue || 0) - 1, 0);
+      status.innerHTML = (ahead === 0 ? "queued — next up" : `queued — ${ahead} ahead of you`) +
+        `<div class="bar"><i style="width:${job.progress}%"></i></div>`;
+      return;
+    }
     status.innerHTML = `${job.stage} ${job.progress}%<div class="bar"><i style="width:${job.progress}%"></i></div>` +
       (job.note ? `<div class="hint">${job.note}</div>` : "");
     return;
@@ -772,8 +878,17 @@ async function poll(mode) {
   if (!session || !session.job) return;
   // A romaji job finishes before this timer's second tick in practice, but an
   // in-flight request for a job that no longer exists would throw on JSON.
-  const response = await fetch(`/api/jobs/${session.job.id}`);
+  const [response, health] = await Promise.all([
+    fetch(`/api/jobs/${session.job.id}`),
+    // Only while queued: the count is the one thing /api/health has that the
+    // job does not, and a finished job never needs it.
+    session.job.stage === "queued" ? fetch("/api/health").catch(() => null) : null,
+  ]);
   if (!response.ok) return;
+  if (health?.ok) {
+    const body = await health.json().catch(() => null);
+    if (typeof body?.queue === "number") state.queue = body.queue;
+  }
   const job = await response.json();
   session.job = job;
   const visible = state.mode === mode;
@@ -1590,6 +1705,7 @@ const api = window.SakugaFX = {
   // a row spans the full width even though its buttons only fill the left third,
   // because a word floating in that gap still reads as part of the controls.
   const BANDS = "h1, .rule, .sub, .tabs, #theme, .drop, .files, .files > *, " +
+    ".filed, .filed > *, .pair, " +
     ".row, .row > *, .status, .status > *, .tools, .tools > *, " +
     "audio, table, .foot, pre, .hint";
   function paintedBoxes() {
