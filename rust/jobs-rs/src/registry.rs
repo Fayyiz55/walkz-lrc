@@ -97,6 +97,23 @@ impl Registry {
         table.jobs.get(job_id).cloned()
     }
 
+    /// `Engine.remove`: forget a job and hand back the one it dropped.
+    ///
+    /// A queued job also leaves the queue, or `pop_wait` would hand the worker an
+    /// id whose slot is gone. A job that is already running keeps the `Arc` the
+    /// worker cloned in `pop_wait`, so it runs to the end against an object nothing
+    /// can reach; the work is wasted, and that is the cheap half of the trade.
+    pub fn remove(&self, job_id: &str) -> Option<Job> {
+        let mut table = lock(&self.table);
+        if let Some(position) = table.queue.iter().position(|id| id == job_id) {
+            table.queue.remove(position);
+        }
+        table
+            .jobs
+            .remove(job_id)
+            .map(|handle| lock(&handle).clone())
+    }
+
     /// `Engine.rows`: the rows, cloned.
     pub fn rows(&self, job_id: &str) -> Option<Vec<Line>> {
         self.get(job_id).map(|job| job.rows)

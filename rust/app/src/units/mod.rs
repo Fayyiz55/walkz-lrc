@@ -1,11 +1,11 @@
-//! The HTTP front door: the nine routes of `src/stt2lrc/api.py`, in its order.
+//! The HTTP front door: the ten routes of `src/stt2lrc/api.py`, in its order.
 //!
 //! Hand-written, not generated. `rust-anything app wire` produced the proxy stub
 //! this replaces, but ADR-018 makes `rust/app` hand-owned: a wired file would put
 //! `.fallback(...)` back and the replay's fallback rate would stop
 //! meaning anything.
 //!
-//! # Why one `fallback` handler and not nine axum routes
+//! # Why one `fallback` handler and not ten axum routes
 //!
 //! The contract here is Starlette's router, not axum's, and they disagree on the
 //! three cases the recording covers:
@@ -66,6 +66,7 @@ enum Handler {
     CreateJob,
     ReadJob,
     Rows,
+    DeleteJob,
     Audio,
     Lrc,
     Download,
@@ -116,6 +117,11 @@ fn routes() -> Vec<Route> {
         exact("/", Method::GET, Index),
         exact("/api/jobs", Method::POST, CreateJob),
         param("/api/jobs/", "", Method::GET, ReadJob),
+        // Registered right after the GET it shares a path with, so a 405 on
+        // `/api/jobs/{id}` names GET — which is what FastAPI reports, and the
+        // recorded trap cases pin. Adding DELETE does not change that: the first
+        // route whose path matches is the one `allow` names.
+        param("/api/jobs/", "", Method::DELETE, DeleteJob),
         param("/api/jobs/", "/rows", Method::PUT, Rows),
         param("/api/jobs/", "/audio", Method::GET, Audio),
         param("/api/jobs/", "/lrc", Method::GET, Lrc),
@@ -170,7 +176,7 @@ async fn dispatch(State(app): State<App>, req: Request) -> Response {
         return response;
     }
 
-    // Starlette's catch-all: the nine routes are all there is, so anything else is
+    // Starlette's catch-all: the ten routes are all there is, so anything else is
     // `HTTPException(404, "Not Found")` as a `JSONResponse`. `HEAD` keeps the 404
     // status and headers but loses its body, the same rule as the 405 above.
     let mut response = api::detail(StatusCode::NOT_FOUND, "Not Found");
@@ -307,6 +313,7 @@ async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Respo
         Handler::Health => api::health(&app),
         Handler::CreateJob => api::create_job(&app, &parts.headers, bytes).await,
         Handler::ReadJob => api::read_job(&app, job_id),
+        Handler::DeleteJob => api::delete_job(&app, job_id),
         Handler::Rows => api::update_rows(&app, job_id, &parts.headers, &bytes),
         Handler::Audio => api::audio(&app, job_id),
         Handler::Lrc => api::lrc(&app, job_id),

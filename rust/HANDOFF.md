@@ -331,6 +331,11 @@ These are the ones a resuming session would otherwise rediscover.
   best (`lead_in` sweep, phrase shifts, line-length correlation, stanza repair); the
   residual is Whisper word boundaries on legato singing. Do not "fix" it by moving a
   threshold — the note above `TARGET_MS` records the numbers.
+- **Clear calls `DELETE /api/jobs/{id}` fire-and-forget, and clears the tab either
+  way.** A failed request must not strand a finished sheet; a 404 is the ordinary
+  case after a restart. `state.playerJob` needs resetting (else `attachAudio` skips
+  a later job that reused the id) but only *after* `restore()`, because `stopAudio`
+  returns early on a null `playerJob` and the song would keep playing.
 - **A "clear" that only empties `#rows` is undone by the next refresh.** The page
   remembers the job id per tab (`stt2lrc.job.<mode>`, ADR-031), so `resume` finds it
   and paints the sheet back. `forget(mode)` is the clear (ADR-038). `clearTab` also
@@ -338,6 +343,18 @@ These are the ones a resuming session would otherwise rediscover.
   its `await`), the 400 ms row save, and `state.sessions[mode]` (`switchMode`).
   Note `clearTab` reaches `cancelSave()` through `typeof`, because the `modes:` block
   is sliced and run on its own and never sees the `save:` block's `saveTimer`.
+- **Deleting a job is not `rmtree(workdir/uploads/<job_id>)`.** `create_job` names
+  the staging directory with a *second* `new_id()`, so it has a different id from
+  the job. The bytes are reachable only through `job.source` / `job.lyrics_path`,
+  and the directory also holds a `preview.mp3` written beside the song — remove the
+  whole directory, not the one file. `remove_job` guards the `rmtree` on the parent
+  being exactly `workdir/uploads`, or a `Job` pointed at a checkout deletes the
+  checkout (ADR-039).
+- **The worker must hold its own `Job`.** `_run_forever` used to index
+  `self._jobs[job_id]` again *after* the run, so deleting a running job raised
+  `KeyError` inside the worker thread and killed it — every later job then queued
+  forever, because nothing respawns the worker except `submit`. The regression test
+  for this fails against the old line (ADR-039).
 - **The Clear button lives in `#work`, so it needs no visibility logic** — `#work` is
   `display:none` until a job paints a sheet, and `placeWork()` moves it between
   panels, so one button serves all three tabs. Focus must be moved to the drop zone

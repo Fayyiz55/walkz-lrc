@@ -213,6 +213,16 @@ impl<'a> Engine<'a> {
         self.registry.get(job_id)
     }
 
+    /// Forget a job and delete the bytes it owns.
+    ///
+    /// Delegates to [`remove_job`], which the server also calls: the worker owns
+    /// this `Engine` by value, so the HTTP front door holds the `Registry` and the
+    /// workdir instead, and one implementation of "free what this job owns" keeps
+    /// the two callers from disagreeing.
+    pub fn remove(&self, job_id: &str) -> bool {
+        remove_job(&self.registry, &self.workdir, job_id)
+    }
+
     /// The rows, cloned: callers edit them and hand them back.
     pub fn rows(&self, job_id: &str) -> Option<Vec<Line>> {
         self.registry.rows(job_id)
@@ -679,6 +689,43 @@ fn percent(value: f64) -> String {
     format!("{:.0}%", value * 100.0)
 }
 
+/// `Engine.remove`: forget a job and delete the bytes it owns.
+///
+/// Free-standing because the two callers hold different things: the CLI owns an
+/// [`Engine`], while the server's worker owns the engine by value and the HTTP
+/// front door holds only the [`Registry`] and the workdir.
+///
+/// The staging directory is named by an id of its own (`create_job` calls
+/// `new_id()` a second time), so it can only be found through `job.source` or
+/// `job.lyrics_path` — never by joining the job id onto `uploads/`, which would
+/// remove nothing at all.
+///
+/// The stem cache is deliberately untouched: it is content-addressed and shared
+/// between songs, so one cleared sheet must not take another's stems with it.
+pub fn remove_job(registry: &Registry, workdir: &Path, job_id: &str) -> bool {
+    let Some(job) = registry.remove(job_id) else {
+        return false;
+    };
+    let uploads = workdir.join("uploads");
+    for path in [job.source.as_deref(), job.lyrics_path.as_deref()]
+        .into_iter()
+        .flatten()
+    {
+        let Some(staging) = path.parent() else {
+            continue;
+        };
+        // Only remove the containing directory when it really is one of ours: a
+        // `Job` pointed at a checkout must lose its file, not the checkout.
+        if staging.parent() == Some(uploads.as_path()) {
+            let _ = std::fs::remove_dir_all(staging);
+        } else {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+    let _ = std::fs::remove_file(workdir.join("exports").join(format!("{job_id}.lrc")));
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -997,6 +1044,92 @@ mod tests {
             uploads.join("README").exists(),
             "a plain file is not a staged upload"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod remove_tests {
+    use super::*;
+    use crate::Mode;
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "stt2lrc-remove-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch");
+        dir
+    }
+
+    /// The staging directory is named by an id of its own, so a delete that joins
+    /// the job id onto `uploads/` would free nothing. Found only through the job.
+    #[test]
+    fn removing_a_job_deletes_its_staging_directory() {
+        let dir = scratch();
+        let uploads = dir.join("uploads");
+        let staging = uploads.join("abc123abc123");
+        std::fs::create_dir_all(&staging).expect("staging");
+        std::fs::write(staging.join("audio.mp3"), b"bytes").expect("audio");
+        std::fs::write(staging.join("preview.mp3"), b"bytes").expect("preview");
+
+        let registry = Registry::new();
+        let mut job = Job::new(Mode::Transcribe);
+        job.source = Some(staging.join("audio.mp3"));
+        let id = job.id.clone();
+        registry.submit(job);
+
+        assert!(remove_job(&registry, &dir, &id));
+
+        assert!(!staging.exists(), "the whole staging directory goes");
+        assert!(registry.get(&id).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn removing_an_unknown_job_is_false_and_touches_nothing() {
+        let dir = scratch();
+        let registry = Registry::new();
+
+        assert!(!remove_job(&registry, &dir, "nosuchjob"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A `Job` pointed outside `uploads/` must lose the file, not the checkout.
+    #[test]
+    fn removing_a_job_never_deletes_a_directory_outside_uploads() {
+        let dir = scratch();
+        let outside = dir.join("checkout");
+        std::fs::create_dir_all(&outside).expect("checkout");
+        let song = outside.join("song.mp3");
+        std::fs::write(&song, b"bytes").expect("song");
+
+        let registry = Registry::new();
+        let mut job = Job::new(Mode::Transcribe);
+        job.source = Some(song.clone());
+        let id = job.id.clone();
+        registry.submit(job);
+
+        assert!(remove_job(&registry, &dir, &id));
+
+        assert!(!song.exists(), "the file it named goes");
+        assert!(outside.is_dir(), "the directory it lived in stays");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn removing_a_job_drops_it_from_the_queue() {
+        let dir = scratch();
+        let registry = Registry::new();
+        let job = Job::new(Mode::Romaji);
+        let id = job.id.clone();
+        registry.submit(job);
+
+        assert_eq!(registry.pending(), 1);
+        assert!(remove_job(&registry, &dir, &id));
+        assert_eq!(registry.pending(), 0, "the worker must not pop a dead id");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

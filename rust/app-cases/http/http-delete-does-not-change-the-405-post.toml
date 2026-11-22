@@ -1,0 +1,10 @@
+[request]
+method = "POST"
+path = "/api/jobs/nosuchjob"
+
+[response]
+status = 405
+
+[response.headers]
+allow = "GET"
+content-type = "application/json"

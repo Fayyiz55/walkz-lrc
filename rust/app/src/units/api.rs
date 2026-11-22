@@ -1,7 +1,7 @@
-//! The nine handlers of `src/stt2lrc/api.py`, ported one for one.
+//! The ten handlers of `src/stt2lrc/api.py`, ported one for one.
 //!
 //! `units/mod.rs` owns the Starlette *router* (patterns, 405s, 307s); this module
-//! owns what each of the nine routes does once the router has picked it. The order
+//! owns what each of the ten routes does once the router has picked it. The order
 //! of the checks in [`create_job`] is not a style choice — every recorded 400 pins
 //! which check fired, and a lyrics-suffix rejection that ran before the audio one
 //! would answer a different body for the same request.
@@ -524,6 +524,22 @@ pub fn read_job(app: &App, job_id: &str) -> Response {
     match app.registry.get(job_id) {
         Some(job) => json(StatusCode::OK, &job.as_dict(true).to_string()),
         None => detail(StatusCode::NOT_FOUND, "unknown job"),
+    }
+}
+
+// -- DELETE /api/jobs/{job_id} -----------------------------------------
+
+/// `DELETE /api/jobs/{job_id}`: forget the job and free the bytes it owns.
+///
+/// 204 with no body, which is what FastAPI sends for a handler declared
+/// `status_code=204` returning `None`.
+pub fn delete_job(app: &App, job_id: &str) -> Response {
+    if jobs_rs::engine::remove_job(&app.registry, &app.workdir, job_id) {
+        let mut response = Response::new(axum::body::Body::empty());
+        *response.status_mut() = StatusCode::NO_CONTENT;
+        response
+    } else {
+        detail(StatusCode::NOT_FOUND, "unknown job")
     }
 }
 

@@ -1526,3 +1526,76 @@ of one action, and it scrolls out of view with the sheet it clears. (b) *Clear
 silently, no confirm.* The sheet is recoverable only by keeping its id, which the
 clear deletes. (c) *Wire `DELETE` now.* Right thing, different blast radius — two
 implementations, a new route, and recorded cases.
+
+## ADR-039: `DELETE /api/jobs/{id}` frees the upload, and the worker holds its own job
+
+**Status.** Active.
+
+The job table has always been in memory, and the only thing that ever pruned
+`work/uploads/` was `sweep_uploads()` at start-up (ADR-038 deferred this). At the
+time of writing that was **485 MB across 16 directories** — the cost of the hours
+of testing in this session — and every one of them had been created *after* the
+process started, so a restart was the only way to reclaim a byte. Clear now deletes
+the upload too.
+
+### The route
+
+`DELETE /api/jobs/{id}` → `204` with no body, or `404 {"detail":"unknown job"}`.
+Implemented in **both** implementations (Python `api.py` and the Rust front door),
+because the canonical server is the Rust host (ADR-030) while the Python stack is
+the reference and the rollback path.
+
+**The staging directory is named by an id of its own.** `create_job` calls
+`new_id()` a second time for `uploads/<id>/`, so it is *not* the job id. A delete
+that joined the job id onto `uploads/` would free exactly nothing. It is found only
+through `job.source` / `job.lyrics_path`, and the whole directory goes — the
+`preview.mp3` transcode is written beside the song, so removing only the song would
+leave 30 MB of preview behind.
+
+**The containing directory is only removed when it is ours.** The branch is an
+`rmtree` on `path.parent()`, so it is guarded on that parent being exactly
+`workdir/uploads`. A `Job` pointed at a checkout loses the file it named, not the
+checkout. Pinned by a test in both languages.
+
+**The stem cache is untouched.** It is content-addressed and shared between songs,
+so one cleared sheet must not take another's stems with it; `_prune_cache` already
+bounds it.
+
+### Two bugs the route exposed
+
+**The worker looked its job up twice.** `_run_forever` popped an id, ran
+`self._jobs[job_id]`, and then on failure called `self._fail(self._jobs[job_id], …)`.
+Deleting a running job emptied that table, so the second index raised `KeyError`
+*inside the worker thread* — which is not a failed job. The thread died and every
+job submitted afterwards queued forever, because `_ensure_worker` only respawns on
+`submit`. It now holds its own reference for the length of the run. The regression
+test fails against the old code (verified by reverting just that line) and passes
+against the fix.
+
+**Clearing had to reset `state.playerJob`.** `attachAudio` returns early when
+`state.playerJob === job.id`, so a later job that reused an id would never be
+sourced. It must happen **after** `restore()`, never before: `stopAudio` returns
+early when `playerJob` is null, so clearing it first would leave the song playing
+under an empty tab.
+
+### Consequences
+
+* The page calls DELETE fire-and-forget. A network failure must not strand a
+  finished sheet with no way to dismiss it, and a 404 is the ordinary case after a
+  restart, when the job is already gone.
+* Adding the route **did not** change the recorded 405 for `/api/jobs/{id}`, which
+  names `GET`: Starlette reports the *first* route registered for a path. Three
+  cases now pin that.
+* `/openapi.json` gained one method and was recaptured from the original, not
+  hand-edited — the fixture and `units/openapi.rs` both come from the same capture.
+* Gate: **253/253 CLI, 289/289 HTTP** (284 + 5 new), 0.0% fallback.
+  The new 404 case was checked against a deliberately broken handler (288/289) so
+  its passing is not vacuous.
+
+**Rejected.** (a) *Prune uploads when a job finishes.* `/api/jobs/{id}/audio`
+streams `job.source`, so the player would go silent the moment the sheet appeared —
+this is why `sweep_uploads` runs only at start-up. (b) *Cancel a running job on
+delete.* Stopping through Demucs and Whisper means a cancellation path through both
+GPU stages; the wasted GPU time is the cheaper half. (c) *Delete by job id.* Frees
+nothing, because the directory has a different id. (d) *Also drop the stem cache.*
+Content-addressed and shared; that would make one clear slow the next song.

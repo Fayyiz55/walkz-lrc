@@ -2,8 +2,8 @@
 
 Build: `rust/app/target/release/stt2lrc`
 
-Passed: 284/284
+Passed: 289/289
 
-Fallback rate: 0.0% (0/284 cases answered by the original)
+Fallback rate: 0.0% (0/289 cases answered by the original)
 
 Every case matches.

@@ -823,13 +823,22 @@ function stash() {
 function clearTab(mode) {
   const session = state.sessions[mode];
   const rows = (state.mode === mode ? state.rows : session?.rows) ?? [];
-  // The sheet is saved server-side, but forgetting the id makes it unreachable
-  // from here, so a mis-click on a finished sheet is not undoable. Only ask when
-  // there is work to lose: an empty tab clears immediately.
+  // This really does delete the sheet and the upload behind it, so a mis-click is
+  // not undoable. Only ask when there is work to lose: an empty tab clears
+  // immediately, and a browser that has no `confirm` at all still works because
+  // the check is skipped when there are no rows.
   if (rows.length && !confirm(
     `Clear this sheet? Its ${rows.length} rows and their timing go away from this tab.`
   )) return;
 
+  // Ask the server to forget the job and free its upload. It is fire-and-forget:
+  // the tab clears either way, because a network failure must not leave a finished
+  // sheet on screen with no way to dismiss it. A 404 is the ordinary case after a
+  // server restart, when the job is already gone.
+  const job = session?.job ?? (state.mode === mode ? state.job : null);
+  if (job?.id) {
+    fetch(`/api/jobs/${job.id}`, { method: "DELETE" }).catch(() => {});
+  }
   // A timer already past its `await` re-checks `state.sessions[mode] !== session`
   // and stops, so deleting the session is enough to make a late poll harmless.
   clearTimeout(state.timers[mode]);
@@ -849,6 +858,11 @@ function clearTab(mode) {
   if (state.mode !== mode) return;
 
   restore();
+  // After `restore`, never before: `stopAudio` returns early when `playerJob` is
+  // null, so clearing it first would leave the song playing under an empty tab.
+  // It has to go at all because `attachAudio` returns early when it matches, so a
+  // later job that reused the id would never get its own source.
+  state.playerJob = null;
   renderFiles();
   // The Clear button is inside `#work`, which `restore` just hid, so focus would
   // be on a hidden control. Move it to the box the user now needs.
