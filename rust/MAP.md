@@ -83,7 +83,7 @@ the Rust port. Gate column names the recording that actually decides it.
 | `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | done | Three modes. 253/253 CLI replay, 0% fallback |
 | `api` | `src/stt2lrc/api.py` | 199 | C | `app-cases` 537 | done | axum; 9 routes, 3 upload shapes. 284/284 HTTP replay, 0% fallback |
 | `transcribe` | `src/stt2lrc/transcribe.py` | 455 | — | sidecar 42 + 5 slow | done | Moved to `rust/sidecar`; JSON-Lines, seeded (ADR-013). **Gap pass lives in both copies** (ADR-034) |
-| `web/index.html` | `web/index.html` | ~1,600 | — | keep (asset) | — | Served unchanged by axum |
+| `web/index.html` | `web/index.html` | 2,184 | — | keep (asset) | — | Served unchanged by axum. Clear = tab reset + `forget` (ADR-038) |
 | `tools/eval.py` | `tools/eval.py` | 72 | — | keep (dev tool) | — | Stays Python |
 | `tools/accuracy.py` | `tools/accuracy.py` | 609 | — | keep (dev tool) | — | Three-mode scorecard against `samples/`; 4/5, fifth analysed (ADR-034) |
 | `tests/` | `tests/*.py` | — | — | keep (reference) | — | The recording source for every unit |

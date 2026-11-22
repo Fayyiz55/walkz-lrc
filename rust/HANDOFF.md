@@ -331,6 +331,17 @@ These are the ones a resuming session would otherwise rediscover.
   best (`lead_in` sweep, phrase shifts, line-length correlation, stanza repair); the
   residual is Whisper word boundaries on legato singing. Do not "fix" it by moving a
   threshold — the note above `TARGET_MS` records the numbers.
+- **A "clear" that only empties `#rows` is undone by the next refresh.** The page
+  remembers the job id per tab (`stt2lrc.job.<mode>`, ADR-031), so `resume` finds it
+  and paints the sheet back. `forget(mode)` is the clear (ADR-038). `clearTab` also
+  has to stop three things that would repaint it: `state.timers[mode]` (a poll past
+  its `await`), the 400 ms row save, and `state.sessions[mode]` (`switchMode`).
+  Note `clearTab` reaches `cancelSave()` through `typeof`, because the `modes:` block
+  is sliced and run on its own and never sees the `save:` block's `saveTimer`.
+- **The Clear button lives in `#work`, so it needs no visibility logic** — `#work` is
+  `display:none` until a job paints a sheet, and `placeWork()` moves it between
+  panels, so one button serves all three tabs. Focus must be moved to the drop zone
+  afterwards, or it stays on a control that is now hidden.
 - **Measure the stem, not the mix, before blaming the aligner.** On `m2-ja` every
   100 ms window of the *mix* peaks near 0.98, so it cannot adjudicate an onset; the
   *stem* shows 5–9 during the instrumental and 813–3568 in the disputed stanza. The

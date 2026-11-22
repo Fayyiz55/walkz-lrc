@@ -324,9 +324,16 @@
   .tgroup > button:hover { background: var(--surface-2); }
   .tgroup > button:active { background: var(--accent); color: var(--on-accent); }
   .tgroup > button.wide { padding-inline: 12px; }
-  #toggle-preview { font-weight: 700; font-size: 12px; line-height: 1; font-family: inherit; color: var(--text); background: var(--surface);
+  /* The secondary buttons — Show .lrc in the tool row, Clear in the footer — are
+     one control in two places. Kept as one selector so they cannot drift. */
+  #toggle-preview, #clear-tab { font-weight: 700; font-size: 12px; line-height: 1; font-family: inherit; color: var(--text); background: var(--surface);
                     border: var(--bw) solid var(--line); border-radius: 9px; padding: 12px 13px;
-                    box-shadow: var(--sh); cursor: pointer; margin-left: auto; }
+                    box-shadow: var(--sh); cursor: pointer; }
+  #toggle-preview { margin-left: auto; }
+  /* Clear is deliberately not the accent button: Download is the thing you are
+     meant to press, and two filled buttons side by side compete. */
+  #clear-tab:hover { border-color: var(--accent-text); }
+  #clear-tab:active { transform: translateY(1px); }
   #sound[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
   /* ── the now-playing pane ──────────────────────────────────────────────────
@@ -478,11 +485,12 @@
     /* 44px touch targets. The bar's controls were 41 and 43, and the sheet's
        buttons 36 — fine for a pointer, too small for a thumb. min-height rather
        than more padding, so the label stays optically centred in both cases. */
-    .tab, #theme, .go, #toggle-preview, .tgroup > button, #now-follow { min-height: 44px; }
+    .tab, #theme, .go, #toggle-preview, #clear-tab, .tgroup > button, #now-follow { min-height: 44px; }
     .tab { padding: 0 11px; font-size: 12.5px; }
     #theme { padding: 0 12px; }
     .tgroup > button { padding: 0 10px; }
     #toggle-preview { padding: 0 12px; }
+    #clear-tab { padding: 0 14px; }
     .go { padding-block: 0; }
     .floats { padding: 8px 14px; }
     .drop { padding: 22px 14px; }
@@ -575,6 +583,8 @@
       <div class="foot">
         <span class="count" id="count"></span>
         <span class="spacer" style="flex:1"></span>
+        <button type="button" id="clear-tab"
+                aria-label="Clear this sheet and start a new upload">Clear</button>
         <button class="go" id="download">Download .lrc</button>
       </div>
       <p class="hint" id="hint">Click a time to jump to that line — the table stays silent until you turn sound on.
@@ -797,6 +807,52 @@ function stash() {
   state.sessions[state.mode] = {
     job: state.job, rows: state.rows, sel: state.sel, at: $("player").currentTime,
   };
+}
+
+// Clear this tab and go back to an empty upload.
+//
+// Hiding the sheet is not clearing it. This page remembers which job belongs to
+// each tab so a refresh can resume it (`remember`/`resume`), so a clear that only
+// emptied `#rows` was undone by the next reload: `resume` found the id, asked the
+// server for it, and painted the sheet back. `forget` is the actual clear.
+//
+// The reset itself is `restore`'s empty-tab branch rather than a second copy of
+// it: that branch already hides `#work`, empties rows, count, preview and the
+// now-playing pane, and pauses the audio, and it is the path the tab tests cover.
+// A hand-rolled reset here would be the place where the two drifted apart.
+function clearTab(mode) {
+  const session = state.sessions[mode];
+  const rows = (state.mode === mode ? state.rows : session?.rows) ?? [];
+  // The sheet is saved server-side, but forgetting the id makes it unreachable
+  // from here, so a mis-click on a finished sheet is not undoable. Only ask when
+  // there is work to lose: an empty tab clears immediately.
+  if (rows.length && !confirm(
+    `Clear this sheet? Its ${rows.length} rows and their timing go away from this tab.`
+  )) return;
+
+  // A timer already past its `await` re-checks `state.sessions[mode] !== session`
+  // and stops, so deleting the session is enough to make a late poll harmless.
+  clearTimeout(state.timers[mode]);
+  delete state.timers[mode];
+  delete state.sessions[mode];
+  // A row edit is saved 400 ms after the last keystroke; firing it against a job
+  // this tab just forgot would write into a sheet nobody is looking at. The timer
+  // lives in the `save:` block, so it is cancelled through its own helper —
+  // `typeof` because this block is also sliced and run without that one.
+  if (typeof cancelSave === "function") cancelSave();
+  forget(mode);
+  files[mode] = { audio: null, lyrics: null };
+  // `restore`'s empty branch does not touch the status line, so a "stem reused
+  // from cache" note would sit under an empty tab. The message belongs to the
+  // job that just went away.
+  $("status-" + KEY[mode]).innerHTML = "";
+  if (state.mode !== mode) return;
+
+  restore();
+  renderFiles();
+  // The Clear button is inside `#work`, which `restore` just hid, so focus would
+  // be on a hidden control. Move it to the box the user now needs.
+  $(mode === "align" ? "drop-a" : "drop-" + KEY[mode]).focus();
 }
 
 function switchMode(mode) {
@@ -1093,6 +1149,11 @@ async function poll(mode) {
   render();
   loadPreview();
 }
+
+// One button for three tabs: `#clear-tab` lives in `#work`, which `placeWork`
+// moves into the visible panel, and which is hidden until a job has a sheet — so
+// it cannot appear on a tab with nothing to clear.
+$("clear-tab").onclick = () => clearTab(state.mode);
 // modes:end
 
 // follow:start — extracted verbatim by tests/test_ui_follow.py.
@@ -1255,6 +1316,15 @@ function selectRow(index) {
 
 // save:start — extracted verbatim by tests/test_ui_mode.py.
 let saveTimer = 0;
+
+// Clearing a tab has to be able to stop a save already in flight's timer, but the
+// timer belongs here. `clearTab` calls this through a `typeof` guard because the
+// tab tests slice the `modes:` block on its own and never see this declaration.
+function cancelSave() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+}
+
 function save() {
   clearTimeout(saveTimer);
   // Capture the job and rows now: a pending save must not fire after the user has

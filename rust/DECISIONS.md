@@ -1472,3 +1472,57 @@ pointing torch at the CUDA index, re-lock so it pins `2.6.0+cu124`, and make
 `uv sync` the documented install. That is a real change to the install contract
 and needs its own ADR — it is not a lockfile-cleanup side effect. Nothing is
 broken today by not having it, so it does not earn that risk yet.
+
+## ADR-038: Clear is a tab reset, and `forget` is what makes it stick
+
+**Status.** Active.
+
+Once a sheet is finished the page had no way back to an empty upload: the only
+route to a new song was to reload and pick another file, which left the finished
+sheet on screen underneath. A **Clear** button now sits in the footer, left of
+*Download .lrc*.
+
+**One button, three tabs.** The footer lives inside `#work`, which `placeWork()`
+moves into whichever panel is showing, so a single control serves Transcribe,
+Time my lyrics and Add romaji. It also cannot appear on an idle tab: `#work` is
+`display:none` until a job paints a sheet. No new visibility logic was needed.
+
+**Hiding the sheet is not clearing it.** This page remembers the job id per tab in
+`localStorage` (`stt2lrc.job.<mode>`, ADR-031) so a refresh can resume it. A clear
+that only emptied `#rows` was undone by the next reload, because `resume` found the
+id, asked the server, and painted the sheet back. **`forget(mode)` is the clear**;
+everything else is the visible half.
+
+Three more things had to be stopped at the same moment, or one of them repaints the
+cleared sheet:
+
+* `state.timers[mode]` — an in-flight poll would `render()` after the clear. Deleting
+  the session is enough: `poll` re-checks `state.sessions[mode] !== session` after
+  its `await`.
+* the pending row save (400 ms debounce) — it would `PUT /rows` into a job this tab
+  no longer holds.
+* `state.sessions[mode]` — `switchMode` → `restore()` would paint it again.
+
+**The reset is `restore()`'s empty-tab branch, not a copy of it.** That branch
+already hides `#work`, clears rows/count/preview, empties the now-playing pane and
+pauses the audio, and it is the path `tests/test_ui_mode.py` covers. A second reset
+routine here is where the two would drift. `clearTab` adds only what that branch
+misses: the timers, `forget`, the chosen files, the status line (which `restore`
+does *not* clear, so a "stem reused from cache" note would sit under an empty tab),
+and moving focus off a button that is now hidden.
+
+**Ask only when there is something to lose.** `confirm()` fires when the sheet has
+rows. The rows are saved server-side, but forgetting the id makes them unreachable
+from the page, so a mis-click is not undoable. An empty tab clears with no dialog.
+
+**Client-side only.** The job stays in the server's in-memory table until a restart,
+and **clearing frees no disk**: `work/uploads` was 398 MB across 13 songs at the time
+of writing, and `sweep_uploads()` only runs at start-up. Deleting them needs
+`DELETE /api/jobs/{id}` in Rust *and* Python plus new recorded HTTP cases, so it is
+its own decision rather than a side effect of a button.
+
+**Rejected.** (a) *A clear button beside the go button in each panel.* Three copies
+of one action, and it scrolls out of view with the sheet it clears. (b) *Clear
+silently, no confirm.* The sheet is recoverable only by keeping its id, which the
+clear deletes. (c) *Wire `DELETE` now.* Right thing, different blast radius — two
+implementations, a new route, and recorded cases.
