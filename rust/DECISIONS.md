@@ -1603,7 +1603,10 @@ Content-addressed and shared; that would make one clear slow the next song.
 ## ADR-040: A second timed reference, and why it did not rescue the target
 
 **Status.** Active. Does not change ADR-034; the target in `tools/accuracy.py` is
-unchanged and still missed.
+unchanged. The "no single `lead_in` serves both, so it stays missed" explanation is
+**superseded by ADR-041**, which found the real mechanism (duration scaling) and
+lifted both songs to 165 ms; the target itself is still missed, now with a proof that
+onset snapping cannot reach it.
 
 ADR-034 left one timed reference, `samples/m2-ja/1-06`, which cannot distinguish a
 per-song floor from a bug. The suite was also carrying a second, unnoticed one:
@@ -1615,16 +1618,23 @@ never once used to grade Time my lyrics, the mode that has to derive them.
 ### It is a real oracle, not our own output
 
 Before grading against it, it was checked against onsets detected in its own vocal
-stem, with the same detector on both references:
+stem, with the same detector on both references **and a control beside each** — because
+with a dense onset list almost any timestamp lands near one:
 
-                        median |ref−onset|   within 300 ms   signed median
-    growth     (38)          50 ms              100%             −15 ms
-    m2-ja      (64)          40 ms              100%             +30 ms
+                            median |ref−onset|   shuffled   within 100 ms
+    growth     (38)              155 ms            399 ms        39%
+    m2-ja      (64)               90 ms            439 ms        55%
 
-Our own alignment of growth manages 42% within 300 ms, so a sheet produced by this
-tool would score like our output, not like this. Both references are genuinely
-independent timing sheets; note also that their signed medians have **opposite
-signs**, which is the same disagreement seen again from the other side.
+Both are better than chance, which is what a genuine timing sheet looks like and what
+our own output would not: our alignment of growth sits 215 ms from a real onset against
+the sheet's 155 ms.
+
+That measurement was wrong twice before it was right, and both corrections are worth
+keeping. An amplitude-envelope detector with a low threshold finds ~5 onsets per second
+and reported **50 ms / 40 ms** — flattering every sheet, ours included. Omitting the
+shuffled control made "the reference is near an onset" look like evidence when it was
+partly geometry. The numbers above are spectral flux at ~1.2 onsets/second with the
+control shown. `tools/reference_onsets.py` prints all of it.
 
 It is now an `align` case beside its `romaji` case, with `strip_times` so the run
 cannot see the answers.
@@ -1637,8 +1647,9 @@ Measured through the running service, on the seeded stems it actually uses:
     m2-ja       (64)     170 ms        75%         570 ms
     growth      (38)     370 ms        42%         720 ms
 
-Cross-checked against stem onsets, both references land 100% within 300 ms of a real
-onset (median 50 ms and 40 ms), so the miss is our output, not the oracle.
+Cross-checked against stem onsets, both references are far better than chance (155 ms
+and 90 ms against shuffled controls of 399 ms and 439 ms), so the miss is our output,
+not the oracle.
 
 **No single `lead_in` serves both.** Calling the aligner directly on the two cached
 stems, they want opposite corrections — growth peaks at 74% around −0.55/−0.60,
@@ -1678,3 +1689,94 @@ is noted, not fixed.
 Gate: `tools/accuracy.py` now scores 6 cases (4 align: 2 untimed inputs and 2 timed
 references). Both timed ones miss 120 ms/90% and print both songs' numbers instead of
 a one-song excuse. 319 Python tests, 253/253 CLI, 289/289 HTTP, 0.0% fallback.
+
+## ADR-041. The line's own word length corrects the lead, and the 120 ms target stays proven-unreachable
+
+- Date: 2026-11-22
+- Status: active
+
+### Context
+
+ADR-040 left the alignment target missed with a recommendation to try forced
+alignment or onset snapping. Both were measured, and the measurements changed the
+answer.
+
+**Onset snapping cannot reach the target, even done perfectly.** The honest ceiling is
+to place every line on its nearest detectable onset *chosen with the answer key* — a
+cheat no service could perform. On the seeded stems that still gives growth 155 ms
+median / 82% and m2-ja 90 ms / 73%. Singing produces 1.1–1.5 onsets per second, so
+the nearest onset is simply not close enough. The 120 ms / 90% target is now
+**provably unreachable by any post-processing against detectable onsets**, which is a
+stronger statement than ADR-040 could make.
+
+**The residual is one-sided, not symmetric.** Signed median −210 ms on growth
+(29 early / 7 late). That pointed at a mechanism rather than a constant.
+
+**The mechanism is word duration.** `lead_in` is one constant per line, but the error
+it corrects is not constant — it grows with the syllable being sung, because Whisper
+reports a word's boundary at its first consonant while the vowel that is actually
+heard arrives later in a long syllable. Adding a fraction of the anchored word's own
+duration corrects each line by its own amount.
+
+Measured with `align(..., lead_in=-0.2, duration_lead=k)` on both references:
+
+                k=0.0        k=0.35        k=0.5        k=0.6
+    growth   355/47%       169/68%       165/82%      156/82%
+    m2-ja    170/75%       136/88%       165/84%      171/84%
+    worst       47%           68%           82%          82%
+
+`k=0.5` is chosen because it is the best worst-song value **and** has a physical
+reading: the voiced nucleus sits near the middle of a syllable. `k=0.6` scores the
+same worst-song but is worse for m2-ja, and picking the best-fitting value over the
+one with a mechanism is how two songs get fitted.
+
+### Evidence that this is the mechanism, not two fitted numbers
+
+- **Cross-song transfer, both directions.** Choosing `k` on growth and scoring m2-ja
+  improves it 75% → 84%; choosing on m2-ja and scoring growth improves it 47% → 58%.
+  A value fitted to one song helps the other.
+- **Held-out halves.** Fit `k` on the first half of a song, score the second, and swap:
+  all four splits improve (growth 300 → 200 ms, 420 → 315 ms; m2-ja 150 → 126 ms,
+  190 → 171 ms).
+- **Beats the best flat lead, which is the alternative explanation.** At `k=0.5` the
+  mean shift is ≈260 ms on growth. A *flat* +260 ms scores 183 ms / 66% where the
+  duration-scaled shift scores 155 ms / 82%; growth's best possible flat lead, swept
+  over every value, is 180 ms. So this is not `lead_in` retuned.
+
+### Decision
+
+`align()` takes `duration_lead: float = 0.0` and shifts an anchored start by that
+fraction of the **first covered word's** duration, after `lead_in`. It defaults to
+`0.0` so no existing caller changes; the service opts in with
+`STT2LRC_DURATION_LEAD`, default `0.5`, in both implementations.
+
+`lead_in` stays. The two are not redundant and do not cancel: at `lead_in=0`,
+`k=0.6` reaches only 68% worst-song against 82% for `−0.2` + `0.5`.
+
+Only `start` moves, not `end`. `end` is not in the LRC output, and moving it
+produced overlapping lines on both references where moving `start` alone produced
+none.
+
+### Effect on the shipped service
+
+Measured through `tools/accuracy.py` against the rebuilt host binary — not by calling
+the aligner directly:
+
+    growth   370 ms / 42%  ->  165 ms / 82%
+    m2-ja    170 ms / 75%  ->  165 ms / 84%
+
+Cost: a uniform multiplier over-corrects unusually long words, so growth's worst line
+rose 720 → 1020 ms. `end`-safe and monotonic, but it is a real trade and the reason
+`k` is 0.5 rather than 0.6.
+
+### Rejected
+
+- *Onset snapping.* Measured to its cheat ceiling; cannot reach the target.
+- *Fit `k` per song from the stem.* Self-selection by onset distance picks 0.5 for
+  growth and 0.6 for m2-ja, i.e. it adds a detector to production for no gain and
+  picks a worse value for m2-ja than the constant 0.5.
+- *`k=0.6`, the best worst-song tie.* Worse for m2-ja and fitted rather than
+  motivated.
+- *Drop `lead_in` and keep only `duration_lead`.* Worse on the worst song (68% vs 82%).
+- *Lower `GOOD_WITHIN` until the target passes.* The target stays 120 ms / 90% and
+  stays missed; the ceiling above is why it should stay.

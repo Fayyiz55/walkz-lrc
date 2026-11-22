@@ -257,6 +257,30 @@ ALIGN = [
         ["la li"] * 500 + ["matte wakatte yo"] * 150,
         {"lead_in": 0.0},
     ),
+    # ADR-041: `duration_lead` is a fraction of the *first covered word's own*
+    # duration, so the correction differs line by line. That is the whole claim, and
+    # no other case can see it: with a uniform word length every line moves the same
+    # amount and the port would pass with a constant added instead. Here line 1
+    # starts on a 0.2 s word and line 2 on a 0.6 s one.
+    (
+        [word("a", 1.0, 1.2), word("i", 1.3, 1.5), word("u", 5.0, 5.6)],
+        ["あい", "う"],
+        {"lead_in": 0.0, "duration_lead": 0.5},
+    ),
+    # ...and the same sheet with the parameter off, so the difference is the shift
+    # and not a different anchoring.
+    (
+        [word("a", 1.0, 1.2), word("i", 1.3, 1.5), word("u", 5.0, 5.6)],
+        ["あい", "う"],
+        {"lead_in": 0.0, "duration_lead": 0.0},
+    ),
+    # A shift that must not invert a line or eat the next one's start: the word is
+    # longer than the gap to the following line.
+    (
+        [word("a", 1.0, 2.6), word("b", 2.7, 2.8)],
+        ["あ", "い"],
+        {"lead_in": 0.0, "duration_lead": 1.0},
+    ),
 ]
 
 BUILD_LINES = [

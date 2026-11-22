@@ -66,13 +66,16 @@ def collapse_repeats_fields(segments, limit=1):
 # -- align ---------------------------------------------------------------
 
 
-def align_fields(words, lines, lead_in=None, min_confidence=None, min_coverage=None):
+def align_fields(
+    words, lines, lead_in=None, duration_lead=None, min_confidence=None, min_coverage=None
+):
     # `align` has no `None` defaults; an omitted recording argument must keep the
     # original's value, so drop it rather than passing None through.
     kwargs = {
         name: value
         for name, value in (
             ("lead_in", lead_in),
+            ("duration_lead", duration_lead),
             ("min_confidence", min_confidence),
             ("min_coverage", min_coverage),
         )

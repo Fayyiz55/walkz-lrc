@@ -305,12 +305,13 @@ impl port::Sound for PythonSound<'_> {
 
 /// `align`.
 #[pyfunction]
-#[pyo3(name = "align", signature = (words, lines, *, lead_in=0.08, min_confidence=0.35, min_coverage=0.4))]
+#[pyo3(name = "align", signature = (words, lines, *, lead_in=0.08, duration_lead=0.0, min_confidence=0.35, min_coverage=0.4))]
 fn align(
     py: Python<'_>,
     words: &Bound<'_, PyAny>,
     lines: Vec<String>,
     lead_in: f64,
+    duration_lead: f64,
     min_confidence: f64,
     min_coverage: f64,
 ) -> PyResult<Py<PyAny>> {
@@ -339,6 +340,7 @@ fn align(
         &items,
         &lines,
         lead_in,
+        duration_lead,
         min_confidence,
         min_coverage,
         &sound,

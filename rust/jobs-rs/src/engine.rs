@@ -28,7 +28,7 @@ use lrc_rs::port::{self as lrc, Line};
 use crate::registry::Registry;
 use crate::{
     CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, Gpu, Job, JobError, MIN_STEM_BYTES, Mode, SpokenWord,
-    Stage, Text, TextSound, latin_ratio, lead_in,
+    Stage, Text, TextSound, duration_lead, latin_ratio, lead_in,
 };
 
 /// One placed word, as `align` reads it.
@@ -566,7 +566,15 @@ impl<'a> Engine<'a> {
             .collect();
         let originals: Vec<String> = pairs.iter().map(|(text, _)| text.clone()).collect();
         let sound = TextSound(self.text);
-        let result = align_rs::port::align(&placed, &originals, lead_in(), 0.35, 0.4, &sound)
+        let result = align_rs::port::align(
+            &placed,
+            &originals,
+            lead_in(),
+            duration_lead(),
+            0.35,
+            0.4,
+            &sound,
+        )
             // `NoMatchError` already reaches the user as its own `TypeName: message`
             // string, which is the form every `JobError` takes; there is no branch
             // to make here.

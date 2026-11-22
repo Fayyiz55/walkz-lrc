@@ -132,11 +132,13 @@ impl Fit {
 
 /// Port of `align` (`src/stt2lrc/align.py:91`).
 ///
-/// `lead_in` defaults to `0.08`, `min_confidence` to `0.35`, `min_coverage` to `0.4`.
+/// `lead_in` defaults to `0.08`, `duration_lead` to `0.0` (matching Python, where the
+/// service is what opts in), `min_confidence` to `0.35`, `min_coverage` to `0.4`.
 pub fn align<W: Word>(
     words: &[W],
     lines: &[String],
     lead_in: f64,
+    duration_lead: f64,
     min_confidence: f64,
     min_coverage: f64,
     sound: &dyn Sound,
@@ -220,6 +222,12 @@ pub fn align<W: Word>(
         let mut end = ends[index];
         if anchored {
             start -= lead_in;
+            if duration_lead != 0.0 {
+                // Same as `align.py`: the first covered word's own duration, added so a
+                // long syllable is corrected more than a short one.
+                let first_word = &words[fit.first_word as usize];
+                start += duration_lead * (first_word.end()? - first_word.start()?);
+            }
         }
         start = py_max(start, 0.0);
         if start < previous + MIN_LINE_GAP {
@@ -851,7 +859,7 @@ mod tests {
 
     fn run(words: &[Fixed], lines: &[&str]) -> Result<Alignment, String> {
         let owned: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
-        align(words, &owned, 0.08, 0.35, 0.4, &NoSound)
+        align(words, &owned, 0.08, 0.0, 0.35, 0.4, &NoSound)
     }
 
     #[test]
@@ -923,7 +931,7 @@ mod tests {
         // two-character lines anchor at all; the default 40% coverage would refuse them.
         let words = words_of(&[("ab", 1.0, 1.4), ("cd", 1.0, 1.4)]);
         let lines = ["ab".to_string(), "cd".to_string()];
-        let result = align(&words, &lines, 0.08, 0.0, 0.0, &NoSound).expect("relaxed");
+        let result = align(&words, &lines, 0.08, 0.0, 0.0, 0.0, &NoSound).expect("relaxed");
         assert_eq!(result.anchored, 2);
         assert_eq!(result.lines[0].start, 0.92);
         assert!((result.lines[1].start - (0.92 + MIN_LINE_GAP)).abs() < 1e-12);
@@ -1198,6 +1206,7 @@ mod tests {
             &words_of(&[("kimi", 1.0, 1.4)]),
             &["君".to_string()],
             0.08,
+            0.0,
             0.35,
             0.4,
             &sound,
@@ -1219,6 +1228,7 @@ mod tests {
             &words_of(&[("君", 1.0, 1.4)]),
             &["君".to_string()],
             0.08,
+            0.0,
             0.35,
             0.4,
             &Broken,

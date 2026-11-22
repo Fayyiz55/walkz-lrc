@@ -496,6 +496,18 @@ pub fn lead_in() -> f64 {
         .unwrap_or(-0.2)
 }
 
+/// `STT2LRC_DURATION_LEAD`, defaulting to `0.5` — the Python service's value.
+///
+/// One constant `lead_in` cannot correct an error that grows with the syllable being
+/// sung. This adds that fraction of the line's own first word, which is what lands the
+/// line on the vowel (ADR-041).
+pub fn duration_lead() -> f64 {
+    std::env::var("STT2LRC_DURATION_LEAD")
+        .ok()
+        .and_then(|text| text.parse::<f64>().ok())
+        .unwrap_or(0.5)
+}
+
 /// The share of letters that are ASCII, for the "this is not Japanese" warning.
 pub fn latin_ratio(text: &str) -> f64 {
     let mut letters = 0usize;

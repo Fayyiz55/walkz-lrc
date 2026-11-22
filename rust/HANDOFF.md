@@ -331,14 +331,22 @@ These are the ones a resuming session would otherwise rediscover.
   only the Python one makes `tools/accuracy.py` pass while the live service is
   unchanged — which is exactly how the first version looked green.
 - **`tools/accuracy.py` scores 4/6, and both failures are timed references missing a
-  target — not regressions.** `m2-ja` sits at 170 ms median / 75% within ±300 ms /
-  570 ms worst; `growth (as align)` at 370 ms / 42% / 720 ms; targets are 120 ms /
-  90%. Two references is the point (ADR-040): they want **opposite** `lead_in`
-  corrections (growth peaks 74% around −0.55/−0.60, m2-ja 77% at −0.15, best
-  worst-song 64% at −0.45), so no single global value serves both and a per-song
-  estimate from the stem scored worse on both. Do not "fix" it by moving a
-  threshold, and do not tune `lead_in` to one song — the note above `TARGET_MS`
-  records both songs' numbers.
+  target — not regressions.** Both sit at 165 ms median (growth 82% within ±300 ms,
+  m2-ja 84%, worst 1020/710 ms) against 120 ms / 90%, *after* ADR-041's
+  `duration_lead`. Before it they were 370 ms / 42% and 170 ms / 75%. Two things are
+  settled and should not be re-litigated without a new measurement: `lead_in` alone
+  cannot take the remainder (it is not a constant, and the two songs want opposite
+  corrections), and **onset snapping cannot either — provably**, because placing
+  every line on its nearest detectable onset by reading the answer key still only
+  reaches 155 ms for growth. Do not lower the threshold; the note above `TARGET_MS`
+  records both songs' numbers and why the ceiling is where it is.
+- **`duration_lead` exists in both implementations and the service opts in at 0.5.**
+  `align()` defaults it to `0.0` so callers and recordings keep the old timing; the
+  service passes `STT2LRC_DURATION_LEAD`. It shifts **only `start`**, by a fraction
+  of the line's own *first covered word's* duration — moving `end` too produced
+  overlapping lines on both references. If you touch it, measure on both references
+  through the running binary: calling the aligner directly and rebuilding the server
+  are different measurements, and only the second one is the shipped service.
 - **Measure alignment on the *seeded* stem, not one you separated yourself.** An
   unseeded demucs run gave growth a 16.3 s single-mora word that appeared to swallow
   its first two lyrics; the seeded stem the service uses (ADR-013, `DEFAULT_SEED =
