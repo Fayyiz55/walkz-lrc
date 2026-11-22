@@ -289,6 +289,19 @@ These are the ones a resuming session would otherwise rediscover.
   405), so do not "fix" this with a new route: it would break the Python contract.
   A server restart legitimately empties the table, and the 404 path drops the key.
   `tests/test_ui_resume.py` slices the `modes:` block and runs it under node.
+- **Proving a refresh needs a real `Page.reload`, and the in-app browser tool cannot
+  do one.** `browser.open` on an already-open URL reuses the tab without navigating,
+  `browser.back` has no history to pop, and `browser.close` wipes the storage that is
+  under test — all three look like a passing refresh while proving nothing. Drive
+  headless Chrome over CDP instead: spawn
+  `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell` with
+  `--remote-debugging-port`, connect with Node's built-in `WebSocket`, and call
+  `Page.reload`. Assert the document really went away (`window.__x` is `undefined`
+  afterwards) before believing anything the restored page says.
+- **`song.lrc` and `mid.m4a` are different songs; aligning them fails by design.**
+  `NoMatchError: only 26% of the uploaded lyrics were found` is the correct answer,
+  not a bug. For a passing align run, build lyrics from the audio's own transcript
+  (`GET /api/jobs/{id}` rows, romaji lines dropped) — that matches by construction.
 - **Server text goes through `innerHTML`, so it must be escaped.** `esc()` lives
   *inside* the `modes:` block because that block is extracted and run on its own —
   put it outside and `tests/test_ui_mode.py` fails with `esc is not defined`. The
