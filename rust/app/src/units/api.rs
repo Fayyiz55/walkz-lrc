@@ -72,7 +72,9 @@ fn plain(status: StatusCode, body: &str) -> Response {
     response
 }
 
-fn internal_error() -> Response {
+/// `500 Internal Server Error` as `PlainTextResponse`; also the reactor's
+/// answer when a blocking task it spawned could not be joined.
+pub fn internal_error() -> Response {
     plain(StatusCode::INTERNAL_SERVER_ERROR, "Internal Server Error")
 }
 
@@ -363,9 +365,21 @@ pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Respons
             .file_name()
             .map(|part| part.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if let Err(error) = audio_rs::port::probe(&name, &path.to_string_lossy()) {
-            let _ = std::fs::remove_dir_all(&staging);
-            return detail(StatusCode::BAD_REQUEST, &error.0);
+        // ffprobe is a subprocess: on the reactor it would stall every poll in
+        // flight, including `/api/health`, for as long as the file takes to read.
+        let source = path.to_string_lossy().into_owned();
+        let probed =
+            tokio::task::spawn_blocking(move || audio_rs::port::probe(&name, &source)).await;
+        match probed {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => {
+                let _ = std::fs::remove_dir_all(&staging);
+                return detail(StatusCode::BAD_REQUEST, &error.0);
+            }
+            Err(_) => {
+                let _ = std::fs::remove_dir_all(&staging);
+                return internal_error();
+            }
         }
     }
 

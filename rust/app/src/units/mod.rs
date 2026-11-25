@@ -315,7 +315,16 @@ async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Respo
         Handler::ReadJob => api::read_job(&app, job_id),
         Handler::DeleteJob => api::delete_job(&app, job_id),
         Handler::Rows => api::update_rows(&app, job_id, &parts.headers, &bytes),
-        Handler::Audio => api::audio(&app, job_id),
+        Handler::Audio => {
+            // `preview` shells out to ffprobe and ffmpeg, which is seconds on a
+            // song; off the reactor so the poll keeps answering meanwhile.
+            let app = app.clone();
+            let id = job_id.to_string();
+            match tokio::task::spawn_blocking(move || api::audio(&app, &id)).await {
+                Ok(response) => response,
+                Err(_) => api::internal_error(),
+            }
+        }
         Handler::Lrc => api::lrc(&app, job_id),
         Handler::Download => api::download(&app, job_id),
     };
