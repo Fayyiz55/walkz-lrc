@@ -369,8 +369,7 @@ mod tests {
                 .expect_err("not done yet");
             assert_eq!(error.kind, crate::ErrorKind::Locked, "{stage:?}");
             assert!(
-                error.message.0.contains(stage.as_str())
-                    || stage == Stage::Building,
+                error.message.0.contains(stage.as_str()) || stage == Stage::Building,
                 "{stage:?} names itself: {}",
                 error.message.0
             );
