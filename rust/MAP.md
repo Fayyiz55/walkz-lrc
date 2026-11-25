@@ -103,7 +103,7 @@ Three recordings, all green, all replayable from the tree:
 | Gate | Command | Cases | Covers |
 | --- | --- | ---: | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253 | The binary end to end, stdout/stderr/exit/files |
-| HTTP | `./rust/app-cases/replay.sh` | 284 | Every route, status code and body |
+| HTTP | `./rust/app-cases/replay.sh` | 289 | Every route, status code and body |
 | Units | `./rust/recording/replay.sh` | 4,856 | Each module's functions, value by value |
 
 `rust-anything` keeps exactly one recording config per repo and the CLI and HTTP
@@ -123,7 +123,7 @@ Fallback rate: not reported by this build
 ```
 
 A real port run says `Build: rust/app/target/release/stt2lrc` and
-`Fallback rate: 0.0% (0/284)`. Both halves also need port 8000 free, so stop the
+`Fallback rate: 0.0% (0/289)`. Both halves also need port 8000 free, so stop the
 quadlet first (`systemctl --user stop stt2lrc.service`) — the HTTP half starts its own
 server there.
 
@@ -181,7 +181,7 @@ tests plus 5 GPU parity tests, and five text ops for ADR-019. `rust/sidecar-clie
 its Rust half (below).
 
 **Front door** — `rust/app` is hand-owned (ADR-018): one binary, `PORT` selects the
-server, otherwise the CLI. Both halves are native: **253/253 CLI** and **284/284 HTTP
+server, otherwise the CLI. Both halves are native: **253/253 CLI** and **289/289 HTTP
 at 0.0% fallback**. The binary no longer starts the Python app; `lifecycle.rs` is down to
 the replay's fallback-log handshake and the SIGTERM/Ctrl-C handler, and there is no CLI
 kill switch left to reach Python with (`app/src/cli.rs` is just `run`).

@@ -70,7 +70,7 @@ Re-copy with `cp`, never by hand — `test_romaji_copy.py` enforces it.
 
 ## The HTTP port, and what it took
 
-`api.py`'s 199 lines took longer than any other unit because the recorded 284 cases
+`api.py`'s 199 lines took longer than any other unit because the recorded 289 cases
 pin behaviour that no framework reproduces by accident. What is now in `rust/app`:
 
 | Piece | Where | What it reproduces |
@@ -263,7 +263,7 @@ These are the ones a resuming session would otherwise rediscover.
 - **A 422 that cannot be serialised is a 500** (`allow_nan=False`): a `start:NaN` in
   the echoed input makes `errors()` return `None` and the route answers 500. Both
   `NaN` and `-Infinity` are live-confirmed.
-- **The fallback log is read as a line count.** A build prints `0/284 … match` only
+- **The fallback log is read as a line count.** A build prints `0/289 … match` only
   if it created the log and wrote nothing, so `report_fallbacks()` must run before
   the listener. Deleting it would make the next regression silently uncounted.
 - **`replay.sh` without `--build` gates the Python app, not the port.** The HTTP half's
@@ -273,7 +273,7 @@ These are the ones a resuming session would otherwise rediscover.
   build` in `replay-report.md`. Always pass
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
-  page edit fails the HTTP gate 283/284 until re-recorded.
+  page edit fails the HTTP gate 288/289 until re-recorded.
 - **Write code that uploads to cleanup its own uploads.** `tools/accuracy.py` uploaded
   every sample and never deleted anything; 25 orphans, 893 MB, accumulated while its
   scorecard kept printing green. A leaking harness looks exactly like a passing one,
