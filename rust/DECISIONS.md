@@ -2480,3 +2480,84 @@ dependency list, with no new package entry.
 - *`Content-Length` from the stat and no `size_hint`.* Hyper would then need the
   header on the response; `size_hint` is the trait's way of saying the same thing and
   keeps one source of truth for the length.
+
+## ADR-054. The ffprobe and the transcode run off the reactor
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`ffprobe` and `ffmpeg` are subprocesses that run for seconds — a 15-minute ALAC
+upload is an 8.7 s transcode — and both ran on the Tokio reactor thread: the probe
+inside `create_job`, the transcode on the player's first request. While either ran,
+nothing else was served. Measured with `TOKIO_WORKER_THREADS=1` and one such
+transcode, `/api/health` took **8684 ms** to answer.
+
+`TOKIO_WORKER_THREADS=1` is the point, not an artificial handicap: the default
+twelve workers hide a single blocked thread, and a container with a small CPU quota
+is exactly where the pool is one or two.
+
+### Decision
+
+`spawn_blocking` moves both off the reactor. The probe moves inside `create_job`;
+the transcode is wrapped at the one call site in `answer`, so `api::audio` itself
+and every recorded body it produces are unchanged. A join failure is the same `500`
+the rest of the module answers.
+
+Worst health RTT after: **18 ms**, down from 8684.
+
+Python needed no change. FastAPI runs `def` endpoints on a threadpool, so `api.py`'s
+probe and transcode never held the event loop in the first place.
+
+### Rejected options
+
+- *Raising the worker count.* It hides one blocked thread per worker and still
+  stalls whenever the number of concurrent transcodes reaches the pool size.
+- *`std::thread::spawn` per transcode.* Unbounded threads for a job whose cost is
+  seconds; `spawn_blocking` is a bounded pool with the same escape from the reactor.
+- *Making the handlers `async` and awaiting a child process.* The work is blocking
+  library/`Command::output` code, not an async subprocess; it would need a rewrite
+  of the whole call path to buy what `spawn_blocking` already gives.
+
+## ADR-055. An oversized upload is a 413 that names the file, before the body ends
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+The upload body was buffered whole under a `max_upload * 2 + 1 MiB` ceiling, and
+every failure became `400 unreadable request body`. A 30 MB song against a 5 MB cap
+was therefore read into memory, measured, and reported as unreadable — naming
+neither file and offering no way to know which was the problem. Peak RSS on that
+upload was **+10.5 MiB**, and the buffered body was a second full copy of the song on
+top of the part's own `Vec`.
+
+The Python reference was already right here: `api.py` streams the body to a spooled
+temp file and checks each part as it is written, so it answers 413 with the file's
+name.
+
+### Decision
+
+`create_job` feeds request frames into the multipart parser as they arrive, the shape
+`api.py` already had. The parser's data callback checks the part's live size, so the
+refusal happens while the client is still uploading: `413 {"detail":"big30.mp3 is
+over 5 MB"}` after 5 MB read, instead of `400` after 15.5 MB.
+
+Peak RSS on the same upload: **+10.5 → +5.7 MiB**.
+
+The total body cap stays as a backstop at `max_upload * 2 + 8 MiB`, because two
+capped files plus multipart framing is the largest legitimate form; when it trips it
+names the largest part seen. Every other route keeps the existing `to_bytes` ceiling
+and its 400, because their bodies are JSON or nothing.
+
+### Rejected options
+
+- *Raising the ceiling and keeping the buffered read.* It answers 413 eventually but
+  still buffers the whole thing first, so the memory cost and the late refusal stay.
+- *A fixed 1 MiB streaming buffer with no total cap.* Two legitimate 5 MB files would
+  trip it; the cap has to be derived from `max_upload`, not chosen.
+- *Returning 413 for every route's oversized body.* The other routes take JSON, and
+  the recorded cases pin their 400s; this fix is the form route's, where a user's
+  file is involved.
