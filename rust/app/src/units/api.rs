@@ -176,10 +176,10 @@ fn field<'a>(form: &'a Form, name: &str) -> Field<'a> {
 }
 
 /// `POST /api/jobs`: song alone, song + lyrics, or lyrics alone.
-pub async fn create_job(app: &App, headers: &HeaderMap, bytes: Bytes) -> Response {
-    let form = match read_form(headers, &bytes) {
+pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) -> Response {
+    let form = match read_form(app, headers, body).await {
         Ok(form) => form,
-        Err(message) => return detail(StatusCode::BAD_REQUEST, &message),
+        Err(error) => return error.response(),
     };
 
     // FastAPI validates every parameter before the endpoint body runs, in
@@ -452,19 +452,87 @@ fn save(part: &Part, target: &Path, max_upload: u64) -> Result<(), Response> {
 ///
 /// The body is only read (and only parsed) when the content type selects a parser.
 /// A JSON body is not an error here — it is simply not a form, so nothing arrives.
-fn read_form(headers: &HeaderMap, bytes: &Bytes) -> Result<Form, String> {
+///
+/// A multipart body is fed to the parser frame by frame, so the parser's own cap
+/// can refuse an oversized part while it is still arriving. That is `api.py`'s
+/// shape — it streams to a spooled temp file — and it is why an over-limit song
+/// is a 413 naming it rather than a 400 after a second copy in RAM.
+async fn read_form(
+    app: &App,
+    headers: &HeaderMap,
+    body: axum::body::Body,
+) -> Result<Form, ReadFormError> {
     let Some(value) = content_type(headers) else {
         return Ok(Form::default());
     };
     let (kind, _) = multipart::split_content_type(value);
     if kind == "multipart/form-data" {
-        let boundary = multipart::boundary_of(value).map_err(|error| error.0)?;
-        return multipart::parse(bytes, &boundary).map_err(|error| error.0);
+        let boundary = multipart::boundary_of(value).map_err(|e| ReadFormError::Form(e.0))?;
+        // Starlette resolves the form's `charset` parameter; this endpoint's own
+        // recorded bodies never send one, and the reference's default is utf-8.
+        return read_multipart(app, body, &boundary).await;
     }
+    let bytes = match axum::body::to_bytes(
+        body,
+        usize::try_from(app.max_upload.saturating_mul(2) + (1 << 20)).unwrap_or(usize::MAX),
+    )
+    .await
+    {
+        Ok(bytes) => bytes,
+        Err(_) => return Err(ReadFormError::Form("unreadable request body".to_string())),
+    };
     if kind == "application/x-www-form-urlencoded" {
-        return Ok(urlencoded(bytes));
+        return Ok(urlencoded(&bytes));
     }
     Ok(Form::default())
+}
+
+/// The two failures a form read can have: a 400's detail, or a 413's.
+enum ReadFormError {
+    Form(String),
+    TooLarge(String),
+}
+
+impl ReadFormError {
+    fn response(self) -> Response {
+        match self {
+            Self::Form(message) => detail(StatusCode::BAD_REQUEST, &message),
+            Self::TooLarge(message) => detail(StatusCode::PAYLOAD_TOO_LARGE, &message),
+        }
+    }
+}
+
+/// Feed request frames to [`multipart::Decoder`] until the body ends or a cap trips.
+async fn read_multipart(
+    app: &App,
+    mut body: axum::body::Body,
+    boundary: &str,
+) -> Result<Form, ReadFormError> {
+    use axum::body::HttpBody;
+    use std::future::poll_fn;
+    use std::pin::Pin;
+
+    let mut decoder = multipart::Decoder::new(
+        boundary,
+        "utf-8",
+        app.max_upload,
+        app.max_upload.saturating_mul(2).saturating_add(8 << 20),
+    )
+    .map_err(|error| ReadFormError::Form(error.0))?;
+    // `HttpBody::poll_frame` directly rather than `BodyExt::frame`: `http-body-util`
+    // is in the tree but not a declared dependency, and axum re-exports the trait.
+    while let Some(frame) = poll_fn(|cx| Pin::new(&mut body).poll_frame(cx)).await {
+        let frame = frame.map_err(|_| ReadFormError::Form("unreadable request body".to_string()))?;
+        // Trailers and other non-data frames carry nothing for a form.
+        let Some(data) = frame.data_ref() else {
+            continue;
+        };
+        decoder.write(data).map_err(|error| match error {
+            multipart::Error::Form(error) => ReadFormError::Form(error.0),
+            multipart::Error::TooLarge(error) => ReadFormError::TooLarge(error.0),
+        })?;
+    }
+    Ok(decoder.finish())
 }
 
 /// `QuerystringParser` + `unquote_plus`, for a form that carries no files.

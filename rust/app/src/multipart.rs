@@ -181,6 +181,24 @@ fn resolve_charset(name: &str) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormError(pub String);
 
+/// A body or a part past its ceiling. Separate from [`FormError`] because it is
+/// the one parse failure that is not a 400: `api.py` streams to a spooled file and
+/// answers 413 with the name the user uploaded.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TooLarge(pub String);
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Error {
+    Form(FormError),
+    TooLarge(TooLarge),
+}
+
+impl From<FormError> for Error {
+    fn from(error: FormError) -> Self {
+        Self::Form(error)
+    }
+}
+
 const INVALID: &str = "Invalid multipart data.";
 const MISSING_BOUNDARY: &str = "Missing boundary in multipart.";
 const MISSING_NAME: &str = "The Content-Disposition header field \"name\" must be provided.";
@@ -268,6 +286,10 @@ fn unquote(value: &str) -> String {
 }
 
 /// Parse a multipart body with Starlette's default form charset.
+///
+/// Tests only: the server streams frames into [`Decoder`] so a part can be
+/// refused before the whole body is in memory.
+#[cfg(test)]
 pub fn parse(body: &[u8], boundary: &str) -> Result<Form, FormError> {
     parse_with_charset(body, boundary, "utf-8")
 }
@@ -276,34 +298,97 @@ pub fn parse(body: &[u8], boundary: &str) -> Result<Form, FormError> {
 ///
 /// `charset` is the request's `Content-Type` `charset` parameter, resolved the way
 /// Starlette resolves it; it applies to a field's value and to a part's name.
+#[cfg(test)]
 pub fn parse_with_charset(body: &[u8], boundary: &str, charset: &str) -> Result<Form, FormError> {
-    if boundary.len() > MAX_BOUNDARY_LENGTH {
-        // `FormParserError` from the constructor, which Starlette reports as its own
-        // parse failure rather than with the constructor's message.
-        return Err(FormError(INVALID.to_string()));
-    }
-    let mut pattern = Vec::with_capacity(boundary.len() + 4);
-    pattern.extend_from_slice(b"\r\n--");
-    pattern.extend_from_slice(boundary.as_bytes());
-
-    let mut parser = Parser {
-        boundary: pattern,
-        charset: resolve_charset(charset),
-        state: State::Start,
-        index: 0,
-        flags: 0,
-        marks: Marks::default(),
-        form: Form::default(),
-        part: None,
-        header_name: Vec::new(),
-        header_value: Vec::new(),
-        header_count: 0,
-        header_size: 0,
-        fields: 0,
-        files: 0,
-    };
+    // No cap: this is the whole body already in hand, and the reference's
+    // parser-only limits leave a file unbounded.
+    let mut parser = Parser::new(boundary, charset)?;
     parser.write(body)?;
     Ok(parser.form)
+}
+
+/// The same parser, fed request frames as they arrive.
+///
+/// The reference streams a file part to a spooled temp file under
+/// `MAX_UPLOAD`, so a 30 MB song costs it disk and not RAM; buffering the body
+/// first spends a second copy of the song. Feeding `write` one frame at a time
+/// is also what lets an oversized part be refused *while* it is read, instead of
+/// after the whole body has been buffered and discarded.
+pub struct Decoder {
+    parser: Parser,
+    /// `STT2LRC_MAX_UPLOAD_MB * 1_000_000`, as `api.py`'s `_save` measures it.
+    max_part: u64,
+    /// The whole body. A legitimate form is two capped files plus headers, so
+    /// this only stops a body made of many small parts or a huge preamble from
+    /// growing without bound.
+    max_total: u64,
+    total: u64,
+}
+
+impl Decoder {
+    pub fn new(
+        boundary: &str,
+        charset: &str,
+        max_part: u64,
+        max_total: u64,
+    ) -> Result<Self, FormError> {
+        Ok(Self {
+            parser: Parser::new(boundary, charset)?,
+            max_part,
+            max_total,
+            total: 0,
+        })
+    }
+
+    pub fn write(&mut self, data: &[u8]) -> Result<(), Error> {
+        self.total += data.len() as u64;
+        self.parser.write(data)?;
+        // Checked after every frame, so the refusal arrives while the upload is
+        // still being sent rather than once it is all in memory. A part is either
+        // still open, or ended inside this very frame (a single-frame body), so
+        // both places are asked. Largest-first, because that is the file the user
+        // can shrink.
+        let largest = self
+            .parser
+            .part
+            .as_ref()
+            .map(|part| (part.data.len(), part.filename.clone()))
+            .into_iter()
+            .chain(
+                self.parser
+                    .form
+                    .parts
+                    .iter()
+                    .map(|part| (part.data.len(), part.filename.clone())),
+            )
+            .max_by_key(|(size, _)| *size);
+        if let Some((size, name)) = &largest
+            && *size as u64 > self.max_part
+        {
+            return Err(Error::TooLarge(TooLarge(format!(
+                "{} is over {} MB",
+                name.clone().unwrap_or_default(),
+                self.max_part / 1_000_000
+            ))));
+        }
+        // A form of two capped files plus multipart overhead never reaches this;
+        // it only stops many small parts, or a huge preamble, from filling memory.
+        if self.total > self.max_total {
+            return Err(Error::TooLarge(TooLarge(match largest {
+                Some((_, Some(name))) => format!(
+                    "{} is over {} MB",
+                    name,
+                    self.max_total / 1_000_000
+                ),
+                _ => format!("the request is over {} MB", self.max_total / 1_000_000),
+            })));
+        }
+        Ok(())
+    }
+
+    pub fn finish(self) -> Form {
+        self.parser.form
+    }
 }
 
 /// The parser states, in the order `python-multipart` declares them.
@@ -395,6 +480,33 @@ struct Parser {
 }
 
 impl Parser {
+    fn new(boundary: &str, charset: &str) -> Result<Self, FormError> {
+        if boundary.len() > MAX_BOUNDARY_LENGTH {
+            // `FormParserError` from the constructor, which Starlette reports as its own
+            // parse failure rather than with the constructor's message.
+            return Err(invalid());
+        }
+        let mut pattern = Vec::with_capacity(boundary.len() + 4);
+        pattern.extend_from_slice(b"\r\n--");
+        pattern.extend_from_slice(boundary.as_bytes());
+        Ok(Self {
+            boundary: pattern,
+            charset: resolve_charset(charset),
+            state: State::Start,
+            index: 0,
+            flags: 0,
+            marks: Marks::default(),
+            form: Form::default(),
+            part: None,
+            header_name: Vec::new(),
+            header_value: Vec::new(),
+            header_count: 0,
+            header_size: 0,
+            fields: 0,
+            files: 0,
+        })
+    }
+
     /// `MultipartParser._internal_write`, transcribed.
     fn write(&mut self, data: &[u8]) -> Result<(), FormError> {
         let boundary_length = self.boundary.len();
@@ -1359,6 +1471,54 @@ mod tests {
         assert_eq!(
             parse_body(b"--\r\n").expect_err("bare --").0,
             "Invalid multipart data."
+        );
+    }
+
+    /// The 413's two halves: a file part over the cap is named, and the refusal
+    /// arrives before the body has all been handed over.
+    #[test]
+    fn a_file_over_the_cap_is_refused_by_name_as_it_arrives() {
+        let body = format!(
+            "{}{}{}",
+            part("audio", "0123456789", Some("song.mp3"), None),
+            part("language", "ja", None, None),
+            close()
+        );
+        let mut decoder = Decoder::new(B, "utf-8", 5, 1 << 20).expect("decoder");
+        // One byte at a time: the refusal must come from the frame that crosses
+        // the cap, not from the finished form.
+        let mut refused = None;
+        for (at, byte) in body.as_bytes().iter().enumerate() {
+            if let Err(error) = decoder.write(&[*byte]) {
+                refused = Some((at, error));
+                break;
+            }
+        }
+        let (at, error) = refused.expect("the cap trips");
+        assert_eq!(
+            error,
+            Error::TooLarge(TooLarge("song.mp3 is over 0 MB".to_string()))
+        );
+        assert!(at < body.len() - 1, "refused only at the very end");
+    }
+
+    /// A body of many small parts trips the total cap, and names the largest part
+    /// seen rather than nothing.
+    #[test]
+    fn a_body_over_the_total_cap_names_the_largest_part() {
+        let body = format!(
+            "{}{}{}",
+            part("audio", "abc", Some("song.mp3"), None),
+            part("language", "ja", None, None),
+            close()
+        );
+        let mut decoder = Decoder::new(B, "utf-8", 1 << 20, body.len() as u64 - 1).expect("ok");
+        // Fed whole, the cap is measured before the parse, so the closing boundary
+        // has not been seen and the part is still open: still named.
+        let error = decoder.write(body.as_bytes()).expect_err("over total");
+        assert!(
+            matches!(&error, Error::TooLarge(TooLarge(message)) if message.contains("song.mp3")),
+            "{error:?}"
         );
     }
 }

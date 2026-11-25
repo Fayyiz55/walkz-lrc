@@ -303,30 +303,37 @@ async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Respo
     // temp file, so it pays disk, and this must not pay RAM instead.
     let limit = (app.max_upload.saturating_mul(2)).saturating_add(1 << 20);
     let limit = usize::try_from(limit).unwrap_or(usize::MAX);
-    let bytes = match axum::body::to_bytes(body, limit).await {
-        Ok(bytes) => bytes,
-        Err(_) => return api::detail(StatusCode::BAD_REQUEST, "unreadable request body"),
-    };
-    let mut response = match handler {
-        Handler::Index => api::index(),
-        Handler::Openapi => api::openapi(),
-        Handler::Health => api::health(&app),
-        Handler::CreateJob => api::create_job(&app, &parts.headers, bytes).await,
-        Handler::ReadJob => api::read_job(&app, job_id),
-        Handler::DeleteJob => api::delete_job(&app, job_id),
-        Handler::Rows => api::update_rows(&app, job_id, &parts.headers, &bytes),
-        Handler::Audio => {
-            // `preview` shells out to ffprobe and ffmpeg, which is seconds on a
-            // song; off the reactor so the poll keeps answering meanwhile.
-            let app = app.clone();
-            let id = job_id.to_string();
-            match tokio::task::spawn_blocking(move || api::audio(&app, &id)).await {
-                Ok(response) => response,
-                Err(_) => api::internal_error(),
+    // The upload is the one body parsed as it arrives, so an oversized part is a
+    // 413 naming the file instead of a 400 after a second copy in RAM. Every other
+    // route's body is JSON, a form of text, or nothing.
+    let mut response = if matches!(handler, Handler::CreateJob) {
+        api::create_job(&app, &parts.headers, body).await
+    } else {
+        let bytes = match axum::body::to_bytes(body, limit).await {
+            Ok(bytes) => bytes,
+            Err(_) => return api::detail(StatusCode::BAD_REQUEST, "unreadable request body"),
+        };
+        match handler {
+            Handler::Index => api::index(),
+            Handler::Openapi => api::openapi(),
+            Handler::Health => api::health(&app),
+            Handler::CreateJob => unreachable!("streamed above"),
+            Handler::ReadJob => api::read_job(&app, job_id),
+            Handler::DeleteJob => api::delete_job(&app, job_id),
+            Handler::Rows => api::update_rows(&app, job_id, &parts.headers, &bytes),
+            Handler::Audio => {
+                // `preview` shells out to ffprobe and ffmpeg, which is seconds on a
+                // song; off the reactor so the poll keeps answering meanwhile.
+                let app = app.clone();
+                let id = job_id.to_string();
+                match tokio::task::spawn_blocking(move || api::audio(&app, &id)).await {
+                    Ok(response) => response,
+                    Err(_) => api::internal_error(),
+                }
             }
+            Handler::Lrc => api::lrc(&app, job_id),
+            Handler::Download => api::download(&app, job_id),
         }
-        Handler::Lrc => api::lrc(&app, job_id),
-        Handler::Download => api::download(&app, job_id),
     };
     // Starlette drops the body of a HEAD response; the request reached a 405 only
     // by being partial, but the rule is the method's.
