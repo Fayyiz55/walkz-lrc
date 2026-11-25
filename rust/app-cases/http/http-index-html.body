@@ -1289,6 +1289,13 @@ function render() {
     txt.className = "txt";
     const area = document.createElement("textarea");
     area.rows = 1; area.value = row.text;
+    // The sheet is the reader's only once the worker has stopped writing it. While
+    // the job is still running the server answers 409, so an editable box here would
+    // take typing and lose it; `readOnly` keeps the text selectable and copyable but
+    // not a lie about what can be saved. `locked` is not this test: it is true in
+    // `building` too, which is exactly the window where edits went missing.
+    area.readOnly = state.job ? state.job.stage !== "done" : false;
+    if (area.readOnly) area.title = "the sheet is read-only until the job is done";
     area.onfocus = () => {
       // Re-rendering here used to rebuild `#rows` and detach this very textarea
       // before `area.focus()` ran, so the click landed on nothing and typing went
@@ -1344,6 +1351,10 @@ function save() {
   // Capture the job and rows now: a pending save must not fire after the user has
   // switched tabs, where `state.job` is the other tab's song and `state.rows` its
   // sheet — that would overwrite one song's timing with the other's text.
+  //
+  // A read-only sheet has nothing to save: the server answers 409, and the request
+  // would only be a way to find that out.
+  if (!state.job || state.job.stage !== "done") return;
   const id = state.job.id;
   const rows = state.rows.map((r) => ({ start: r.start, text: r.text, loose: !!r.loose }));
   saveTimer = setTimeout(async () => {

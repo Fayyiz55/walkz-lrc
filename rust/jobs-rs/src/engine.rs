@@ -27,8 +27,9 @@ use lrc_rs::port::{self as lrc, Line};
 
 use crate::registry::Registry;
 use crate::{
-    CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, Gpu, Job, JobError, MIN_STEM_BYTES, Mode, SpokenWord,
-    Stage, Text, TextSound, duration_lead, latin_ratio, lead_in, lyrics, lyrics::Lyrics,
+    CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, EditError, Gpu, Job, JobError, MIN_STEM_BYTES, Mode,
+    SpokenWord, Stage, Text, TextSound, duration_lead, latin_ratio, lead_in, lyrics,
+    lyrics::Lyrics,
 };
 
 /// What the lyric lookup decided.
@@ -264,7 +265,7 @@ impl<'a> Engine<'a> {
     ///
     /// Port of `set_rows`: blank rows are dropped, the rest clamped at zero and
     /// sorted by time, and an empty result is an error rather than an empty file.
-    pub fn set_rows(&mut self, job_id: &str, rows: &[Line]) -> Result<Job, JobError> {
+    pub fn set_rows(&mut self, job_id: &str, rows: &[Line]) -> Result<Job, EditError> {
         self.registry.set_rows(job_id, rows)
     }
 
@@ -1083,7 +1084,9 @@ mod tests {
         let dir = scratch();
         let fake = text();
         let mut engine = Engine::new(&dir, &NoGpu, &fake).expect("engine");
+        // Only a finished job accepts an edit; see `Stage::accepts_edits`.
         let mut job = Job::new(Mode::Align);
+        job.stage = Stage::Done;
         job.rows = vec![Line::new(1.0, "a".to_string())];
         let id = engine.submit(job).id;
 
@@ -1100,11 +1103,11 @@ mod tests {
 
         let empty = vec![Line::new(1.0, "  ".to_string())];
         assert_eq!(
-            engine.set_rows(&id, &empty).unwrap_err().0,
+            engine.set_rows(&id, &empty).unwrap_err().message.0,
             "there is nothing left to export"
         );
         assert_eq!(
-            engine.set_rows("nope", &edited).unwrap_err().0,
+            engine.set_rows("nope", &edited).unwrap_err().message.0,
             "unknown job"
         );
         let _ = std::fs::remove_dir_all(dir);

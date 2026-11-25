@@ -2057,3 +2057,65 @@ Python, which is correct: `compose` ignores it and no adapter case may see it.
   the page already clears the mark of the row you type in — the flag means "check
   this one", and typing in it is the check. But a save carries the whole sheet, so
   editing one row would silently clear every other row's mark on the way past.
+
+## ADR-046. An edit is refused with 409 unless the job is `done`
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`PUT /api/jobs/{id}/rows` accepted an edit at any stage. The worker, meanwhile,
+publishes `Stage::Building` and *then* assigns `rows` and `output`. A save landing
+in that window was written, then overwritten by the worker's next assignment, with
+no error and nothing in the response to say the edit was gone — the page had
+already refreshed the preview and moved on. A `queued` or `failed` job was worse:
+it has no rows, so the edit became the sheet, and the worker's own result then
+replaced it.
+
+`locked` was the obvious flag to reach for and the wrong one. It is
+`Building | Done`, so keying on it would allow exactly the window that loses the
+edit and forbid nothing else of value.
+
+### Decision
+
+A new `Stage::accepts_edits()` — `done` only — guards `Registry::set_rows` under
+the job's own lock, checked once before the request's validation (so a running job
+is told the truth regardless of what it sent) and again under the write lock (so
+the check cannot race the worker's final publish). Both the check and the write
+hold the same mutex the worker publishes under, so there is no interleaving in
+which an edit lands between `Building` and the worker's rows.
+
+Refusals carry a kind: `ErrorKind::Locked` answers **409**, "the request was fine,
+the moment was not"; `ErrorKind::Refused` — unknown job, every row deleted —
+stays **400**, which is what every existing recorded case pins. Python mirrors it
+with `JobLocked(JobError)`, caught first in `api.py` and raised as `409`; the
+message text is identical in both implementations, because the recorded HTTP cases
+compare body bytes.
+
+`failed` also answers 409 rather than 400: it has no rows to edit and no output to
+recompose, so the request is not malformed, it is aimed at a job that cannot
+answer it.
+
+The page keys on `stage === "done"`, not `locked`, for the same reason: it makes
+the textareas read-only while the sheet is not final, and `save()` returns early
+rather than sending a request that would be refused. The page's guard is mostly
+belt and braces — a running job's rows never reach the browser, since `poll` only
+copies them at `done` — but it is the same rule in one place instead of two that
+can drift.
+
+### Rejected
+
+- *Replaying the edit after the job finishes.* The rows the worker produces would
+  have to be diffed against the edit to know which lines the user meant; the row
+  indices in the edit name the sheet the user saw, which is not the sheet the
+  worker is about to write.
+- *Keying on `Stage::is_locked()`.* True in `Building`, which is the one stage
+  where accepting the edit loses it silently. The flag exists for the UI's
+  rendering rule, not for this.
+- *A 400 with a "job is not finished" message.* It is a correct request against a
+  temporarily wrong object; 409 is what that means, and it lets a client tell
+  "retry later" apart from "your payload is wrong" without parsing prose.
+- *Making the refusal depend on whether `rows` is empty.* That is true for every
+  stage before `done` today and would silently allow the bug back the first time
+  the worker publishes rows early.

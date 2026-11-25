@@ -23,7 +23,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use lrc_rs::port::{self as lrc, Line};
 
-use crate::{Job, JobError};
+use crate::{EditError, Job};
 
 /// A mutex guard that survives a poisoned lock.
 ///
@@ -34,6 +34,23 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// What an edit to a job that is not `done` is told, in both implementations.
+///
+/// One string, not a sentence assembled per stage: the recorded HTTP cases compare
+/// the body, and the page shows it verbatim under the sheet.
+fn locked_message(stage: crate::Stage) -> String {
+    match stage {
+        crate::Stage::Building => {
+            "the sheet is still being built; try again when the job is done".to_string()
+        }
+        crate::Stage::Failed => "this job failed, so there are no rows to edit".to_string(),
+        _ => format!(
+            "this job is still {}; try again when it is done",
+            stage.as_str()
+        ),
+    }
 }
 
 struct Table {
@@ -124,10 +141,20 @@ impl Registry {
     /// Port of `Engine.set_rows`. Blank rows are dropped, the rest clamped at zero
     /// and sorted by time, and an empty result is an error rather than an empty
     /// file — the UI shows that message when every row was deleted.
-    pub fn set_rows(&self, job_id: &str, rows: &[Line]) -> Result<Job, JobError> {
+    ///
+    /// Refused with [`ErrorKind::Locked`] unless the job has reached `done`. The
+    /// check and the write hold the same lock the worker publishes under, so an
+    /// edit can never land between `building` being published and the worker
+    /// assigning `rows`: either the job is `done` and the edit is the last word, or
+    /// the worker still owns the rows and the edit is refused.
+    pub fn set_rows(&self, job_id: &str, rows: &[Line]) -> Result<Job, EditError> {
         let handle = self
             .handle(job_id)
-            .ok_or_else(|| JobError("unknown job".to_string()))?;
+            .ok_or_else(|| EditError::refused("unknown job"))?;
+        let mut job = lock(&handle);
+        if !job.stage.accepts_edits() {
+            return Err(EditError::locked(locked_message(job.stage)));
+        }
         let mut cleaned: Vec<Line> = rows
             .iter()
             .filter(|row| !row.text.trim().is_empty())
@@ -144,10 +171,9 @@ impl Registry {
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
         if cleaned.is_empty() {
-            return Err(JobError("there is nothing left to export".to_string()));
+            return Err(EditError::refused("there is nothing left to export"));
         }
-        let output = lrc::compose(&cleaned, false).map_err(JobError)?;
-        let mut job = lock(&handle);
+        let output = lrc::compose(&cleaned, false).map_err(EditError::refused)?;
         job.rows = cleaned;
         job.output = output;
         Ok(job.clone())
@@ -203,7 +229,19 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Mode;
+    use crate::{Mode, Stage};
+
+    /// A job whose rows are final. `set_rows` refuses anything else, so every test
+    /// about an accepted edit has to start from `done` — which is the whole point
+    /// of the guard: a finished job is the only one the editor may touch.
+    fn finished(registry: &Registry) -> String {
+        let mut job = Job::new(Mode::Transcribe);
+        job.stage = Stage::Done;
+        job.rows = vec![Line::new(1.0, "a".to_string())];
+        let id = job.id.clone();
+        registry.submit(job);
+        id
+    }
 
     #[test]
     fn a_submitted_job_is_visible_before_it_runs() {
@@ -225,7 +263,8 @@ mod tests {
         let error = registry
             .set_rows("nosuchjob", &[])
             .expect_err("no such job");
-        assert_eq!(error.0, "unknown job");
+        assert_eq!(error.kind, crate::ErrorKind::Refused);
+        assert_eq!(error.message.0, "unknown job");
     }
 
     /// The queue is FIFO, as `list.pop(0)` is.
@@ -252,9 +291,7 @@ mod tests {
     #[test]
     fn edited_rows_replace_the_stored_ones() {
         let registry = Registry::new();
-        let job = Job::new(Mode::Transcribe);
-        let id = job.id.clone();
-        registry.submit(job);
+        let id = finished(&registry);
         let rows = vec![
             Line::new(2.0, "second".to_string()),
             Line::new(-1.0, "  first  ".to_string()),
@@ -272,9 +309,7 @@ mod tests {
     #[test]
     fn an_edit_keeps_the_loose_mark_on_its_row() {
         let registry = Registry::new();
-        let job = Job::new(Mode::Transcribe);
-        let id = job.id.clone();
-        registry.submit(job);
+        let id = finished(&registry);
         // Input order is `second` then `first`; the first is the loose one, and the
         // sort moves it to the end. A stored index would then highlight `first`.
         let rows = vec![
@@ -295,12 +330,57 @@ mod tests {
     #[test]
     fn deleting_every_row_is_refused() {
         let registry = Registry::new();
-        let job = Job::new(Mode::Transcribe);
-        let id = job.id.clone();
-        registry.submit(job);
+        let id = finished(&registry);
         let error = registry
             .set_rows(&id, &[Line::new(1.0, "   ".to_string())])
             .expect_err("nothing left");
-        assert_eq!(error.0, "there is nothing left to export");
+        assert_eq!(error.kind, crate::ErrorKind::Refused);
+        assert_eq!(error.message.0, "there is nothing left to export");
+    }
+
+    /// A job the worker still owns must refuse the edit rather than take one that
+    /// the next publish would overwrite. `building` is the window that matters: the
+    /// stage is published, and `rows` and `output` are assigned right after it.
+    #[test]
+    fn an_edit_while_the_job_is_building_is_locked() {
+        for stage in [Stage::Queued, Stage::Transcribing, Stage::Building] {
+            let registry = Registry::new();
+            let mut job = Job::new(Mode::Transcribe);
+            job.stage = stage;
+            let id = job.id.clone();
+            registry.submit(job);
+
+            let error = registry
+                .set_rows(&id, &[Line::new(1.0, "a".to_string())])
+                .expect_err("not done yet");
+            assert_eq!(error.kind, crate::ErrorKind::Locked, "{stage:?}");
+            assert!(
+                error.message.0.contains(stage.as_str())
+                    || stage == Stage::Building,
+                "{stage:?} names itself: {}",
+                error.message.0
+            );
+            // Nothing was taken: the job still has no rows to rewrite.
+            assert!(registry.get(&id).expect("stored").rows.is_empty());
+        }
+    }
+
+    /// A failed job has no rows and no output, so it is refused like a running one
+    /// rather than recomposed from nothing.
+    #[test]
+    fn an_edit_to_a_failed_job_is_locked() {
+        let registry = Registry::new();
+        let mut job = Job::new(Mode::Transcribe);
+        job.stage = Stage::Failed;
+        let id = job.id.clone();
+        registry.submit(job);
+        let error = registry
+            .set_rows(&id, &[Line::new(1.0, "a".to_string())])
+            .expect_err("failed job");
+        assert_eq!(error.kind, crate::ErrorKind::Locked);
+        assert_eq!(
+            error.message.0,
+            "this job failed, so there are no rows to edit"
+        );
     }
 }

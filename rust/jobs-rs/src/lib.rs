@@ -123,6 +123,16 @@ impl Stage {
         matches!(self, Self::Building | Self::Done)
     }
 
+    /// Whether an edit may land on this job's rows.
+    ///
+    /// Only `done`. Not merely "locked": `building` is locked too, but there the
+    /// worker has published the stage and is about to assign `rows` and `output`,
+    /// so an edit accepted in that window would be overwritten with no sign it was
+    /// ever taken. `failed` has no rows to edit and no output to recompose.
+    pub fn accepts_edits(self) -> bool {
+        matches!(self, Self::Done)
+    }
+
     pub fn is_finished(self) -> bool {
         matches!(self, Self::Done | Self::Failed)
     }
@@ -131,6 +141,56 @@ impl Stage {
 /// A failure worth showing the user verbatim.
 #[derive(Clone, Debug, PartialEq)]
 pub struct JobError(pub String);
+
+/// Why an edit was refused, when the caller has to answer differently for each.
+///
+/// Only `set_rows` needs this so far: a job whose rows are not final is a 409 —
+/// the reader asked about the wrong moment — while an unknown job or a sheet
+/// emptied to nothing is the request's own fault and stays a 400.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorKind {
+    /// The request itself is wrong: unknown job, nothing left to export.
+    Refused,
+    /// The rows are not the reader's to change yet, or any more.
+    Locked,
+}
+
+/// A refusal that says which kind it was.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EditError {
+    pub kind: ErrorKind,
+    pub message: JobError,
+}
+
+impl EditError {
+    pub fn refused(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Refused,
+            message: JobError(message.into()),
+        }
+    }
+
+    pub fn locked(message: impl Into<String>) -> Self {
+        Self {
+            kind: ErrorKind::Locked,
+            message: JobError(message.into()),
+        }
+    }
+}
+
+impl std::fmt::Display for EditError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message.0)
+    }
+}
+
+impl std::error::Error for EditError {}
+
+impl From<JobError> for EditError {
+    fn from(error: JobError) -> Self {
+        Self::refused(error.0)
+    }
+}
 
 impl std::fmt::Display for JobError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

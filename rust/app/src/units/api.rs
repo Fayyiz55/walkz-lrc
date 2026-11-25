@@ -682,7 +682,14 @@ pub fn update_rows(app: &App, job_id: &str, headers: &HeaderMap, bytes: &Bytes) 
     match rows_of(&value) {
         Ok(rows) => match app.registry.set_rows(job_id, &rows) {
             Ok(job) => json(StatusCode::OK, &job.as_dict(true).to_string()),
-            Err(error) => detail(StatusCode::BAD_REQUEST, &error.0),
+            Err(error) => match error.kind {
+                // The sheet is not the reader's until the worker stops writing it.
+                // In `building` the worker publishes the stage and then assigns
+                // `rows` and `output`, so an edit accepted here would be overwritten
+                // a moment later with no sign it was ever taken.
+                jobs_rs::ErrorKind::Locked => detail(StatusCode::CONFLICT, &error.message.0),
+                jobs_rs::ErrorKind::Refused => detail(StatusCode::BAD_REQUEST, &error.message.0),
+            },
         },
         Err(failures) => unprocessable(&failures),
     }
@@ -1121,6 +1128,8 @@ fn guess_type(path: &Path) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     #[test]
@@ -1248,5 +1257,56 @@ mod tests {
         assert!(!rows[1].loose);
         assert!(!rows[2].loose, "an absent mark is not loose");
         assert!(!rows[3].loose, "a non-boolean mark is not loose");
+    }
+
+    /// A job the worker still owns answers 409, not 400: the request was well formed
+    /// and the moment was wrong. The page reads `stage` and makes the sheet
+    /// read-only, so this is the backstop for anything else holding a job id.
+    #[test]
+    fn an_edit_to_a_running_job_is_a_409() {
+        let registry = Arc::new(jobs_rs::registry::Registry::new());
+        let job = Job::new(Mode::Transcribe);
+        let job_id = job.id.clone();
+        registry.submit(job);
+        let app = super::super::App {
+            workdir: std::env::temp_dir(),
+            registry,
+            max_upload: 80_000_000,
+            port: 8000,
+        };
+        let body = Bytes::from(r#"{"rows":[{"start":1.0,"text":"a"}]}"#.as_bytes());
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        let response = update_rows(&app, &job_id, &headers, &body);
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+    }
+
+    /// The same request against a job whose rows are final is accepted, so the
+    /// guard refuses the moment and not the request.
+    #[test]
+    fn an_edit_to_a_finished_job_is_accepted() {
+        let registry = Arc::new(jobs_rs::registry::Registry::new());
+        let mut job = Job::new(Mode::Transcribe);
+        job.stage = jobs_rs::Stage::Done;
+        job.rows = vec![Line::new(1.0, "a".to_string())];
+        let job_id = job.id.clone();
+        registry.submit(job);
+        let app = super::super::App {
+            workdir: std::env::temp_dir(),
+            registry,
+            max_upload: 80_000_000,
+            port: 8000,
+        };
+        let body = Bytes::from(r#"{"rows":[{"start":2.0,"text":"b"}]}"#.as_bytes());
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        let response = update_rows(&app, &job_id, &headers, &body);
+        assert_eq!(response.status(), StatusCode::OK);
     }
 }
