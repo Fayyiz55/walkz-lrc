@@ -2003,3 +2003,57 @@ touch the network.
   and fails with a message about the vocal stem, which names the wrong cause.
 - *A chooser UI among matches.* Wrong-version lyrics are the real risk and duration
   is the cheapest honest discriminator; a picker is a screen for a 1-in-20 case.
+
+## ADR-045. `loose` travels on the line, not on a row index
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+The aligner interpolates a line it could not find in the audio and marks it so the
+sheet can highlight it. Python kept that as `Job.loose: set[int]`, indices into
+`rows`; the Rust port copied the shape. An index is only true until the row list
+moves — and the editor's whole job is moving it: `PUT /rows` sorts by start and
+drops blank rows, and it never rewrote `loose`. So a user who edited a sheet got
+highlights on whichever line happened to land in that slot, or none at all. Python
+had the same rot, which is why it is a behaviour fix on both sides rather than a
+port-only tidy.
+
+The reason it was beside `rows` at all is real: `lrc::compose` takes `Line` and the
+comment said the type "must round-trip exactly". That is true for the `.lrc` bytes,
+and `loose` is not in them — but it is not true for the type, since `compose` reads
+only `time` and `text`.
+
+### Decision
+
+`lrc_rs::port::Line` gains `loose: bool`, defaulted to `false` by `new()` so every
+existing call site keeps its signature, plus `with_loose(bool)` for the three places
+that know better. `Job.loose` is deleted; `as_dict` reads the flag off the row.
+
+Rust goes further than Python here on purpose. Python's `lrc.Line` is a frozen
+two-field dataclass pinned by 897 recorded adapter cases and by the editor's
+round-trip contract, so it cannot grow a field; Python instead rebuilds the set from
+the request's per-row flags, tracking each row through the sort with its input index.
+Rust has no such pin — its `Line` is the port's own type, not a pyo3 class — so the
+flag belongs in it and the index set disappears entirely.
+
+The pyo3 `Line` in `lrc-rs/src/lib.rs` stays `time`/`text`. It is the Python-facing
+mirror of a frozen dataclass, and `line_list` drops the flag when crossing into
+Python, which is correct: `compose` ignores it and no adapter case may see it.
+
+### Rejected
+
+- *Keeping `BTreeSet<usize>` and remapping it inside `set_rows`.* That is what Python
+  does, and it works, but it needs a parallel permutation through the filter and the
+  sort, and every future consumer has to remember the indices are positional. The
+  bug being fixed is exactly that forgetfulness.
+- *A third field on the pyo3 `Line`.* It changes a frozen dataclass's constructor,
+  its `__eq__` and its `__repr__` — 897 recorded cases and the editor's round-trip
+  would all have to move for a flag that never reaches a file.
+- *A `(Line, bool)` pair in `Job.rows`.* Then `compose`, the editor's JSON and every
+  recorded row shape grow a wrapper to carry one bit.
+- *Dropping every mark on any save.* Simplest for the server, and tempting because
+  the page already clears the mark of the row you type in — the flag means "check
+  this one", and typing in it is the check. But a save carries the whole sheet, so
+  editing one row would silently clear every other row's mark on the way past.

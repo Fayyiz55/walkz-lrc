@@ -24,15 +24,31 @@
 #![forbid(unsafe_code)]
 
 /// One rendered lyric line: a timestamp and the text shown at it.
+///
+/// `loose` is the editor's note that the aligner had to interpolate this line
+/// instead of finding it in the audio, so the sheet can highlight it. It is not
+/// part of the `.lrc` file, and `compose` ignores it — but it has to travel with
+/// the line, not sit beside the row list as an index, because the editor re-sorts
+/// and deletes rows and every index would then name a different line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub time: f64,
     pub text: String,
+    pub loose: bool,
 }
 
 impl Line {
     pub fn new(time: f64, text: String) -> Self {
-        Self { time, text }
+        Self {
+            time,
+            text,
+            loose: false,
+        }
+    }
+
+    /// The same line, marked as placed by interpolation rather than by the audio.
+    pub fn with_loose(self, loose: bool) -> Self {
+        Self { loose, ..self }
     }
 }
 

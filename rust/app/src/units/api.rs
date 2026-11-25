@@ -947,7 +947,11 @@ fn rows_of(value: &Value) -> Result<Vec<Line>, Vec<Failure>> {
         }
 
         if let (Some(start), Some(text)) = (start, text) {
-            lines.push(Line::new(start, text));
+            // `loose` is the editor's own "the tool could not place this" mark. It
+            // travels with the row so a re-sort keeps it attached; it is not part of
+            // the `.lrc` file and `compose` ignores it.
+            let loose = matches!(item.get("loose"), Some(Value::Bool(true)));
+            lines.push(Line::new(start, text).with_loose(loose));
         }
     }
 
@@ -1225,5 +1229,24 @@ mod tests {
         assert_eq!(rows[0].time, 1000.0);
         // `true` is 1.0 to pydantic's float validator.
         assert_eq!(rows[1].time, 1.0);
+    }
+
+    /// The page sends the editor's `loose` mark back on every save; it must survive
+    /// the parse, and anything that is not `true` must read as `false` — the field
+    /// defaults to false and the page is not the only client.
+    #[test]
+    fn the_loose_mark_survives_the_parse() {
+        let value = pyjson::loads(
+            r#"{"rows":[{"start":1,"text":"a","loose":true},
+                        {"start":2,"text":"b","loose":false},
+                        {"start":3,"text":"c"},
+                        {"start":4,"text":"d","loose":"yes"}]}"#,
+        )
+        .expect("valid JSON");
+        let rows = rows_of(&value).expect("valid");
+        assert!(rows[0].loose);
+        assert!(!rows[1].loose);
+        assert!(!rows[2].loose, "an absent mark is not loose");
+        assert!(!rows[3].loose, "a non-boolean mark is not loose");
     }
 }

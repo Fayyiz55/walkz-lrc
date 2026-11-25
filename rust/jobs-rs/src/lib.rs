@@ -31,7 +31,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -168,9 +167,6 @@ pub struct Job {
     pub detected_language: String,
     pub language_probability: f64,
     pub rows: Vec<Line>,
-    /// Row indices the aligner had to interpolate. Beside `rows` rather than inside
-    /// `Line`, which is the composer's type and must round-trip exactly.
-    pub loose: BTreeSet<usize>,
     pub output: String,
     pub started: Instant,
     pub finished: Option<Instant>,
@@ -194,7 +190,6 @@ impl Job {
             detected_language: String::new(),
             language_probability: 0.0,
             rows: Vec::new(),
-            loose: BTreeSet::new(),
             output: String::new(),
             started: Instant::now(),
             finished: None,
@@ -273,13 +268,12 @@ impl Job {
             let rows: Vec<serde_json::Value> = self
                 .rows
                 .iter()
-                .enumerate()
-                .map(|(index, row)| {
+                .map(|row| {
                     let mut item = serde_json::json!({
                         "start": round(row.time, 2),
                         "text": row.text,
                     });
-                    if self.loose.contains(&index) {
+                    if row.loose {
                         item["loose"] = serde_json::Value::Bool(true);
                     }
                     item
@@ -786,9 +780,8 @@ mod tests {
         let mut job = Job::new(Mode::Align);
         job.rows = vec![
             Line::new(1.0, "a".to_string()),
-            Line::new(1.0, "b".to_string()),
+            Line::new(1.0, "b".to_string()).with_loose(true),
         ];
-        job.loose.insert(1);
         let body = job.as_dict(true);
         assert_eq!(body["rows"][0].get("loose"), None);
         assert_eq!(body["rows"][1]["loose"], true);

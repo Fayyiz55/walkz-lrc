@@ -131,7 +131,9 @@ impl Registry {
         let mut cleaned: Vec<Line> = rows
             .iter()
             .filter(|row| !row.text.trim().is_empty())
-            .map(|row| Line::new(row.time.max(0.0), row.text.trim().to_string()))
+            .map(|row| {
+                Line::new(row.time.max(0.0), row.text.trim().to_string()).with_loose(row.loose)
+            })
             .collect();
         // Python's `sorted` is stable, and `f64` orders like this for the values that
         // reach here; `partial_cmp` would need a total order for NaN that the source
@@ -264,6 +266,29 @@ mod tests {
         assert_eq!(updated.rows[0].text, "first");
         assert!(!updated.output.is_empty());
         assert_eq!(registry.get(&id).expect("stored").rows.len(), 2);
+    }
+
+    /// The `loose` mark names a line, not a slot: a re-sort must carry it along.
+    #[test]
+    fn an_edit_keeps_the_loose_mark_on_its_row() {
+        let registry = Registry::new();
+        let job = Job::new(Mode::Transcribe);
+        let id = job.id.clone();
+        registry.submit(job);
+        // Input order is `second` then `first`; the first is the loose one, and the
+        // sort moves it to the end. A stored index would then highlight `first`.
+        let rows = vec![
+            Line::new(2.0, "second".to_string()).with_loose(true),
+            Line::new(1.0, "first".to_string()),
+        ];
+        let updated = registry.set_rows(&id, &rows).expect("rows accepted");
+        assert_eq!(updated.rows[0].text, "first");
+        assert!(!updated.rows[0].loose);
+        assert!(updated.rows[1].loose, "`second` was loose and it moved");
+        let dict = updated.as_dict(true);
+        let loose = &dict["rows"][1]["loose"];
+        assert_eq!(loose, &serde_json::Value::Bool(true));
+        assert!(dict["rows"][0].get("loose").is_none());
     }
 
     /// Every row blank is an error, not an empty export.

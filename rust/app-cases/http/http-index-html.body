@@ -1345,7 +1345,7 @@ function save() {
   // switched tabs, where `state.job` is the other tab's song and `state.rows` its
   // sheet — that would overwrite one song's timing with the other's text.
   const id = state.job.id;
-  const rows = state.rows.map((r) => ({ start: r.start, text: r.text }));
+  const rows = state.rows.map((r) => ({ start: r.start, text: r.text, loose: !!r.loose }));
   saveTimer = setTimeout(async () => {
     await fetch(`/api/jobs/${id}/rows`, {
       method: "PUT", headers: { "content-type": "application/json" },

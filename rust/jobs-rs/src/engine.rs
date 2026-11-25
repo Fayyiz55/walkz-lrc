@@ -709,10 +709,8 @@ impl<'a> Engine<'a> {
 
         let mut rows: Vec<Line> = Vec::with_capacity(result.lines.len() * 2);
         for (line, (original, provided)) in result.lines.iter().zip(pairs.iter()) {
-            if !line.anchored {
-                job.loose.insert(rows.len());
-            }
-            rows.push(Line::new(line.start, original.clone()));
+            let loose = !line.anchored;
+            rows.push(Line::new(line.start, original.clone()).with_loose(loose));
             if self.text.needs_romaji(original).map_err(JobError)? {
                 let twin = match provided {
                     Some(text) if !text.is_empty() => Some(text.clone()),
@@ -721,10 +719,7 @@ impl<'a> Engine<'a> {
                 if let Some(twin) = twin {
                     // The twin shares its partner's timestamp, so it is just as
                     // uncertain; marking both keeps a pair highlighted as a pair.
-                    if !line.anchored {
-                        job.loose.insert(rows.len());
-                    }
-                    rows.push(Line::new(line.start, twin));
+                    rows.push(Line::new(line.start, twin).with_loose(loose));
                 }
             }
         }
