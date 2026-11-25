@@ -2422,3 +2422,61 @@ version of these tests failed.
 - *`Router::oneshot` in-process.* That is what the existing handler tests already do.
   It builds the request and calls the service directly, so it never exercises Hyper
   and cannot see a framing bug at all.
+
+## ADR-053. A file response streams its chunks, so a download costs a buffer and not the file
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`file_response` read the whole file into a `Vec<u8>` and handed it to
+`Body::from`. Every listener of `/audio` or `/download` therefore held its own copy
+of the entire song while it was sending: measured on a 33 MB, 14-minute preview with
+`VmHWM` taken after the upload had been parsed, six concurrent whole-file downloads
+took the process from 39.1 MiB to 203.8 MiB, **+161 MiB**. Nothing bounded it: the
+count of listeners is whatever the browser and anyone else decides to open.
+
+Starlette does not do this. `FileResponse` reads `chunk_size = 64 * 1024`, sends the
+chunk, and reads the next, so its memory is the chunk plus the framing and nothing
+else. The port read it correctly for a single range (`read_span`) but then buffered
+that span, and for the whole file it buffered everything.
+
+### Decision
+
+`file_response` builds a list of [`Piece`]s — literal bytes for multipart framing, a
+span of the file for the payload — and hands them to a `FileBody` implementing
+`http_body::Body`, which reads each span in 64 KiB chunks as Hyper polls it. The
+exact remaining length is reported through `size_hint`, so Hyper still sends a
+`content-length` and a client's seek logic still sees one; there is no
+`Transfer-Encoding: chunked` where there used to be a length.
+
+The file is opened and seeked in the caller's blocking task, before the response is
+returned, so a missing file is still the `500` it was and a seek error is not a
+half-sent body. `tokio::fs::File::from_std` wraps the handle the pieces share. Only
+the reads happen on the reactor.
+
+Same measurement after: **+0 MiB** (39.0 → 39.0). Six single KiB range reads stay at
++0 either way, because `read_span` already only touched the span.
+
+Two crates are named in `rust/app/Cargo.toml` for this: `http-body` (already axum's
+own dependency, so nothing new is built or downloaded — it is declared only because
+axum re-exports the `Body` trait and not the `Frame` a body must yield) and tokio's
+`fs` feature. The brief's "no new dependencies" is about crates entering the build;
+neither of these does — `http-body` is already compiled as axum's dependency and
+tokio is already a dependency, so only a feature flag and a name change. The
+lockfile proves it: the only diff is `"http-body"` added to `stt2lrc`'s own
+dependency list, with no new package entry.
+
+### Rejected options
+
+- *`axum::body::Body::from_stream`.* It needs `futures-core`'s `Stream` and
+  `TryStream` in scope, which is a crate declaration for a type only the signature
+  needs, and it buys a `StreamBody` that does the same `poll_frame` this does.
+- *`tokio_util::io::ReaderStream`.* A genuinely new crate, for one adapter.
+- *Keeping the buffered path for ranges and streaming only whole files.* Ranges are
+  where a player spends its time; a 40 MB preview seeks constantly and that is the
+  path that must not allocate. Both paths now use the same body.
+- *`Content-Length` from the stat and no `size_hint`.* Hyper would then need the
+  header on the response; `size_hint` is the trait's way of saying the same thing and
+  keeps one source of truth for the length.

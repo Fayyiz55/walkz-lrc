@@ -775,6 +775,7 @@ version = "0.1.0"
 dependencies = [
  "audio-rs",
  "axum",
+ "http-body",
  "jobs-rs",
  "lrc-rs",
  "lyrics-rs",

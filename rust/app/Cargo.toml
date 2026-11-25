@@ -28,7 +28,13 @@ sidecar-client = { path = "../sidecar-client" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 axum = "0.8"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+# `fs` is for `tokio::fs::File::from_std`, which lets a response stream a file
+# without blocking the reactor. `http-body` is what a streaming body is built
+# from; it is already in the tree as axum's own dependency, so declaring it adds
+# no crate to build or download — only the name, because axum re-exports the
+# trait and not the `Frame` a body has to yield.
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "time"] }
+http-body = "1"
 
 [workspace]
 

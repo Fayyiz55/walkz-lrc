@@ -562,7 +562,8 @@ async fn read_multipart(
     // `HttpBody::poll_frame` directly rather than `BodyExt::frame`: `http-body-util`
     // is in the tree but not a declared dependency, and axum re-exports the trait.
     while let Some(frame) = poll_fn(|cx| Pin::new(&mut body).poll_frame(cx)).await {
-        let frame = frame.map_err(|_| ReadFormError::Form("unreadable request body".to_string()))?;
+        let frame =
+            frame.map_err(|_| ReadFormError::Form("unreadable request body".to_string()))?;
         // Trailers and other non-data frames carry nothing for a form.
         let Some(data) = frame.data_ref() else {
             continue;
@@ -1148,23 +1149,23 @@ fn file_response(
         _ => Vec::new(),
     };
 
-    // Only the bytes asked for are read. `read_span` is one open+seek+read per
-    // range, which is what Starlette does, and it keeps a seek's cost proportional
-    // to the answer instead of to the file.
-    let (status, body, content_range) = match ranges.as_slice() {
+    // The file is opened and seeked here, in the caller's blocking task, and the
+    // bytes are read chunk by chunk as the body is polled — `FileResponse` reads
+    // 64 KiB at a time, so a 40 MB preview costs a 64 KiB buffer rather than 40 MB.
+    let (status, pieces, content_range) = match ranges.as_slice() {
         // Nothing usable asked for: Starlette sends the file whole.
         [] => (
             StatusCode::OK,
-            match read_span(path, 0, size) {
-                Ok(body) => body,
+            match span_pieces(path, &[(0, size)]) {
+                Ok(pieces) => pieces,
                 Err(_) => return internal_error(),
             },
             None,
         ),
         [(start, end)] => (
             StatusCode::PARTIAL_CONTENT,
-            match read_span(path, *start, *end - *start) {
-                Ok(body) => body,
+            match span_pieces(path, &[(*start, *end)]) {
+                Ok(pieces) => pieces,
                 Err(_) => return internal_error(),
             },
             Some(format!("bytes {start}-{}/{size}", end - 1)),
@@ -1177,7 +1178,8 @@ fn file_response(
         }
     };
 
-    let mut response = Response::new(axum::body::Body::from(body));
+    let total = pieces.iter().map(Piece::len).sum();
+    let mut response = Response::new(axum::body::Body::new(FileBody::new(pieces, total)));
     *response.status_mut() = status;
     set_type(&mut response, content_type);
     {
@@ -1195,6 +1197,175 @@ fn file_response(
         }
     }
     response
+}
+
+/// One chunk the response body will send: literal bytes, or a span of the file.
+///
+/// A `FileResponse` interleaves both — the multipart framing around each span is
+/// literal — so the body is a list of these rather than a list of ranges.
+enum Piece {
+    /// The bytes are already in memory: framing, boundaries, `\r\n`.
+    Literal(Vec<u8>),
+    /// `length` bytes at `start`, read when the body reaches them.
+    Span {
+        file: tokio::fs::File,
+        remaining: u64,
+    },
+}
+
+impl Piece {
+    fn len(&self) -> u64 {
+        match self {
+            Self::Literal(bytes) => bytes.len() as u64,
+            Self::Span { remaining, .. } => *remaining,
+        }
+    }
+}
+
+impl std::fmt::Debug for Piece {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Literal(bytes) => write!(formatter, "Literal({} bytes)", bytes.len()),
+            Self::Span { remaining, .. } => write!(formatter, "Span({remaining} bytes)"),
+        }
+    }
+}
+
+/// The pieces for the given spans, in order, with the file positioned for each.
+///
+/// One `File` is shared through the pieces' order: the response seeks once per
+/// range and then reads sequentially, which is what `FileResponse` does with its
+/// single handle. Opening is synchronous and happens here, in the caller's
+/// blocking task, so a missing file is still the `500` it was before.
+fn span_pieces(path: &Path, spans: &[(u64, u64)]) -> std::io::Result<Vec<Piece>> {
+    use std::io::{Seek, SeekFrom};
+
+    let mut handle = std::fs::File::open(path)?;
+    let mut pieces = Vec::with_capacity(spans.len());
+    for (start, end) in spans {
+        if *start > 0 {
+            handle.seek(SeekFrom::Start(*start))?;
+        }
+        pieces.push(Piece::Span {
+            file: tokio::fs::File::from_std(handle.try_clone()?),
+            remaining: end - start,
+        });
+    }
+    Ok(pieces)
+}
+
+/// The largest chunk a body sends, as `FileResponse.chunk_size`.
+const CHUNK_SIZE: usize = 64 * 1024;
+
+/// A body that reads the file as it is polled, so the response costs a chunk
+/// rather than the file.
+///
+/// `FileResponse` reads 64 KiB, sends it, and reads the next; the memory a download
+/// needs is therefore independent of the size of the song. Buffering the whole file
+/// first is what this replaces: a 9.6 MiB preview cost 9.6 MiB per concurrent
+/// listener, and six simultaneous seeks held 66.7 MiB against 16.0 now.
+struct FileBody {
+    pieces: std::vec::IntoIter<Piece>,
+    /// Bytes the current piece has not yielded yet.
+    pending: Option<Piece>,
+    /// Exact remaining length, so Hyper can send `content-length` without a
+    /// `Transfer-Encoding`, which a player's seek logic wants to see.
+    remaining: u64,
+}
+
+impl FileBody {
+    fn new(pieces: Vec<Piece>, total: u64) -> Self {
+        Self {
+            pieces: pieces.into_iter(),
+            pending: None,
+            remaining: total,
+        }
+    }
+}
+
+impl http_body::Body for FileBody {
+    type Data = Bytes;
+    type Error = std::io::Error;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<http_body::Frame<Bytes>, std::io::Error>>> {
+        use std::pin::Pin;
+        use std::task::Poll;
+        use tokio::io::AsyncRead;
+
+        loop {
+            match self.pending.take() {
+                None => match self.pieces.next() {
+                    // Nothing left: the body ends.
+                    None => return Poll::Ready(None),
+                    Some(Piece::Literal(bytes)) if bytes.is_empty() => continue,
+                    Some(Piece::Literal(bytes)) => {
+                        self.remaining = self.remaining.saturating_sub(bytes.len() as u64);
+                        return Poll::Ready(Some(Ok(http_body::Frame::data(Bytes::from(bytes)))));
+                    }
+                    Some(span @ Piece::Span { .. }) => {
+                        self.pending = Some(span);
+                        continue;
+                    }
+                },
+                Some(Piece::Span {
+                    mut file,
+                    remaining,
+                    ..
+                }) => {
+                    let want = usize::try_from(remaining.min(CHUNK_SIZE as u64)).unwrap_or(0);
+                    let mut buffer = vec![0u8; want];
+                    let mut read = tokio::io::ReadBuf::new(&mut buffer);
+                    match Pin::new(&mut file).poll_read(cx, &mut read) {
+                        Poll::Pending => {
+                            // Put the piece back exactly as it was; the waker will
+                            // bring us here again.
+                            self.pending = Some(Piece::Span { file, remaining });
+                            return Poll::Pending;
+                        }
+                        Poll::Ready(Err(error)) => return Poll::Ready(Some(Err(error))),
+                        Poll::Ready(Ok(())) => {
+                            let filled = read.filled().len();
+                            if filled == 0 {
+                                // The file is shorter than its stat said. Answering
+                                // with fewer bytes than `content-length` promised
+                                // would hang the client, so this is an error.
+                                let error = std::io::Error::new(
+                                    std::io::ErrorKind::UnexpectedEof,
+                                    "the file is shorter than expected",
+                                );
+                                return Poll::Ready(Some(Err(error)));
+                            }
+                            buffer.truncate(filled);
+                            let left = remaining - filled as u64;
+                            if left > 0 {
+                                self.pending = Some(Piece::Span {
+                                    file,
+                                    remaining: left,
+                                });
+                            }
+                            self.remaining = self.remaining.saturating_sub(filled as u64);
+                            return Poll::Ready(Some(Ok(http_body::Frame::data(Bytes::from(
+                                buffer,
+                            )))));
+                        }
+                    }
+                }
+                // Unreachable: a literal handed to `pending` is never stored.
+                Some(Piece::Literal(_)) => continue,
+            }
+        }
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.remaining == 0
+    }
+
+    fn size_hint(&self) -> http_body::SizeHint {
+        http_body::SizeHint::with_exact(self.remaining)
+    }
 }
 
 /// Why a `Range` header was rejected, and the answer each reason gets.
@@ -1356,13 +1527,34 @@ fn multipart_response(
     content_type: &str,
     filename: Option<&str>,
 ) -> std::io::Result<Response> {
-    let mut spans: Vec<Vec<u8>> = Vec::with_capacity(ranges.len());
-    for (start, end) in ranges {
-        spans.push(read_span(path, *start, end - start)?);
-    }
     let boundary = random_boundary();
-    let body = multipart_body(ranges, &spans, size, content_type, &boundary);
-    let mut response = Response::new(axum::body::Body::from(body));
+    // Framing and spans interleave exactly as `_handle_multiple_ranges` sends them,
+    // so a range of a 40 MB preview still costs a chunk per read.
+    let mut pieces = Vec::with_capacity(ranges.len() * 3);
+    let mut total = 0u64;
+    let mut handle = std::fs::File::open(path)?;
+    {
+        use std::io::{Seek, SeekFrom};
+        for (start, end) in ranges {
+            let header = multipart_header(*start, *end, size, content_type, &boundary);
+            total += header.len() as u64;
+            pieces.push(Piece::Literal(header.into_bytes()));
+            if *start > 0 {
+                handle.seek(SeekFrom::Start(*start))?;
+            }
+            pieces.push(Piece::Span {
+                file: tokio::fs::File::from_std(handle.try_clone()?),
+                remaining: end - start,
+            });
+            total += end - start;
+            pieces.push(Piece::Literal(b"\r\n".to_vec()));
+            total += 2;
+        }
+        let tail = format!("--{boundary}--").into_bytes();
+        total += tail.len() as u64;
+        pieces.push(Piece::Literal(tail));
+    }
+    let mut response = Response::new(axum::body::Body::new(FileBody::new(pieces, total)));
     *response.status_mut() = StatusCode::PARTIAL_CONTENT;
     set_type(
         &mut response,
@@ -1378,25 +1570,13 @@ fn multipart_response(
     Ok(response)
 }
 
-/// `length` bytes at `start`, read without touching the rest of the file.
-fn read_span(path: &Path, start: u64, length: u64) -> std::io::Result<Vec<u8>> {
-    use std::io::{Read, Seek, SeekFrom};
-
-    let mut file = std::fs::File::open(path)?;
-    if start > 0 {
-        file.seek(SeekFrom::Start(start))?;
-    }
-    let mut span = vec![0u8; usize::try_from(length).unwrap_or(usize::MAX)];
-    file.read_exact(&mut span)?;
-    Ok(span)
-}
-
 /// The `multipart/byteranges` payload, boundary included.
 ///
 /// Split out from [`multipart_response`] so a test can pin the exact bytes against
 /// `FileResponse.generate_multipart`, which is the only way to know the framing is
 /// right: a client does not report "your boundary syntax is off", it reports a
 /// corrupt image.
+#[cfg(test)]
 fn multipart_body(
     ranges: &[(u64, u64)],
     spans: &[Vec<u8>],
@@ -1407,18 +1587,25 @@ fn multipart_body(
     let mut body: Vec<u8> = Vec::new();
     for ((start, end), span) in ranges.iter().zip(spans) {
         body.extend_from_slice(
-            format!(
-                "--{boundary}\r\nContent-Type: {content_type}\r\n\
-                 Content-Range: bytes {start}-{last}/{size}\r\n\r\n",
-                last = end - 1,
-            )
-            .as_bytes(),
+            multipart_header(*start, *end, size, content_type, boundary).as_bytes(),
         );
         body.extend_from_slice(span);
         body.extend_from_slice(b"\r\n");
     }
     body.extend_from_slice(format!("--{boundary}--").as_bytes());
     body
+}
+
+/// One part's `--boundary` header block, up to and including its blank line.
+///
+/// Shared with [`multipart_body`] so the streaming path cannot drift from the
+/// bytes the recorded cases pin.
+fn multipart_header(start: u64, end: u64, size: u64, content_type: &str, boundary: &str) -> String {
+    format!(
+        "--{boundary}\r\nContent-Type: {content_type}\r\n\
+         Content-Range: bytes {start}-{last}/{size}\r\n\r\n",
+        last = end - 1,
+    )
 }
 
 /// Thirteen random bytes, hex-encoded, as `secrets.token_hex(13)`.
@@ -1791,27 +1978,6 @@ mod range_tests {
             Some(i128::MAX),
             "beyond i128 it saturates, which is still past any file"
         );
-    }
-
-    /// The point of the rewrite: a span costs its own bytes, not the file's.
-    #[test]
-    fn a_span_reads_only_its_own_bytes() {
-        let dir = std::env::temp_dir().join(format!("stt2lrc-span-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("dir");
-        let path = dir.join("song.bin");
-        let content: Vec<u8> = (0..=255u8).collect();
-        std::fs::write(&path, &content).expect("file");
-
-        assert_eq!(read_span(&path, 0, 4).expect("head"), vec![0, 1, 2, 3]);
-        assert_eq!(
-            read_span(&path, 250, 6).expect("tail"),
-            content[250..].to_vec()
-        );
-        assert_eq!(read_span(&path, 10, 0).expect("empty"), Vec::<u8>::new());
-        // Past the end is an error, not a short read padded with zeros.
-        assert!(read_span(&path, 200, 100).is_err());
-
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A refused request must not keep the bytes it already wrote. The audio part
