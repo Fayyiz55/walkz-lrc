@@ -2192,3 +2192,45 @@ Python needed no change: this is a Rust-only gap.
   dependency for it, and the measured cost here is the *range* path, which the
   span read fixes without one. The whole-file `200` still buffers; that is item
   2.2 of the port brief, not this fix.
+
+## ADR-048. A second scrap before any real line no longer overwrites the first
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`_normalise` glues a too-short group ("scrap") onto the previous line. Before any
+real line exists there is nothing to glue to, so the scrap is parked in `carry` and
+prepended to the next group that qualifies. The condition guarding the glue was
+`!result.is_empty() || !carry.is_empty()` — "there is somewhere to put it" — but the
+body only knew one of those places: `if let Some(last) = result.last_mut()`. A second
+scrap arriving while `carry` held the first therefore fell straight out of the loop
+and its words vanished.
+
+The bug is in the Python reference and was copied faithfully into `port.rs`, so this
+is one of the cases the brief says must land in both. Nineteen of the 323 recorded
+`lines-rs` cases lose words inside `_normalise` (mostly whitespace and control-char
+fuzz); exactly one of them, the `1000000.0`/`-1.0` case, lost *every* word and
+expected `[]`.
+
+### Decision
+
+The glue keeps both destinations: `result.last_mut()` when a line exists, `carry`
+when it does not. One branch, no new behaviour beyond preserving the words, and the
+scrap still joins the next real line exactly as a single scrap did.
+
+The one recorded case that encoded the lossy answer was re-recorded by editing only
+its `ok` field; re-running `rust-anything record` was rejected because it also
+regenerates the fuzz corpus (416 cases instead of 323) and would bury this fix in
+noise.
+
+### Rejected options
+
+- *Dropping the second scrap deliberately.* One word of a lyric is not noise, and
+  the reader would see a line that skips a syllable with no indication why.
+- *Merging `carry` into `result` as an empty-timed line before continuing.* That
+  invents a line whose start nothing knows; prepending it to the next real line is
+  what `carry` already existed to do.
+- *Re-recording the whole corpus.* See above: a hundred unrelated case changes hide
+  the one that matters.

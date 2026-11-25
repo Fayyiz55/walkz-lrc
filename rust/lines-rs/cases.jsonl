@@ -8,7 +8,7 @@
 {"fn": "build_lines", "args": [[]], "kwargs": {"lead_in": -1}, "ok": []}
 {"fn": "build_lines", "args": [[]], "kwargs": {"lead_in": 2147483648.0}, "ok": []}
 {"fn": "build_lines", "args": [[]], "kwargs": {"lead_in": 0.0}, "ok": []}
-{"fn": "build_lines", "args": [[{"$object": "Word", "attrs": {"text": "", "start": 1000000.0, "end": 2.0}}, {"$object": "Word", "attrs": {"text": "./x/**/*.json", "start": 10.0, "end": -1.0}}]], "kwargs": {"lead_in": 42.0}, "ok": []}
+{"fn": "build_lines", "args": [[{"$object": "Word", "attrs": {"text": "", "start": 1000000.0, "end": 2.0}}, {"$object": "Word", "attrs": {"text": "./x/**/*.json", "start": 10.0, "end": -1.0}}]], "kwargs": {"lead_in": 42.0}, "ok": [{"$repr": "Segment"}]}
 {"fn": "build_lines", "args": [[]], "kwargs": {"lead_in": {"$num": "Infinity"}}, "ok": []}
 {"fn": "build_lines", "args": [[{"$object": "Word", "attrs": {"text": "ΣΊΣΥΦΟΣa😀b😀c", "start": 3.0, "end": 100.0}}, {"$object": "Word", "attrs": {"text": ":", "start": 10.0, "end": 1.0}}]], "kwargs": {}, "ok": [{"$repr": "Segment"}]}
 {"fn": "build_lines", "args": [[{"$object": "Word", "attrs": {"text": "  padded  ", "start": 10.0, "end": 10.0}}]], "kwargs": {"lead_in": {"$num": "-Infinity"}}, "ok": [{"$repr": "Segment"}]}

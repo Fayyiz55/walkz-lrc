@@ -155,8 +155,12 @@ fn normalise<W: Word>(words: &[W], groups: Vec<Vec<usize>>) -> Result<Vec<Vec<us
     let mut carry: Vec<usize> = Vec::new();
     for group in groups {
         if duration(words, &group)? < MIN_SECONDS && (!result.is_empty() || !carry.is_empty()) {
-            if let Some(last) = result.last_mut() {
-                last.extend_from_slice(&group);
+            // A scrap joins whatever is already waiting for it. Without the `carry`
+            // fallback, a second scrap arriving before any real line overwrote the
+            // first and lost its words.
+            match result.last_mut() {
+                Some(last) => last.extend_from_slice(&group),
+                None => carry.extend_from_slice(&group),
             }
             continue;
         }
@@ -548,6 +552,18 @@ mod tests {
             Fixed::new("わかってよ", 1.5, 2.5),
         ];
         assert_eq!(lines(&words)[0].0, "待ってわかってよ");
+    }
+
+    #[test]
+    fn a_second_scrap_before_any_line_keeps_the_first_scrap() {
+        // `carry` holds a scrap while there is no line to glue it to. A second scrap
+        // arriving then used to overwrite the carry and lose its words.
+        let words = [
+            Fixed::new("a", 0.0, 0.1),
+            Fixed::new("b", 0.2, 0.3),
+            Fixed::new("real words here", 1.0, 3.0),
+        ];
+        assert_eq!(lines(&words)[0].0, "a b real words here");
     }
 
     #[test]
