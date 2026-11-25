@@ -159,7 +159,10 @@ impl Registry {
             .iter()
             .filter(|row| !row.text.trim().is_empty())
             .map(|row| {
-                Line::new(row.time.max(0.0), row.text.trim().to_string()).with_loose(row.loose)
+                // One row is one lyric line: a newline would become a second,
+                // untimed line in the `.lrc` and misplace every later timestamp.
+                let text = row.text.trim().replace('\n', " ");
+                Line::new(row.time.max(0.0), text).with_loose(row.loose)
             })
             .collect();
         // Python's `sorted` is stable, and `f64` orders like this for the values that
@@ -324,6 +327,17 @@ mod tests {
         let loose = &dict["rows"][1]["loose"];
         assert_eq!(loose, &serde_json::Value::Bool(true));
         assert!(dict["rows"][0].get("loose").is_none());
+    }
+
+    /// A newline in a row would become a second, untimed line in the export.
+    #[test]
+    fn an_edit_collapses_a_newline_into_one_timed_line() {
+        let registry = Registry::new();
+        let id = finished(&registry);
+        let rows = vec![Line::new(1.0, "line1\nline2".to_string())];
+        let updated = registry.set_rows(&id, &rows).expect("rows accepted");
+        assert_eq!(updated.output, "[00:01.00]line1 line2");
+        assert!(!updated.rows[0].text.contains('\n'));
     }
 
     /// Every row blank is an error, not an empty export.
