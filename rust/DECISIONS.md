@@ -2373,3 +2373,52 @@ Both are pinned by a test, and the sidecar one was checked to fail on the old li
   reader already holds, which is the arrangement ADR-039 warns about.
 - *`catch_unwind` around the whole worker thread body.* Then one panic loses every
   job queued behind it and the loop still dies; the unit to fail is the job.
+
+## ADR-052. The wire properties are tested over a socket the test serves itself
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+The recorded HTTP cases are `rust-anything` replays: one request in, one reply compared
+for status, headers and body. They certify that the router answers `206` with a
+`Content-Range` and that `DELETE` answers `204`, but not that a client sees those
+things. Everything between the handler and the socket — Hyper's framing,
+`Content-Length` versus a terminated body, whether a `416` really carries no body —
+is invisible to a comparison of a captured reply.
+
+Phase 2 asks for real `200`/`206`/`413`/`204` cases, and the harness cannot grow them:
+its cases cannot reference an id created by an earlier case, so there is no way to
+record "upload, then ask for a range of the download" as one replayable sequence.
+
+### Decision
+
+`rust/app/src/units/mod.rs` gains a `wire_tests` module. It binds a loopback
+`TcpListener` on port 0, serves the real `units::router()` on it from a two-thread
+Tokio runtime in a test-owned thread, and speaks HTTP/1.1 with `std::net::TcpStream`.
+Nothing is a subprocess and no port is fixed, so the tests run in parallel and on any
+machine.
+
+Five properties are pinned: a plain download is a `200` with the whole body, a
+`Content-Length` and `accept-ranges: bytes`; a `Range` gives exactly that span with
+`206 bytes 0-3/20`; a range past the end is a `416` with `content-range: bytes */11`
+and an empty body; `DELETE` is a `204` with no body and the job is a `404` afterwards;
+and an oversized part is a `413` whose JSON detail names the file, even though the
+client was still sending when the answer was cut.
+
+Replies are read with `read_to_end` rather than a half-close: every request asks for
+`Connection: close`, so the server ends the stream, and a `shutdown(Write)` sent
+immediately races Hyper's parse of the request — which is exactly how the first
+version of these tests failed.
+
+### Rejected options
+
+- *Recording them as `rust-anything` cases after all.* The mismatch is structural: a
+  range needs the id an upload returns, and the harness has no cross-case substitution.
+- *Starting the release binary as a subprocess.* It needs a fixed port, a work
+  directory and a sidecar probe at start-up, and it makes the test a smoke test of the
+  binary rather than of the route.
+- *`Router::oneshot` in-process.* That is what the existing handler tests already do.
+  It builds the request and calls the service directly, so it never exercises Hyper
+  and cannot see a framing bug at all.

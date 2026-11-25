@@ -409,3 +409,284 @@ pub fn content_type(headers: &HeaderMap) -> Option<&str> {
 pub fn body_text(bytes: &Bytes) -> Option<String> {
     std::str::from_utf8(bytes).ok().map(str::to_string)
 }
+
+/// Real HTTP over a real socket, for the framing no `Router::oneshot` can show.
+///
+/// The recorded cases compare bodies and statuses one at a time and say nothing
+/// about chunking, `Content-Length` versus a terminated body, or what a client sees
+/// when it asks for a range of a file it has not finished downloading. Those are
+/// properties of the wire, so these tests bind a loopback socket, serve the real
+/// router on it, and speak to it with `std::net::TcpStream` — no subprocess, no
+/// fixed port, and the same code path `main` runs.
+#[cfg(test)]
+mod wire_tests {
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use jobs_rs::{Job, Mode};
+    use lrc_rs::port::Line;
+
+    use super::App;
+
+    /// A server on a free loopback port, torn down when the guard drops.
+    struct Served {
+        pub app: App,
+        pub port: u16,
+        shutdown: Option<tokio::sync::oneshot::Sender<()>>,
+        done: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Served {
+        fn new(name: &str) -> Self {
+            Self::with_cap(name, 80_000_000)
+        }
+
+        /// A server whose upload cap is small enough for a test body to trip it.
+        fn with_cap(name: &str, max_upload: u64) -> Self {
+            let dir: PathBuf = std::env::temp_dir().join(format!(
+                "stt2lrc-wire-{name}-{}",
+                std::process::id() as u64
+                    + std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|elapsed| elapsed.subsec_nanos() as u64)
+                        .unwrap_or(0)
+            ));
+            std::fs::create_dir_all(dir.join("uploads")).expect("uploads");
+            std::fs::create_dir_all(dir.join("exports")).expect("exports");
+            let app = App {
+                workdir: dir,
+                registry: Arc::new(jobs_rs::registry::Registry::new()),
+                max_upload,
+                port: 0,
+            };
+            let (ready_tx, ready_rx) = std::sync::mpsc::channel::<u16>();
+            let (shutdown, stopping) = tokio::sync::oneshot::channel::<()>();
+            let state = app.clone();
+            let worker = std::thread::spawn(move || {
+                let runtime = tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(2)
+                    .enable_all()
+                    .build()
+                    .expect("a runtime");
+                runtime.block_on(async move {
+                    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+                        .await
+                        .expect("a loopback listener");
+                    let port = listener.local_addr().expect("an address").port();
+                    ready_tx.send(port).expect("the test is listening");
+                    axum::serve(listener, super::router().with_state(state))
+                        .with_graceful_shutdown(async {
+                            let _ = stopping.await;
+                        })
+                        .await
+                        .expect("serving");
+                });
+            });
+            let port = ready_rx.recv().expect("the port");
+            Self {
+                app,
+                port,
+                shutdown: Some(shutdown),
+                done: Some(worker),
+            }
+        }
+
+        /// Send raw request bytes and read the whole reply.
+        fn ask(&self, request: &[u8]) -> (u16, Vec<(String, String)>, Vec<u8>) {
+            let mut stream = TcpStream::connect(("127.0.0.1", self.port))
+                .expect("connecting to the test server");
+            stream.write_all(request).expect("writing the request");
+            // Every request here asks for `Connection: close`, so the server ends the
+            // stream after the reply and `read_to_end` returns without a half-close.
+            // A half-close sent immediately would race hyper's parse of the request.
+            let mut raw = Vec::new();
+            stream.read_to_end(&mut raw).expect("reading the reply");
+            assert!(
+                !raw.is_empty(),
+                "the server sent nothing back (port {})",
+                self.port
+            );
+            parse_response(&raw)
+        }
+
+        /// `job.stage = done` with a known output, so the file routes have bytes.
+        fn finished_job(&self, output: &str) -> String {
+            let mut job = Job::new(Mode::Transcribe);
+            job.stage = jobs_rs::Stage::Done;
+            job.rows = vec![Line::new(1.0, "a".to_string())];
+            job.output = output.to_string();
+            let id = job.id.clone();
+            self.app.registry.submit(job);
+            id
+        }
+    }
+
+    impl Drop for Served {
+        fn drop(&mut self) {
+            if let Some(shutdown) = self.shutdown.take() {
+                let _ = shutdown.send(());
+            }
+            if let Some(done) = self.done.take() {
+                let _ = done.join();
+            }
+            let _ = std::fs::remove_dir_all(&self.app.workdir);
+        }
+    }
+
+    /// A reply as status, headers and body. The tests here always ask for a
+    /// `Connection: close` reply, so a body runs to the end of the stream.
+    fn parse_response(raw: &[u8]) -> (u16, Vec<(String, String)>, Vec<u8>) {
+        let split = raw
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .expect("a header terminator");
+        let head = std::str::from_utf8(&raw[..split]).expect("an ASCII head");
+        let mut lines = head.split("\r\n");
+        let status: u16 = lines
+            .next()
+            .and_then(|line| line.split(' ').nth(1))
+            .and_then(|code| code.parse().ok())
+            .expect("a status");
+        let headers: Vec<(String, String)> = lines
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_string()))
+            .collect();
+        (status, headers, raw[split + 4..].to_vec())
+    }
+
+    /// The player asks for a byte range and must get exactly those bytes with a
+    /// `206` — not a `200` with the file, which is what "supports ranges" looks
+    /// like when only the header says so.
+    #[test]
+    fn a_range_request_gets_exactly_that_span_over_the_wire() {
+        let served = Served::new("range");
+        let loud = "[00:01.00]abcdefghij";
+        let id = served.finished_job(loud);
+        let request = format!(
+            "GET /api/jobs/{id}/download HTTP/1.1\r\nHost: t\r\n\
+             Range: bytes=0-3\r\nConnection: close\r\n\r\n"
+        );
+        let (status, headers, body) = served.ask(request.as_bytes());
+
+        assert_eq!(status, 206);
+        assert_eq!(
+            headers
+                .iter()
+                .find(|(name, _)| name == "content-range")
+                .map(|(_, value)| value.as_str()),
+            Some("bytes 0-3/20")
+        );
+        assert_eq!(body, b"[00:");
+    }
+
+    /// No `Range` means the whole file with a `Content-Length` a player can rely on,
+    /// and `accept-ranges` so it knows asking for a span is allowed at all.
+    #[test]
+    fn a_plain_download_is_a_200_with_the_whole_file() {
+        let served = Served::new("200");
+        let id = served.finished_job("[00:01.00]abc");
+        let request =
+            format!("GET /api/jobs/{id}/download HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+        let (status, headers, body) = served.ask(request.as_bytes());
+
+        assert_eq!(status, 200);
+        assert_eq!(body, b"[00:01.00]abc");
+        let header = |wanted: &str| {
+            headers
+                .iter()
+                .find(|(name, _)| name == wanted)
+                .map(|(_, value)| value.clone())
+        };
+        assert_eq!(header("content-length").as_deref(), Some("13"));
+        assert_eq!(header("accept-ranges").as_deref(), Some("bytes"));
+        assert_eq!(
+            header("content-type").as_deref(),
+            Some("text/plain; charset=utf-8")
+        );
+    }
+
+    /// A `Range` past the end is a `416` whose `Content-Range` tells the player how
+    /// long the file really is. No body: Starlette sends none, and a client reading
+    /// `bytes */0` from a JSON detail would have to special-case it.
+    #[test]
+    fn a_range_past_the_end_is_a_416_with_no_body() {
+        let served = Served::new("416");
+        let id = served.finished_job("[00:01.00]a");
+        let (status, headers, body) = served.ask(
+            format!(
+                "GET /api/jobs/{id}/download HTTP/1.1\r\nHost: t\r\n\
+                 Range: bytes=999-\r\nConnection: close\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+
+        assert_eq!(status, 416);
+        assert_eq!(
+            headers
+                .iter()
+                .find(|(name, _)| name == "content-range")
+                .map(|(_, value)| value.as_str()),
+            Some("bytes */11")
+        );
+        assert!(body.is_empty(), "a 416 has no body: {body:?}");
+    }
+
+    /// `DELETE` is the one route whose answer is expressed entirely by its status:
+    /// a `204` with no body, then the same id is a `404`.
+    #[test]
+    fn delete_answers_204_then_the_job_is_gone() {
+        let served = Served::new("delete");
+        let id = served.finished_job("[00:01.00]a");
+        let (status, _, body) = served.ask(
+            format!("DELETE /api/jobs/{id} HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
+        );
+        assert_eq!(status, 204);
+        assert!(body.is_empty(), "204 carries no body: {body:?}");
+
+        let (status, _, _) = served.ask(
+            format!("GET /api/jobs/{id} HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n")
+                .as_bytes(),
+        );
+        assert_eq!(status, 404);
+    }
+
+    /// The 413 for an oversized part is framed by Hyper, not by the multipart
+    /// parser, so this is the one place the two meet: the client must see the
+    /// status and the JSON detail even though the body it was sending was cut off.
+    #[test]
+    fn an_oversized_upload_answers_413_over_the_wire() {
+        let served = Served::with_cap("413", 1000);
+        let boundary = "wiretest";
+        let mut body: Vec<u8> = Vec::new();
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; \
+                 filename=\"song.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(b"ID3");
+        body.extend_from_slice(&vec![b'x'; 4000]);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut request = format!(
+            "POST /api/jobs HTTP/1.1\r\nHost: t\r\n\
+             Content-Type: multipart/form-data; boundary={boundary}\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        )
+        .into_bytes();
+        request.extend_from_slice(&body);
+
+        let (status, _, reply) = served.ask(&request);
+
+        assert_eq!(status, 413);
+        let detail = String::from_utf8_lossy(&reply);
+        assert!(
+            detail.contains("song.mp3 is over 0 MB"),
+            "the file's name names the part: {detail}"
+        );
+    }
+}
