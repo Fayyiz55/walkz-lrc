@@ -2505,7 +2505,10 @@ the transcode is wrapped at the one call site in `answer`, so `api::audio` itsel
 and every recorded body it produces are unchanged. A join failure is the same `500`
 the rest of the module answers.
 
-Worst health RTT after: **18 ms**, down from 8684.
+Worst health RTT after: **18–97 ms** across repeated runs, on a shared machine with
+`TOKIO_WORKER_THREADS=1` and one 15-minute transcode, against a median of 0.5 ms.
+The single "18 ms" first recorded here was the fastest sample of that spread; the
+claim worth keeping is the order of magnitude — under 100 ms, where it was 8684.
 
 Python needed no change. FastAPI runs `def` endpoints on a threadpool, so `api.py`'s
 probe and transcode never held the event loop in the first place.
