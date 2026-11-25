@@ -25,6 +25,10 @@
 //! `accept-ranges` and `content-disposition` are reproduced, and no recorded case
 //! observes either of the omitted pair — every recorded `/audio` and `/download` is
 //! a 404.
+//!
+//! Omitting those two has one visible consequence: `If-Range` can only be matched
+//! against a validator the client already holds, and we never hand one out, so a
+//! request carrying `If-Range` gets the whole file rather than a range.
 
 #![forbid(unsafe_code)]
 
@@ -988,7 +992,7 @@ fn greater_than_equal(base: &[Loc], raw: &Value) -> Failure {
 // -- GET /api/jobs/{job_id}/audio --------------------------------------
 
 /// `GET .../audio`: a transcode the browser can play, or the original if it can.
-pub fn audio(app: &App, job_id: &str) -> Response {
+pub fn audio(app: &App, job_id: &str, request: &HeaderMap) -> Response {
     let Some(job) = app.registry.get(job_id) else {
         return detail(StatusCode::NOT_FOUND, "unknown job");
     };
@@ -1013,7 +1017,7 @@ pub fn audio(app: &App, job_id: &str) -> Response {
     } else {
         None
     };
-    file_response(&target, media, None)
+    file_response(&target, media, None, request)
 }
 
 // -- GET /api/jobs/{job_id}/lrc ----------------------------------------
@@ -1033,7 +1037,7 @@ pub fn lrc(app: &App, job_id: &str) -> Response {
 // -- GET /api/jobs/{job_id}/download -----------------------------------
 
 /// `GET .../download`: the `.lrc` file, named for the song.
-pub fn download(app: &App, job_id: &str) -> Response {
+pub fn download(app: &App, job_id: &str, request: &HeaderMap) -> Response {
     let Some(job) = app
         .registry
         .get(job_id)
@@ -1051,25 +1055,103 @@ pub fn download(app: &App, job_id: &str) -> Response {
         return internal_error();
     }
     let name = job.export_name();
-    file_response(&target, Some("text/plain; charset=utf-8"), Some(&name))
+    file_response(
+        &target,
+        Some("text/plain; charset=utf-8"),
+        Some(&name),
+        request,
+    )
 }
 
 /// A `FileResponse`: the bytes, plus the headers Starlette sets from a `stat`.
-fn file_response(path: &Path, media_type: Option<&str>, filename: Option<&str>) -> Response {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
+///
+/// A `Range` header is honoured the way Starlette honours it, because the player
+/// in the page seeks: an `<audio>` element that wants to jump into the song asks
+/// for a byte range, and answering `200` with the whole file would re-send every
+/// byte of the preview to move the needle.
+fn file_response(
+    path: &Path,
+    media_type: Option<&str>,
+    filename: Option<&str>,
+    request: &HeaderMap,
+) -> Response {
+    // `stat` before reading: the size is what decides a `416` or a bad header, and
+    // a player probes for the length of every file it opens. Reading first made a
+    // refused range cost the whole file.
+    let size = match std::fs::metadata(path) {
+        Ok(meta) => meta.len(),
         // `RuntimeError(f"File at path {path} does not exist.")` — unhandled, so a 500.
         Err(_) => return internal_error(),
     };
-    let mut response = Response::new(axum::body::Body::from(bytes));
     let content_type = match media_type {
         Some(value) => with_charset(value),
         None => guess_type(path).to_string(),
     };
+    // `If-Range` names a validator the client already has. Starlette compares it to
+    // the `last-modified`/`etag` it derives from the stat; this port sends neither
+    // (they cannot be stable in a recording), so there is nothing to match and the
+    // whole file is the only honest answer. A client cannot have acquired one of
+    // our validators, so this branch is unreachable in practice.
+    let ranges = match request.get(header::RANGE) {
+        Some(value) if request.get(header::IF_RANGE).is_none() => {
+            let value = value.to_str().unwrap_or_default();
+            match parse_range_header(value, size) {
+                Ok(ranges) => ranges,
+                Err(RangeFailure::Malformed(message)) => {
+                    return plain(StatusCode::BAD_REQUEST, message);
+                }
+                Err(RangeFailure::Unsatisfiable(size)) => {
+                    let mut response = plain(StatusCode::RANGE_NOT_SATISFIABLE, "");
+                    if let Ok(value) = HeaderValue::from_str(&format!("bytes */{size}")) {
+                        response.headers_mut().insert(header::CONTENT_RANGE, value);
+                    }
+                    return response;
+                }
+            }
+        }
+        _ => Vec::new(),
+    };
+
+    // Only the bytes asked for are read. `read_span` is one open+seek+read per
+    // range, which is what Starlette does, and it keeps a seek's cost proportional
+    // to the answer instead of to the file.
+    let (status, body, content_range) = match ranges.as_slice() {
+        // Nothing usable asked for: Starlette sends the file whole.
+        [] => (
+            StatusCode::OK,
+            match read_span(path, 0, size) {
+                Ok(body) => body,
+                Err(_) => return internal_error(),
+            },
+            None,
+        ),
+        [(start, end)] => (
+            StatusCode::PARTIAL_CONTENT,
+            match read_span(path, *start, *end - *start) {
+                Ok(body) => body,
+                Err(_) => return internal_error(),
+            },
+            Some(format!("bytes {start}-{}/{size}", end - 1)),
+        ),
+        many => {
+            return match multipart_response(path, many, size, &content_type, filename) {
+                Ok(response) => response,
+                Err(_) => internal_error(),
+            };
+        }
+    };
+
+    let mut response = Response::new(axum::body::Body::from(body));
+    *response.status_mut() = status;
     set_type(&mut response, content_type);
     {
         let headers = response.headers_mut();
         headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+        if let Some(range) = content_range
+            && let Ok(value) = HeaderValue::from_str(&range)
+        {
+            headers.insert(header::CONTENT_RANGE, value);
+        }
         if let Some(name) = filename
             && let Ok(value) = HeaderValue::from_str(&disposition(name))
         {
@@ -1077,6 +1159,251 @@ fn file_response(path: &Path, media_type: Option<&str>, filename: Option<&str>) 
         }
     }
     response
+}
+
+/// Why a `Range` header was rejected, and the answer each reason gets.
+#[derive(Debug, PartialEq)]
+enum RangeFailure {
+    /// 400: the header is not a byte range, or names a range that cannot exist.
+    Malformed(&'static str),
+    /// 416: well formed, but past the end of the file.
+    Unsatisfiable(u64),
+}
+
+/// `FileResponse._parse_range_header`, including its merge of overlapping ranges.
+///
+/// Signed all the way through because Python's `int` is: `bytes=5--9` parses to
+/// `(5, -8)` and is refused as "start must be less than end", not silently widened
+/// to the end of the file.
+fn parse_range_header(value: &str, size: u64) -> Result<Vec<(u64, u64)>, RangeFailure> {
+    let Some((units, ranges)) = value.split_once('=') else {
+        return Err(RangeFailure::Malformed("Malformed range header."));
+    };
+    if !units.trim().eq_ignore_ascii_case("bytes") {
+        return Err(RangeFailure::Malformed("Only support bytes range"));
+    }
+    // More than `max_ranges` parts: Starlette stops parsing and sends the file.
+    if ranges.matches(',').count() + 1 > 100 {
+        return Ok(Vec::new());
+    }
+    let mut parsed = parse_ranges(ranges, size as i128);
+    if parsed.is_empty() {
+        return Err(RangeFailure::Malformed(
+            "Range header: range must be requested",
+        ));
+    }
+    if parsed
+        .iter()
+        .any(|(start, _)| *start < 0 || *start >= size as i128)
+    {
+        return Err(RangeFailure::Unsatisfiable(size));
+    }
+    if parsed.iter().any(|(start, end)| start >= end) {
+        return Err(RangeFailure::Malformed(
+            "Range header: start must be less than end",
+        ));
+    }
+    if parsed.len() == 1 {
+        let (start, end) = parsed[0];
+        return Ok(vec![(start as u64, end as u64)]);
+    }
+    parsed.sort_unstable();
+    let mut merged: Vec<(i128, i128)> = vec![parsed[0]];
+    for (start, end) in &parsed[1..] {
+        let last = merged.last_mut().expect("one range to compare with");
+        if *start <= last.1 {
+            last.1 = last.1.max(*end);
+        } else {
+            merged.push((*start, *end));
+        }
+    }
+    Ok(merged
+        .into_iter()
+        .map(|(start, end)| (start as u64, end as u64))
+        .collect())
+}
+
+/// `FileResponse._parse_ranges`: half-open `(start, end)` pairs, unparseable parts
+/// dropped rather than refused.
+///
+/// Signed all the way through because Python's `int` is: `bytes=5--9` parses to
+/// `(5, -8)` and is later refused as "start must be less than end" rather than
+/// silently widened to the end of the file.
+fn parse_ranges(value: &str, size: i128) -> Vec<(i128, i128)> {
+    let mut ranges = Vec::new();
+    for part in value.split(',') {
+        let part = part.trim();
+        if part.is_empty() || part == "-" {
+            continue;
+        }
+        let Some((start_text, end_text)) = part.split_once('-') else {
+            continue;
+        };
+        let start_text = start_text.trim();
+        let end_text = end_text.trim();
+        let start = if start_text.is_empty() {
+            // `bytes=-500`: a suffix of that many bytes, clamped at the start.
+            let Some(suffix) = py_int(end_text) else {
+                continue;
+            };
+            size.saturating_sub(suffix).max(0)
+        } else {
+            let Some(value) = py_int(start_text) else {
+                continue;
+            };
+            value
+        };
+        // `start_str and end_str and int(end_str) < file_size` — the empty end and
+        // the at-or-past-the-end value both mean "to the end of the file". An end
+        // that is present but not an integer makes `int()` raise inside Starlette's
+        // `try`, so the whole part is dropped: `bytes=5-abc` is "no range requested",
+        // not "from 5 to the end of the file".
+        let end = if start_text.is_empty() || end_text.is_empty() {
+            size
+        } else {
+            let Some(last) = py_int(end_text) else {
+                continue;
+            };
+            if last < size { last + 1 } else { size }
+        };
+        ranges.push((start, end));
+    }
+    ranges
+}
+
+/// Python's `int(text)`, or `None` where it raises. Accepts surrounding whitespace,
+/// one leading sign, and single underscores between digits.
+fn py_int(text: &str) -> Option<i128> {
+    let text = text.trim();
+    let (negative, digits) = match text.as_bytes().first() {
+        Some(b'-') => (true, &text[1..]),
+        Some(b'+') => (false, &text[1..]),
+        _ => (false, text),
+    };
+    if digits.is_empty() {
+        return None;
+    }
+    let mut value: i128 = 0;
+    let mut previous_underscore = true;
+    for ch in digits.chars() {
+        if ch == '_' {
+            if previous_underscore {
+                return None;
+            }
+            previous_underscore = true;
+            continue;
+        }
+        // Python's `int` also takes other scripts' decimal digits; no HTTP client
+        // sends them, and refusing here only turns a header into a whole-file reply.
+        let digit = ch.to_digit(10).filter(|_| ch.is_ascii_digit())?;
+        // Python's `int` has no ceiling; saturating keeps the answer "past the end of
+        // the file" (416) rather than turning an enormous number into a 400.
+        value = value.saturating_mul(10).saturating_add(i128::from(digit));
+        previous_underscore = false;
+    }
+    if previous_underscore {
+        return None;
+    }
+    Some(if negative { -value } else { value })
+}
+
+/// `FileResponse._handle_multiple_ranges`: one `multipart/byteranges` body when the
+/// client asked for more than one disjoint span.
+///
+/// The boundary is random per response so it cannot appear in the payload; Starlette
+/// uses `token_hex(13)`, and thirteen bytes from `/dev/urandom` is the same thing
+/// without a dependency.
+fn multipart_response(
+    path: &Path,
+    ranges: &[(u64, u64)],
+    size: u64,
+    content_type: &str,
+    filename: Option<&str>,
+) -> std::io::Result<Response> {
+    let mut spans: Vec<Vec<u8>> = Vec::with_capacity(ranges.len());
+    for (start, end) in ranges {
+        spans.push(read_span(path, *start, end - start)?);
+    }
+    let boundary = random_boundary();
+    let body = multipart_body(ranges, &spans, size, content_type, &boundary);
+    let mut response = Response::new(axum::body::Body::from(body));
+    *response.status_mut() = StatusCode::PARTIAL_CONTENT;
+    set_type(
+        &mut response,
+        format!("multipart/byteranges; boundary={boundary}"),
+    );
+    let headers = response.headers_mut();
+    headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    if let Some(name) = filename
+        && let Ok(value) = HeaderValue::from_str(&disposition(name))
+    {
+        headers.insert(header::CONTENT_DISPOSITION, value);
+    }
+    Ok(response)
+}
+
+/// `length` bytes at `start`, read without touching the rest of the file.
+fn read_span(path: &Path, start: u64, length: u64) -> std::io::Result<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = std::fs::File::open(path)?;
+    if start > 0 {
+        file.seek(SeekFrom::Start(start))?;
+    }
+    let mut span = vec![0u8; usize::try_from(length).unwrap_or(usize::MAX)];
+    file.read_exact(&mut span)?;
+    Ok(span)
+}
+
+/// The `multipart/byteranges` payload, boundary included.
+///
+/// Split out from [`multipart_response`] so a test can pin the exact bytes against
+/// `FileResponse.generate_multipart`, which is the only way to know the framing is
+/// right: a client does not report "your boundary syntax is off", it reports a
+/// corrupt image.
+fn multipart_body(
+    ranges: &[(u64, u64)],
+    spans: &[Vec<u8>],
+    size: u64,
+    content_type: &str,
+    boundary: &str,
+) -> Vec<u8> {
+    let mut body: Vec<u8> = Vec::new();
+    for ((start, end), span) in ranges.iter().zip(spans) {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Type: {content_type}\r\n\
+                 Content-Range: bytes {start}-{last}/{size}\r\n\r\n",
+                last = end - 1,
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(span);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--").as_bytes());
+    body
+}
+
+/// Thirteen random bytes, hex-encoded, as `secrets.token_hex(13)`.
+///
+/// A boundary only has to be unlikely to occur in the bytes it separates; the clock
+/// is the fallback if `/dev/urandom` cannot be read, and a repeated boundary over a
+/// handful of `.lrc` ranges is harmless either way.
+fn random_boundary() -> String {
+    let mut raw = [0u8; 13];
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut raw))
+        .is_err()
+    {
+        // shortcut: the clock is not secret; a `.lrc` payload does not need a
+        // boundary that is, only one unlikely to occur in it.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_nanos());
+        raw.copy_from_slice(&nanos.to_le_bytes()[..13]);
+    }
+    raw.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// `content_disposition_type; filename=...`, with the RFC 5987 form when quoting
@@ -1308,5 +1635,362 @@ mod tests {
         );
         let response = update_rows(&app, &job_id, &headers, &body);
         assert_eq!(response.status(), StatusCode::OK);
+    }
+}
+
+#[cfg(test)]
+mod range_tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    /// The whole table, measured from Starlette's own `_parse_range_header` against a
+    /// 1024-byte file. These are values, not descriptions of values: the Rust parser
+    /// has to agree with the Python server case for case, because a browser asks for
+    /// ranges and a difference shows up as a stutter in the player rather than an
+    /// error anyone reads.
+    #[test]
+    fn the_range_parser_matches_starlette() {
+        let size = 1024;
+        let ok = |value: &str| parse_range_header(value, size).expect(value);
+        let malformed = |value: &str| match parse_range_header(value, size) {
+            Err(RangeFailure::Malformed(message)) => message,
+            other => panic!("{value} was {other:?}, not a 400"),
+        };
+
+        assert_eq!(ok("bytes=0-9"), vec![(0, 10)]);
+        assert_eq!(ok("bytes=1000-"), vec![(1000, 1024)]);
+        assert_eq!(ok("bytes=-10"), vec![(1014, 1024)]);
+        // A suffix longer than the file is the file.
+        assert_eq!(ok("bytes=-2000"), vec![(0, 1024)]);
+        assert_eq!(ok("bytes=0-0"), vec![(0, 1)]);
+        // An inclusive end past the file clamps to it.
+        assert_eq!(ok("bytes=0-9999"), vec![(0, 1024)]);
+        assert_eq!(ok("bytes=1023-1023"), vec![(1023, 1024)]);
+        // Overlapping and adjacent ranges are merged before the handler is chosen.
+        assert_eq!(ok("bytes=0-9,5-29"), vec![(0, 30)]);
+        assert_eq!(ok("bytes=0-9,0-9"), vec![(0, 10)]);
+        assert_eq!(ok("bytes=0-0,1-1,2-2"), vec![(0, 3)]);
+        // Disjoint ones stay separate, because they become a multipart body.
+        assert_eq!(ok("bytes=0-9,20-29"), vec![(0, 10), (20, 30)]);
+        assert_eq!(
+            ok("bytes=0-9,20-29,40-49"),
+            vec![(0, 10), (20, 30), (40, 50)]
+        );
+        // `int()` shapes: underscores between digits, explicit sign, surrounding space.
+        assert_eq!(ok("bytes=1_0-1_0"), vec![(10, 11)]);
+        assert_eq!(ok("bytes=+5-+9"), vec![(5, 10)]);
+        assert_eq!(ok("bytes= 5 - 9 "), vec![(5, 10)]);
+
+        // 416: well formed, but the start is at or past the end.
+        for value in ["bytes=2000-3000", "bytes=1024-", "bytes=-0"] {
+            assert!(
+                matches!(
+                    parse_range_header(value, size),
+                    Err(RangeFailure::Unsatisfiable(1024))
+                ),
+                "{value} should be 416"
+            );
+        }
+        // A start beyond even `i128` is still just past the end.
+        assert!(matches!(
+            parse_range_header("bytes=999999999999999999999-", size),
+            Err(RangeFailure::Unsatisfiable(1024))
+        ));
+
+        // 400, in Starlette's own words.
+        assert_eq!(
+            malformed("bytes=9-5"),
+            "Range header: start must be less than end"
+        );
+        // `int()` on a present end raises, so Starlette drops the whole part and is
+        // then left with no range: `bytes=5-abc` is not "from 5 to the end".
+        for value in ["bytes=5-abc", "bytes=5-1x", "bytes=abc-5"] {
+            assert_eq!(
+                malformed(value),
+                "Range header: range must be requested",
+                "{value}"
+            );
+        }
+        // A bad part beside a good one is dropped, leaving the good one.
+        assert_eq!(ok("bytes=5-abc,0-0"), vec![(0, 1)]);
+        // Python's `int` reads `-9` here, so the end becomes `-8`, not "to the end".
+        assert_eq!(
+            malformed("bytes=5--9"),
+            "Range header: start must be less than end"
+        );
+        assert_eq!(
+            malformed("bytes=0--1"),
+            "Range header: start must be less than end"
+        );
+        for value in ["bytes=abc", "bytes=", "bytes=-", "bytes=,,"] {
+            assert_eq!(
+                malformed(value),
+                "Range header: range must be requested",
+                "{value}"
+            );
+        }
+        assert_eq!(malformed("items=0-9"), "Only support bytes range");
+        assert_eq!(malformed("garbage"), "Malformed range header.");
+    }
+
+    /// `int()` shapes on their own, including the saturating case: Python keeps the
+    /// bignum and the caller turns it into a 416, which is what saturating gives.
+    #[test]
+    fn python_int_shapes_are_read_or_dropped() {
+        assert_eq!(py_int("10"), Some(10));
+        assert_eq!(py_int(" -10 "), Some(-10));
+        assert_eq!(py_int("+10"), Some(10));
+        assert_eq!(py_int("1_0"), Some(10));
+        assert_eq!(py_int("_10"), None);
+        assert_eq!(py_int("10_"), None);
+        assert_eq!(py_int(""), None);
+        assert_eq!(py_int("1.5"), None);
+        assert_eq!(
+            py_int("99999999999999999999999999"),
+            Some(99_999_999_999_999_999_999_999_999)
+        );
+        assert_eq!(
+            py_int(&"9".repeat(60)),
+            Some(i128::MAX),
+            "beyond i128 it saturates, which is still past any file"
+        );
+    }
+
+    /// The point of the rewrite: a span costs its own bytes, not the file's.
+    #[test]
+    fn a_span_reads_only_its_own_bytes() {
+        let dir = std::env::temp_dir().join(format!("stt2lrc-span-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("song.bin");
+        let content: Vec<u8> = (0..=255u8).collect();
+        std::fs::write(&path, &content).expect("file");
+
+        assert_eq!(read_span(&path, 0, 4).expect("head"), vec![0, 1, 2, 3]);
+        assert_eq!(
+            read_span(&path, 250, 6).expect("tail"),
+            content[250..].to_vec()
+        );
+        assert_eq!(read_span(&path, 10, 0).expect("empty"), Vec::<u8>::new());
+        // Past the end is an error, not a short read padded with zeros.
+        assert!(read_span(&path, 200, 100).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An empty file cannot satisfy any range, including a zero-length one — the
+    /// guard is `0 <= start < size`, and no `start` is less than zero bytes.
+    #[test]
+    fn an_empty_file_satisfies_no_range_at_all() {
+        for value in ["bytes=0-", "bytes=0-0", "bytes=-1", "bytes=0-9,20-29"] {
+            assert!(
+                matches!(
+                    parse_range_header(value, 0),
+                    Err(RangeFailure::Unsatisfiable(0))
+                ),
+                "{value}"
+            );
+        }
+    }
+
+    /// More than a hundred parts is not "many ranges": Starlette stops parsing and
+    /// sends the file whole.
+    #[test]
+    fn a_hundred_and_one_ranges_becomes_the_whole_file() {
+        let parts: Vec<String> = (0..101).map(|index| format!("{index}-{index}")).collect();
+        let header = format!("bytes={}", parts.join(","));
+        assert_eq!(parse_range_header(&header, 1024).unwrap(), Vec::new());
+    }
+
+    /// Through the real `download` handler: a `Range` on an export answers 206 with
+    /// the span asked for, and the whole file plus its headers without one.
+    #[tokio::test]
+    async fn a_download_honours_a_range() {
+        let workdir = std::env::temp_dir().join(format!(
+            "stt2lrc-range-{}",
+            std::process::id() as u64
+                + std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|elapsed| elapsed.subsec_nanos() as u64)
+                    .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(workdir.join("exports")).expect("workdir");
+        let registry = Arc::new(jobs_rs::registry::Registry::new());
+        let mut job = Job::new(Mode::Transcribe);
+        job.stage = jobs_rs::Stage::Done;
+        job.rows = vec![Line::new(1.0, "a".to_string())];
+        job.output = "[00:01.00]a".to_string();
+        let job_id = job.id.clone();
+        registry.submit(job);
+        let app = super::super::App {
+            workdir: workdir.clone(),
+            registry,
+            max_upload: 80_000_000,
+            port: 8000,
+        };
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=0-3"));
+        let response = download(&app, &job_id, &headers);
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes 0-3/11")
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        assert_eq!(&body[..], b"[00:", "four bytes: 0, 1, 2 and 3");
+
+        // A start past the end is 416 with the size, and an empty body.
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=99-"));
+        let response = download(&app, &job_id, &headers);
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes */11")
+        );
+
+        // No header at all is the whole file, as before.
+        let response = download(&app, &job_id, &HeaderMap::new());
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::ACCEPT_RANGES)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes")
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        assert_eq!(&body[..], b"[00:01.00]a");
+
+        let _ = std::fs::remove_dir_all(&workdir);
+    }
+
+    /// The two refusals keep Starlette's shapes: a 400 is plain text carrying the
+    /// reason, and a 416 is empty with `Content-Range: bytes */<size>` — the header a
+    /// player needs to learn how long the file actually is.
+    #[test]
+    fn a_refused_range_answers_like_starlette() {
+        let dir = std::env::temp_dir().join(format!("stt2lrc-range-refuse-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("song.mp3");
+        std::fs::write(&path, vec![0u8; 100]).expect("file");
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=9-5"));
+        let response = file_response(&path, None, None, &headers);
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok()),
+            Some("text/plain; charset=utf-8")
+        );
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=100-"));
+        let response = file_response(&path, None, None, &headers);
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes */100")
+        );
+
+        // `If-Range` naming a validator we do not send: the file, whole.
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=0-9"));
+        headers.insert(header::IF_RANGE, HeaderValue::from_static("\"abc\""));
+        let response = file_response(&path, None, None, &headers);
+        assert_eq!(response.status(), StatusCode::OK);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The multipart framing is byte-for-byte what
+    /// `FileResponse.generate_multipart` produces for the same ranges, boundary and
+    /// content type — measured from Starlette, not read off its source.
+    #[test]
+    fn a_multipart_body_is_starlettes_own_bytes() {
+        let bytes: Vec<u8> = (0..16).collect();
+        let mut spans: Vec<Vec<u8>> = Vec::new();
+        for (start, end) in [(0u64, 2u64), (8, 10)] {
+            spans.push(bytes[start as usize..end as usize].to_vec());
+        }
+        let boundary = "0123456789abcdef0123456789";
+        let body = multipart_body(&[(0, 2), (8, 10)], &spans, 16, "audio/mpeg", boundary);
+        let mut expected: Vec<u8> = Vec::new();
+        expected.extend_from_slice(
+            b"--0123456789abcdef0123456789\r\nContent-Type: audio/mpeg\r\n\
+              Content-Range: bytes 0-1/16\r\n\r\n",
+        );
+        expected.extend_from_slice(&bytes[0..2]);
+        expected.extend_from_slice(b"\r\n");
+        expected.extend_from_slice(
+            b"--0123456789abcdef0123456789\r\nContent-Type: audio/mpeg\r\n\
+              Content-Range: bytes 8-9/16\r\n\r\n",
+        );
+        expected.extend_from_slice(&bytes[8..10]);
+        expected.extend_from_slice(b"\r\n--0123456789abcdef0123456789--");
+        assert_eq!(body, expected);
+        // `generate_multipart`'s own `content_length` for this input.
+        assert_eq!(body.len(), 212);
+    }
+
+    /// The response's headers are Starlette's: the multipart content type replaces
+    /// the file's, `accept-ranges` stays, and the disposition still rides along.
+    #[test]
+    fn a_multipart_response_keeps_the_file_headers() {
+        let dir = std::env::temp_dir().join(format!("stt2lrc-mp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("a.lrc");
+        std::fs::write(&path, (0..16).collect::<Vec<u8>>()).expect("file");
+        let response =
+            multipart_response(&path, &[(0, 2), (8, 10)], 16, "audio/mpeg", Some("a.lrc"))
+                .expect("a response");
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .expect("a content type")
+            .to_str()
+            .expect("ascii")
+            .to_string();
+        let boundary = content_type
+            .strip_prefix("multipart/byteranges; boundary=")
+            .expect("a boundary");
+        assert_eq!(boundary.len(), 26, "thirteen hex bytes, as `token_hex(13)`");
+        assert!(
+            boundary.chars().all(|ch| ch.is_ascii_hexdigit()),
+            "{boundary}"
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::ACCEPT_RANGES)
+                .and_then(|value| value.to_str().ok()),
+            Some("bytes")
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CONTENT_DISPOSITION)
+                .and_then(|value| value.to_str().ok()),
+            Some("attachment; filename=\"a.lrc\"")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2119,3 +2119,76 @@ can drift.
 - *Making the refusal depend on whether `rows` is empty.* That is true for every
   stage before `done` today and would silently allow the bug back the first time
   the worker publishes rows early.
+
+## ADR-047. A `Range` on a file route is answered the way Starlette answers it
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`GET /api/jobs/{id}/audio` and `/download` replied `200` with the whole file
+whatever the request asked for, while advertising `accept-ranges: bytes` on every
+response. The page's player is an `<audio>` element: seeking into a song asks for
+a byte range, and getting the entire preview back means re-downloading every byte
+of it — 30 MB on a long song — to move the playhead. The header said the server
+could do something it could not.
+
+The Python server had no bug here: `FileResponse` implements ranges, including
+multi-range `multipart/byteranges`, `416` with `bytes */<size>`, and its own
+`400` bodies.
+
+### Decision
+
+`file_response` reproduces `FileResponse`'s range handling, measured against
+Starlette rather than read off its source: the parser is pinned as a table of
+inputs and answers taken from `FileResponse._parse_range_header`, and the
+multipart framing is compared byte for byte with `generate_multipart` for the
+same ranges, boundary and content type. Ten end-to-end cases — whole file,
+single range, open-ended, suffix, two disjoint ranges, past-the-end, backwards,
+wrong unit, unparseable, `If-Range` — were compared over TCP against a Starlette
+server serving the identical file, and agree on status, headers and body.
+
+Signed arithmetic all the way through, because Python's `int` is: `bytes=5--9`
+parses to `(5, -8)` and is refused as "start must be less than end" instead of
+being widened to the end of the file. A number too large for `i128` saturates,
+which is still past the end of any file, so it answers `416` as Python's bignum
+does.
+
+`If-Range` degrades to the whole file. Starlette matches it against the
+`last-modified` and `etag` it derives from a `stat`; this port deliberately sends
+neither (ADR-019: they cannot be stable across a re-record), so a client cannot
+hold one of our validators and there is nothing to match.
+
+Only the bytes a range names are read. `file_response` takes the size from a
+`stat` first — so a `416`, the commonest thing a player asks for while probing a
+file, costs no read at all — and then one `open`+`seek`+`read` per range, which is
+what `FileResponse` does. Reading the whole file and slicing it was correct and
+measurably wrong: six concurrent 1 KiB seeks on a 9.6 MiB file took peak RSS from
+16.0 to 66.7 MiB. It is 16.0 after.
+
+Python needed no change: this is a Rust-only gap.
+
+### Rejected
+
+- *Answering only single ranges and `416`, ignoring multipart.* Browsers do send
+  multi-range requests (a media element can ask for the header and the tail in
+  one go), and Starlette's answer is well defined. Half a `Range` implementation
+  is a source of "works in Firefox, corrupts in Safari" reports.
+- *`Accept-Ranges: none` instead of implementing ranges.* That is honest, but it
+  gives up seeking for a feature the reference server already has and the player
+  already uses.
+- *Sending `etag`/`last-modified` so `If-Range` can match.* Two headers the
+  recording cannot carry, added for a branch no client reaches: nothing has ever
+  handed a browser one of our validators.
+- *Reading the file per range with separate `seek`+`read` calls.* This was the
+  first draft of the range work and the review caught the cost: the whole file was
+  read to answer `bytes=0-1023`, and six concurrent seeks on a 9.6 MiB file took
+  peak RSS from 16.0 to 66.7 MiB. `FileResponse` seeks once per range and reads
+  only that span, in the order the multipart body needs; the eager read is what
+  actually differed.
+- *Streaming the whole-file reply through a `Body` implementation.* Correct, but a
+  second change: it needs a `Stream` over a `tokio::fs::File` and a declared
+  dependency for it, and the measured cost here is the *range* path, which the
+  span read fixes without one. The whole-file `200` still buffers; that is item
+  2.2 of the port brief, not this fix.

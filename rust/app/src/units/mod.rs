@@ -326,13 +326,25 @@ async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Respo
                 // song; off the reactor so the poll keeps answering meanwhile.
                 let app = app.clone();
                 let id = job_id.to_string();
-                match tokio::task::spawn_blocking(move || api::audio(&app, &id)).await {
+                let headers = parts.headers.clone();
+                match tokio::task::spawn_blocking(move || api::audio(&app, &id, &headers)).await {
                     Ok(response) => response,
                     Err(_) => api::internal_error(),
                 }
             }
             Handler::Lrc => api::lrc(&app, job_id),
-            Handler::Download => api::download(&app, job_id),
+            Handler::Download => {
+                // Writes the export and reads it back: file work, so off the reactor
+                // like `/audio` above.
+                let app = app.clone();
+                let id = job_id.to_string();
+                let headers = parts.headers.clone();
+                match tokio::task::spawn_blocking(move || api::download(&app, &id, &headers)).await
+                {
+                    Ok(response) => response,
+                    Err(_) => api::internal_error(),
+                }
+            }
         }
     };
     // Starlette drops the body of a HEAD response; the request reached a 405 only
