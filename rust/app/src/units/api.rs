@@ -1238,20 +1238,30 @@ impl std::fmt::Debug for Piece {
 /// single handle. Opening is synchronous and happens here, in the caller's
 /// blocking task, so a missing file is still the `500` it was before.
 fn span_pieces(path: &Path, spans: &[(u64, u64)]) -> std::io::Result<Vec<Piece>> {
-    use std::io::{Seek, SeekFrom};
-
-    let mut handle = std::fs::File::open(path)?;
     let mut pieces = Vec::with_capacity(spans.len());
     for (start, end) in spans {
-        if *start > 0 {
-            handle.seek(SeekFrom::Start(*start))?;
-        }
         pieces.push(Piece::Span {
-            file: tokio::fs::File::from_std(handle.try_clone()?),
+            file: open_at(path, *start)?,
             remaining: end - start,
         });
     }
     Ok(pieces)
+}
+
+/// A fresh handle positioned at `start`, as a `tokio` file.
+///
+/// Deliberately a new `open` per span rather than a `try_clone` of one handle:
+/// clones and duplicates share a single file offset, so two spans read in sequence
+/// would find the second starting wherever the first stopped. Each span needs its
+/// own cursor, and an `open` per range is what `FileResponse` does too.
+fn open_at(path: &Path, start: u64) -> std::io::Result<tokio::fs::File> {
+    use std::io::{Seek, SeekFrom};
+
+    let mut handle = std::fs::File::open(path)?;
+    if start > 0 {
+        handle.seek(SeekFrom::Start(start))?;
+    }
+    Ok(tokio::fs::File::from_std(handle))
 }
 
 /// The largest chunk a body sends, as `FileResponse.chunk_size`.
@@ -1532,28 +1542,21 @@ fn multipart_response(
     // so a range of a 40 MB preview still costs a chunk per read.
     let mut pieces = Vec::with_capacity(ranges.len() * 3);
     let mut total = 0u64;
-    let mut handle = std::fs::File::open(path)?;
-    {
-        use std::io::{Seek, SeekFrom};
-        for (start, end) in ranges {
-            let header = multipart_header(*start, *end, size, content_type, &boundary);
-            total += header.len() as u64;
-            pieces.push(Piece::Literal(header.into_bytes()));
-            if *start > 0 {
-                handle.seek(SeekFrom::Start(*start))?;
-            }
-            pieces.push(Piece::Span {
-                file: tokio::fs::File::from_std(handle.try_clone()?),
-                remaining: end - start,
-            });
-            total += end - start;
-            pieces.push(Piece::Literal(b"\r\n".to_vec()));
-            total += 2;
-        }
-        let tail = format!("--{boundary}--").into_bytes();
-        total += tail.len() as u64;
-        pieces.push(Piece::Literal(tail));
+    for (start, end) in ranges {
+        let header = multipart_header(*start, *end, size, content_type, &boundary);
+        total += header.len() as u64;
+        pieces.push(Piece::Literal(header.into_bytes()));
+        pieces.push(Piece::Span {
+            file: open_at(path, *start)?,
+            remaining: end - start,
+        });
+        total += end - start;
+        pieces.push(Piece::Literal(b"\r\n".to_vec()));
+        total += 2;
     }
+    let tail = format!("--{boundary}--").into_bytes();
+    total += tail.len() as u64;
+    pieces.push(Piece::Literal(tail));
     let mut response = Response::new(axum::body::Body::new(FileBody::new(pieces, total)));
     *response.status_mut() = StatusCode::PARTIAL_CONTENT;
     set_type(

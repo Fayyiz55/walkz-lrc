@@ -633,6 +633,55 @@ mod wire_tests {
         assert!(body.is_empty(), "a 416 has no body: {body:?}");
     }
 
+    /// Two disjoint ranges are one `multipart/byteranges` body, and each part must
+    /// carry the bytes of its own span. Cloning one file handle for both is the bug
+    /// this pins: a clone shares the file offset, so the second part would read
+    /// wherever the first stopped instead of at its own start.
+    #[test]
+    fn a_multi_range_download_carries_each_spans_own_bytes() {
+        let served = Served::new("multirange");
+        // 12 ASCII bytes: "0123456789ab" — positions are easy to check by eye.
+        let id = served.finished_job("0123456789ab");
+        let (status, headers, body) = served.ask(
+            format!(
+                "GET /api/jobs/{id}/download HTTP/1.1\r\nHost: t\r\n\
+                 Range: bytes=0-1,8-9\r\nConnection: close\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+
+        assert_eq!(status, 206);
+        let content_type = headers
+            .iter()
+            .find(|(name, _)| name == "content-type")
+            .map(|(_, value)| value.clone())
+            .expect("a content type");
+        let boundary = content_type
+            .strip_prefix("multipart/byteranges; boundary=")
+            .expect("multipart, not the file's own type");
+        let text = String::from_utf8(body).expect("ascii parts");
+        // The first part is bytes 0-1 and the second is 8-9; a shared offset makes
+        // the second one read nothing (or the wrong span).
+        let first = text
+            .split(&format!("--{boundary}\r\n"))
+            .nth(1)
+            .expect("a first part");
+        assert!(first.contains("Content-Range: bytes 0-1/12"), "{first}");
+        assert!(
+            first.contains("\r\n\r\n01\r\n"),
+            "the first span's bytes: {first:?}"
+        );
+        let second = text
+            .split(&format!("--{boundary}\r\n"))
+            .nth(2)
+            .expect("a second part");
+        assert!(second.contains("Content-Range: bytes 8-9/12"), "{second}");
+        assert!(
+            second.contains("\r\n\r\n89\r\n--"),
+            "the second span's bytes: {second:?}"
+        );
+    }
+
     /// `DELETE` is the one route whose answer is expressed entirely by its status:
     /// a `204` with no body, then the same id is a `404`.
     #[test]

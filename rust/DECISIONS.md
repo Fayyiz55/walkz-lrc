@@ -2561,3 +2561,49 @@ and its 400, because their bodies are JSON or nothing.
 - *Returning 413 for every route's oversized body.* The other routes take JSON, and
   the recorded cases pin their 400s; this fix is the form route's, where a user's
   file is involved.
+
+## ADR-056. Each range opens its own handle, because a clone shares the cursor
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+ADR-053 built the streaming body from pieces, one `Piece::Span` per range, and
+opened the spans with `File::try_clone` of a single handle. A clone shares the file
+offset with its original — `dup(2)` semantics — so the pieces did not hold
+independent cursors. For one range this is invisible. For two, the first span is
+read to its end, which advances the shared offset, and the second span then starts
+wherever the first stopped instead of at its own `start`.
+
+Measured on a 12-byte file and `Range: bytes=0-1,8-9`: the first part came back
+with bytes `89` (the second range's) and the second with nothing. A browser asking
+for two ranges of a preview would get a corrupt body and no error at all.
+
+No test caught it. The `multipart/byteranges` framing was pinned byte for byte, but
+against a synthetic `spans: &[Vec<u8>]` that had already been sliced correctly, and
+the wire tests all asked for a single range.
+
+### Decision
+
+`open_at` opens a fresh handle per span and seeks it, and `multipart_response` uses
+it too. This is not quite `FileResponse`'s method — Starlette holds one handle and
+seeks it before each span, which it can do because it reads the spans one at a time
+in one coroutine. Here every span is a piece that the body may poll in any order
+after the response is built, so each piece needs its own cursor. The cost is one
+descriptor per range, bounded by `max_ranges` (100) and released when the response
+drops.
+
+`a_multi_range_download_carries_each_spans_own_bytes` asks for `bytes=0-1,8-9` over
+the socket and asserts that each part carries its own bytes. It was checked against
+the shared-handle version, where the first part comes back `89` and the test fails.
+
+### Rejected options
+
+- *Keeping the clone and seeking before each read from inside the body.* `poll_frame`
+  would then need to seek on every chunk, and the seek is a blocking `lseek` inside a
+  body polled on the reactor.
+- *Reading each span in full when the pieces are built.* That is the buffering
+  ADR-053 removed; it would make a multi-range seek allocate the sum of the ranges.
+- *Relying on the byte-exact `multipart_body` test.* It proves the framing, not where
+  the bytes came from, which is exactly the gap this bug fell through.
