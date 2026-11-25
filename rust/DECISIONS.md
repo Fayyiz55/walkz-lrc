@@ -2277,3 +2277,52 @@ disagree with the Python function every `lrc-rs` case is recorded against.
   one long line.
 - *Collapsing in `compose`.* See above: `compose` is compared byte for byte against
   Python, and `\r\n` would be a second case to get right.
+
+## ADR-049. A refused upload takes its staged bytes with it, and a restart clears the exports
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`create_job` spends the request writing two files and then makes a series of
+decisions that can refuse it: the lyric suffix, the romaji-without-lyrics shape, and
+`ffprobe`. Each refusal was responsible for deleting the staging directory by hand,
+and the hand-written cleanups did not agree with each other. Measured against the
+built binary with `STT2LRC_MAX_UPLOAD_MB=1` and a 3 MB lyric part: `413
+{"detail":"words.txt is over 1 MB"}`, and `uploads/<id>/audio.mp3` stayed on disk.
+The Python reference has the same hole in the same place — the audio is saved before
+the lyric part is even looked at — so this is the pair the brief says must land in
+both.
+
+`exports/` had the matching leak. `/download` writes `exports/<job id>.lrc` on every
+request, and the only thing that ever deletes one is `DELETE /api/jobs/{id}`. After a
+restart the job table is empty, so every export ever written is unreachable and
+nothing would ever remove it.
+
+### Decision
+
+Rust holds the directory in a `Staging` guard whose `Drop` removes it; the success
+path calls `keep()`, and the four hand-written `remove_dir_all` calls are gone
+because the guard covers every early return, including the two that forgot. Python
+wraps the same region in `try/except BaseException` and deletes on any escape,
+guarded on `job is None` so a `submit` that succeeded keeps its bytes.
+
+Start-up now sweeps `exports/` alongside `uploads/` — the same argument as ADR-038:
+the table is in memory, so a file whose id answers nothing is provably unreachable at
+exactly that moment. Only `.lrc` files, and never a directory.
+
+Both leaks are pinned by a test per language.
+
+### Rejected options
+
+- *Adding the missing `remove_dir_all` to the two paths that forgot.* That is the
+  fix that failed the first time: nine return points, each remembering on its own.
+  The next refusal added would forget again.
+- *Writing uploads to a `tempfile`-managed directory and renaming it into place.*
+  Python already uses a `SpooledTemporaryFile` inside Starlette for the body; the
+  staging directory is the durable copy and `/audio` streams from it, so it must sit
+  at its final path, not be renamed after the fact.
+- *Sweeping `exports/` on a timer, or when a job finishes.* A finished job's export
+  is what `/download` serves, exactly as its upload is what `/audio` serves; the
+  restart is the only moment no id can reach it.

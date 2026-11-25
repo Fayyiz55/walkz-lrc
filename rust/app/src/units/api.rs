@@ -295,7 +295,11 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
         return detail(StatusCode::BAD_REQUEST, "no file was sent");
     }
 
-    let staging = app.workdir.join("uploads").join(jobs_rs::new_id());
+    // Every refusal below drops this guard, which deletes the whole directory. The
+    // explicit `remove_dir_all` calls it replaces each covered one path, which is how
+    // a miss happened: the lyric part failing to save returned with the *audio* part
+    // already on disk, so a refused request kept up to 80 MB.
+    let staging = Staging::new(app.workdir.join("uploads").join(jobs_rs::new_id()));
     let mut source: Option<PathBuf> = None;
     let mut lyrics_path: Option<PathBuf> = None;
 
@@ -326,7 +330,6 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
         let suffix = jobs_rs::py_suffix(Path::new(&part.filename.clone().unwrap_or_default()))
             .to_lowercase();
         if !LYRIC_SUFFIXES.contains(&suffix.as_str()) {
-            let _ = std::fs::remove_dir_all(&staging);
             return detail(
                 StatusCode::BAD_REQUEST,
                 "the lyric file must be .lrc, .txt or .srt",
@@ -357,7 +360,6 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
         Mode::Transcribe
     };
     if chosen == Mode::Romaji && !has_lyrics {
-        let _ = std::fs::remove_dir_all(&staging);
         return detail(
             StatusCode::BAD_REQUEST,
             "the romaji mode needs a lyric file with timestamps",
@@ -376,14 +378,8 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
             tokio::task::spawn_blocking(move || audio_rs::port::probe(&name, &source)).await;
         match probed {
             Ok(Ok(_)) => {}
-            Ok(Err(error)) => {
-                let _ = std::fs::remove_dir_all(&staging);
-                return detail(StatusCode::BAD_REQUEST, &error.0);
-            }
-            Err(_) => {
-                let _ = std::fs::remove_dir_all(&staging);
-                return internal_error();
-            }
+            Ok(Err(error)) => return detail(StatusCode::BAD_REQUEST, &error.0),
+            Err(_) => return internal_error(),
         }
     }
 
@@ -410,7 +406,47 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
     job.title = jobs_rs::py_strip(&named).to_string();
     job.replace_romaji = replace;
     let stored = app.registry.submit(job);
+    // The job owns the staging directory now, and `/audio` streams from it.
+    staging.keep();
     json(StatusCode::ACCEPTED, &stored.as_dict(false).to_string())
+}
+
+/// The staging directory an upload is written into, deleted unless the job is kept.
+///
+/// `create_job` has nine early returns between making the directory and queueing the
+/// job, and each one used to be responsible for cleaning up by hand. Two forgot: a
+/// lyric file refused after the audio had saved, and an audio file that failed to
+/// save after a good lyric had. Both left the bytes on disk until the next restart's
+/// sweep. A guard cannot forget.
+struct Staging {
+    path: PathBuf,
+    keep: bool,
+}
+
+impl Staging {
+    fn new(path: PathBuf) -> Self {
+        Self { path, keep: false }
+    }
+
+    /// The job now owns these bytes; `/audio` streams them from here.
+    fn keep(mut self) {
+        self.keep = true;
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+}
+
+impl std::ops::Deref for Staging {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.path
+    }
 }
 
 /// `_save`: 1 MiB at a time, refusing the first byte past the cap.
@@ -1776,6 +1812,65 @@ mod range_tests {
         assert!(read_span(&path, 200, 100).is_err());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A refused request must not keep the bytes it already wrote. The audio part
+    /// saved, then the lyric part's suffix was rejected: the directory used to stay
+    /// on disk until the next restart swept it, which is how a run of bad uploads
+    /// could fill the work directory.
+    #[tokio::test]
+    async fn a_refused_upload_deletes_the_staging_directory() {
+        let workdir = std::env::temp_dir().join(format!(
+            "stt2lrc-staging-{}",
+            std::process::id() as u64
+                + std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|elapsed| elapsed.subsec_nanos() as u64)
+                    .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(workdir.join("uploads")).expect("uploads");
+        let app = super::super::App {
+            workdir: workdir.clone(),
+            registry: Arc::new(jobs_rs::registry::Registry::new()),
+            max_upload: 80_000_000,
+            port: 8000,
+        };
+        let boundary = "stagingtest";
+        let mut body: Vec<u8> = Vec::new();
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; \
+                 filename=\"song.mp3\"\r\nContent-Type: audio/mpeg\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(b"ID3");
+        body.extend_from_slice(
+            format!(
+                "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"lyrics\"; \
+                 filename=\"words.pdf\"\r\nContent-Type: application/pdf\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(b"not lyrics");
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_str(&format!("multipart/form-data; boundary={boundary}"))
+                .expect("a boundary"),
+        );
+
+        let response = create_job(&app, &headers, axum::body::Body::from(body)).await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let left: Vec<_> = std::fs::read_dir(workdir.join("uploads"))
+            .expect("uploads")
+            .flatten()
+            .map(|entry| entry.path())
+            .collect();
+        assert!(left.is_empty(), "the staged audio is still there: {left:?}");
+        let _ = std::fs::remove_dir_all(&workdir);
     }
 
     /// An empty file cannot satisfy any range, including a zero-length one — the

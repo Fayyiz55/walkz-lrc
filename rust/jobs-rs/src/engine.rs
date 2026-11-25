@@ -232,6 +232,32 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Delete every export written by a previous process.
+    ///
+    /// `/download` writes `exports/<job id>.lrc` on every request and nothing else
+    /// ever deletes it except `DELETE /api/jobs/{id}`. The job table is in memory,
+    /// so after a restart those files answer nothing: `/download` for their id is a
+    /// 404. Without this, every sheet ever downloaded sits there for the life of the
+    /// work directory — small files individually, but nothing prunes them.
+    ///
+    /// Only `.lrc` files go. A directory under `exports/` is not ours to guess at,
+    /// the same rule as `sweep_uploads`.
+    pub fn sweep_exports(&self) {
+        let exports = self.workdir.join("exports");
+        let Ok(entries) = std::fs::read_dir(&exports) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let is_lrc = entry
+                .path()
+                .extension()
+                .is_some_and(|suffix| suffix.eq_ignore_ascii_case("lrc"));
+            if is_lrc && entry.file_type().is_ok_and(|kind| kind.is_file()) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
     /// The table this engine publishes into. The server holds the same `Arc`.
     pub fn registry(&self) -> Arc<Registry> {
         Arc::clone(&self.registry)
@@ -1168,6 +1194,30 @@ mod tests {
             uploads.join("README").exists(),
             "a plain file is not a staged upload"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An export is written by `/download` and only a delete removes it, so a
+    /// restart leaves one file per sheet ever downloaded. Only `.lrc` goes.
+    #[test]
+    fn sweep_exports_removes_only_lrc_files() {
+        let dir = scratch();
+        let engine_text = text();
+        let engine = Engine::new(&dir, &NoGpu, &engine_text).expect("engine");
+        let exports = dir.join("exports");
+        std::fs::create_dir_all(&exports).expect("exports");
+        std::fs::write(exports.join("0123456789ab.lrc"), b"[00:01.00]a").expect("export");
+        std::fs::write(exports.join("UPPER.LRC"), b"[00:01.00]a").expect("export");
+        // Not an export, so it is not ours to delete.
+        std::fs::write(exports.join("notes.txt"), b"keep").expect("stray file");
+        std::fs::create_dir_all(exports.join("subdir")).expect("subdir");
+
+        engine.sweep_exports();
+
+        assert!(!exports.join("0123456789ab.lrc").exists());
+        assert!(!exports.join("UPPER.LRC").exists());
+        assert!(exports.join("notes.txt").exists(), "a stray file stays");
+        assert!(exports.join("subdir").exists(), "a directory stays");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

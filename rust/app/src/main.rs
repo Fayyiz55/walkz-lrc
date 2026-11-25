@@ -138,6 +138,9 @@ async fn main() {
     // unreachable. A finished job's upload is *not* pruned — its player streams
     // from it.
     engine.sweep_uploads();
+    // Same argument for the exports: `/download` writes one per sheet and only a
+    // delete removes it, so after a restart they are unreachable files.
+    engine.sweep_exports();
     std::thread::Builder::new()
         .name("worker".to_string())
         .spawn(move || {
