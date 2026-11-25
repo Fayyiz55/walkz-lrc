@@ -2235,49 +2235,6 @@ noise.
 - *Re-recording the whole corpus.* See above: a hundred unrelated case changes hide
   the one that matters.
 
-## ADR-050. One edited row is one timed line, so a newline becomes a space
-
-- Date: 2026-11-26
-- Status: active
-
-### Context
-
-`set_rows` accepted whatever text the editor sent, trimmed it, and handed it to
-`compose`, which writes `[mm:ss.cc]` + text + `\n` per line. A row containing a
-newline therefore produced
-
-    [00:01.00]line1
-    line2
-
-— a second line with no timestamp. `.lrc` readers do not reject it (they treat it as
-a continuation or skip it), so nothing failed; the line just lost its timing, and
-every reader that counts lines rather than looking at each timestamp was now one off
-for the rest of the file. The page's textarea is a single row per line, so the only
-way in is a paste, which is exactly how a user would bring two lines of lyric in.
-
-The Python reference does the same thing, so this is the shared-bug case: fixed in
-both.
-
-### Decision
-
-A newline in a row is collapsed to a space at the point rows are accepted, next to
-the `trim` that already normalises them: `row.text.trim().replace('\n', " ")` in
-Rust, `.strip().replace("\n", " ")` in Python. One row in, one timed line out.
-
-`compose` itself is untouched. It is a faithful port of `lrc.compose` and its input
-contract is "one line per entry"; moving the normalisation there would make it
-disagree with the Python function every `lrc-rs` case is recorded against.
-
-### Rejected options
-
-- *Rejecting the edit with a 400.* The user pasted two lines into one row; the
-  useful answer is a line, not an error about a character most editors do not show.
-- *Splitting the row into two rows, timing the second at the same instant.* That
-  invents a timestamp the user did not give, and two lines at one time is worse than
-  one long line.
-- *Collapsing in `compose`.* See above: `compose` is compared byte for byte against
-  Python, and `\r\n` would be a second case to get right.
-
 ## ADR-049. A refused upload takes its staged bytes with it, and a restart clears the exports
 
 - Date: 2026-11-26
@@ -2326,6 +2283,49 @@ Both leaks are pinned by a test per language.
 - *Sweeping `exports/` on a timer, or when a job finishes.* A finished job's export
   is what `/download` serves, exactly as its upload is what `/audio` serves; the
   restart is the only moment no id can reach it.
+
+## ADR-050. One edited row is one timed line, so a newline becomes a space
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+`set_rows` accepted whatever text the editor sent, trimmed it, and handed it to
+`compose`, which writes `[mm:ss.cc]` + text + `\n` per line. A row containing a
+newline therefore produced
+
+    [00:01.00]line1
+    line2
+
+— a second line with no timestamp. `.lrc` readers do not reject it (they treat it as
+a continuation or skip it), so nothing failed; the line just lost its timing, and
+every reader that counts lines rather than looking at each timestamp was now one off
+for the rest of the file. The page's textarea is a single row per line, so the only
+way in is a paste, which is exactly how a user would bring two lines of lyric in.
+
+The Python reference does the same thing, so this is the shared-bug case: fixed in
+both.
+
+### Decision
+
+A newline in a row is collapsed to a space at the point rows are accepted, next to
+the `trim` that already normalises them: `row.text.trim().replace('\n', " ")` in
+Rust, `.strip().replace("\n", " ")` in Python. One row in, one timed line out.
+
+`compose` itself is untouched. It is a faithful port of `lrc.compose` and its input
+contract is "one line per entry"; moving the normalisation there would make it
+disagree with the Python function every `lrc-rs` case is recorded against.
+
+### Rejected options
+
+- *Rejecting the edit with a 400.* The user pasted two lines into one row; the
+  useful answer is a line, not an error about a character most editors do not show.
+- *Splitting the row into two rows, timing the second at the same instant.* That
+  invents a timestamp the user did not give, and two lines at one time is worse than
+  one long line.
+- *Collapsing in `compose`.* See above: `compose` is compared byte for byte against
+  Python, and `\r\n` would be a second case to get right.
 
 ## ADR-051. The worker survives a panic, and a poisoned sidecar lock is recovered
 
