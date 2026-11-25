@@ -326,7 +326,29 @@ impl<'a> Engine<'a> {
     pub fn run_forever(&mut self) -> ! {
         loop {
             let mut job = self.registry.pop_wait();
-            self.execute(&mut job);
+            self.execute_caught(&mut job);
+        }
+    }
+
+    /// [`Engine::execute`], with a panic turned into that job's failure.
+    ///
+    /// Python's worker catches `Exception` around `_process` and fails the job. A
+    /// Rust panic would instead unwind out of `run_forever`, and the worker thread is
+    /// the only one there is: every job queued afterwards would sit in `queued`
+    /// forever, with no error printed anywhere. Catching it here fails the one job
+    /// that panicked and leaves the loop running.
+    ///
+    /// Only the server's loop uses this. The CLI lets a panic out, where it is a bug
+    /// report rather than a job to retry.
+    pub fn execute_caught(&self, job: &mut Job) {
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.execute(job);
+        }));
+        if let Err(payload) = caught {
+            job.stage = Stage::Failed;
+            job.error = panic_message(payload.as_ref());
+            job.finished = Some(Instant::now());
+            self.registry.publish(job);
         }
     }
 
@@ -837,6 +859,22 @@ fn percent(value: f64) -> String {
     format!("{:.0}%", value * 100.0)
 }
 
+/// What a caught panic's payload says, in the shape a failed job's `error` uses.
+///
+/// Python writes `f"{type(error).__name__}: {error}"`, so a panic reads as
+/// `Panic: <message>` and a panic without a message as `Panic: <the payload's debug>`.
+/// `panic!("...")` carries a `&str` and `panic_any` carries whatever was thrown; both
+/// are printed rather than guessed at.
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    match payload.downcast_ref::<&str>() {
+        Some(text) => format!("Panic: {text}"),
+        None => match payload.downcast_ref::<String>() {
+            Some(text) => format!("Panic: {text}"),
+            None => "Panic: the job panicked".to_string(),
+        },
+    }
+}
+
 /// `Engine.remove`: forget a job and delete the bytes it owns.
 ///
 /// Free-standing because the two callers hold different things: the CLI owns an
@@ -934,6 +972,25 @@ mod tests {
     impl Gpu for NoGpu {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("decode must not be reached".to_string())
+        }
+        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            Err("separate must not be reached".to_string())
+        }
+        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            Err("detect_language must not be reached".to_string())
+        }
+        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+            Err("transcribe must not be reached".to_string())
+        }
+    }
+
+    /// A `Gpu` whose decode panics, standing in for any bug that unwinds inside a
+    /// pipeline. Nothing in the crates should, which is why the guard exists.
+    struct PanicGpu;
+
+    impl Gpu for PanicGpu {
+        fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
+            panic!("the decoder exploded");
         }
         fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("separate must not be reached".to_string())
@@ -1136,6 +1193,42 @@ mod tests {
             engine.set_rows("nope", &edited).unwrap_err().message.0,
             "unknown job"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A panicking job fails on its own; it must not take the worker with it. The
+    /// Python worker catches `Exception` here, and without the catch a Rust panic
+    /// unwinds out of the loop and every later job queues forever.
+    #[test]
+    fn a_panicking_job_fails_and_the_loop_survives_it() {
+        let dir = scratch();
+        let fake = text();
+        let mut engine = Engine::new(&dir, &PanicGpu, &fake).expect("engine");
+
+        let mut queued = Job::new(Mode::Transcribe);
+        queued.source = Some(dir.join("song.mp3"));
+        std::fs::write(dir.join("song.mp3"), b"ID3").expect("song");
+        engine.submit(queued);
+        // The bomb is taken off the queue, as `run_forever` does, so whatever runs
+        // next really is the job submitted after it.
+        let mut job = engine.registry.pop().expect("the bomb");
+        engine.execute_caught(&mut job);
+
+        assert_eq!(job.stage, Stage::Failed);
+        assert_eq!(job.error, "Panic: the decoder exploded");
+        // The registry holds the failure, so a poll sees it rather than a job that
+        // stayed `queued` forever.
+        let published = engine.get(&job.id).expect("published");
+        assert_eq!(published.stage, Stage::Failed);
+
+        // And the loop still runs the next job: a romaji job touches no GPU.
+        let after = engine
+            .submit(Job {
+                lyrics_path: Some(dir.join("a.lrc")),
+                ..Job::new(Mode::Romaji)
+            })
+            .id;
+        assert_eq!(engine.registry.pop().expect("the next job").id, after);
         let _ = std::fs::remove_dir_all(dir);
     }
 

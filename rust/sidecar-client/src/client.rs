@@ -459,7 +459,13 @@ impl Sidecar {
         args: Value,
         timeout: Duration,
     ) -> Result<T, SidecarError> {
-        let mut inner = self.inner.lock().expect("the sidecar mutex");
+        // A poisoned lock here would otherwise panic, and the panic poisons it for
+        // every later call: one panicking thread would take the sidecar down for the
+        // life of the process. Recover the guard and fail the request instead.
+        let mut inner = match self.inner.lock() {
+            Ok(inner) => inner,
+            Err(poisoned) => poisoned.into_inner(),
+        };
         self.ensure(&mut inner)?;
 
         let id = inner.next_id;
@@ -737,5 +743,46 @@ fn parse_ready(value: &Value) -> Ready {
             .unwrap_or("unknown")
             .to_string(),
         models_cached,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A panic while the lock is held poisons the mutex, and `expect` on a poisoned
+    /// one panics again — so one panicking thread would take the sidecar down for
+    /// every later request, for the life of the process. The guard is recovered and
+    /// the call carries on.
+    #[test]
+    fn a_poisoned_lock_is_recovered_rather_than_panicking_again() {
+        // No program, so `ensure` refuses before spawning anything: the point is
+        // that `call` reaches `ensure` at all instead of panicking on the guard.
+        let sidecar = Sidecar::new(Config {
+            program: PathBuf::from("/nonexistent/sidecar-python"),
+            ..Config::default()
+        });
+        // Poison it the way a real panic would: hold the guard, then unwind.
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = sidecar.inner.lock().expect("a fresh lock");
+            panic!("a thread died while holding the sidecar");
+        }));
+        assert!(poisoned.is_err(), "the helper must have poisoned the lock");
+
+        // `call` reaches `ensure`, which with no program exits `Unavailable`; the
+        // point is that it returns instead of panicking on the poisoned guard.
+        let error = sidecar
+            .call::<serde_json::Value>("ping", serde_json::json!({}), TIMEOUT_TEXT)
+            .expect_err("a client with no program cannot call");
+        assert!(
+            matches!(error, SidecarError::Unavailable { .. }),
+            "{error:?}"
+        );
+        // And the lock is usable afterwards, which it would not be after a second
+        // panic inside `lock()`.
+        let after = sidecar
+            .call::<serde_json::Value>("ping", serde_json::json!({}), TIMEOUT_TEXT)
+            .unwrap_err();
+        assert!(matches!(after, SidecarError::Unavailable { .. }), "{after:?}");
     }
 }

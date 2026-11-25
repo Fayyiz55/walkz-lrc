@@ -2326,3 +2326,50 @@ Both leaks are pinned by a test per language.
 - *Sweeping `exports/` on a timer, or when a job finishes.* A finished job's export
   is what `/download` serves, exactly as its upload is what `/audio` serves; the
   restart is the only moment no id can reach it.
+
+## ADR-051. The worker survives a panic, and a poisoned sidecar lock is recovered
+
+- Date: 2026-11-26
+- Status: active
+
+### Context
+
+Two panics in the server had no guard, and both would have taken the process's
+usefulness away rather than failing one request.
+
+**The worker loop.** `Engine::run_forever` called `execute` directly. Python's
+`_run_forever` wraps `_process` in `try/except Exception` and fails the job; Rust's
+panic instead unwinds out of the loop, and the worker thread is the only one there
+is. Every job queued afterwards would sit in `queued` forever, with no error printed
+anywhere and `/api/health` still answering `{"ok": true}`.
+
+**The sidecar lock.** `Sidecar::call` did `self.inner.lock().expect("the sidecar
+mutex")` while every other call site in the crate (`ready`, `stop`, `ready_record`)
+recovers a poisoned lock with `.ok()` or `into_inner()`. A panic anywhere under that
+guard poisons it, so the `expect` would then panic on every later call too — the
+client permanently unusable, from one transient bug.
+
+### Decision
+
+`run_forever` calls a new `execute_caught`, which wraps `execute` in
+`catch_unwind` and on a payload publishes `Stage::Failed` with `Panic: <message>`,
+the shape Python's `f"{type(error).__name__}: {error}"` gives every other failure.
+The CLI's `run_next` deliberately does not catch: there a panic is a bug report, not
+a job to retry, and hiding it in a `.lrc` would lose the stack.
+
+`call` recovers the guard with `poisoned.into_inner()`, which is what the rest of the
+crate already did. The request then proceeds normally; if the state really is
+inconsistent, `ensure` reports that as `Unavailable` with the child's stderr tail.
+
+Both are pinned by a test, and the sidecar one was checked to fail on the old line
+(`panicked at src/client.rs:462`) and pass on the new.
+
+### Rejected options
+
+- *`abort` on panic in the release profile.* It makes the first bug a process exit
+  that kills every request in flight, including ones already streaming.
+- *Restarting the worker after a panic.* The engine owns the queue and the cache by
+  value on that thread; recovering means a second engine sharing a registry the
+  reader already holds, which is the arrangement ADR-039 warns about.
+- *`catch_unwind` around the whole worker thread body.* Then one panic loses every
+  job queued behind it and the loop still dies; the unit to fail is the job.
