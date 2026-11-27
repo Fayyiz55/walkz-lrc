@@ -220,6 +220,12 @@ pub struct Job {
     pub title: String,
     /// Romaji mode only: rewrite twins the file already has instead of keeping them.
     pub replace_romaji: bool,
+    /// Transcribe only: put a romaji line under each Japanese line.
+    ///
+    /// `false` leaves the Japanese alone, for a sheet going to a reader that does not
+    /// want the romanisation. The other two modes are unaffected: align keeps the
+    /// twins the user's own file has, and romaji mode exists to add them.
+    pub with_romaji: bool,
     pub id: String,
     pub stage: Stage,
     pub error: String,
@@ -243,6 +249,7 @@ impl Job {
             language: None,
             title: String::new(),
             replace_romaji: false,
+            with_romaji: true,
             id: new_id(),
             stage: Stage::Queued,
             error: String::new(),

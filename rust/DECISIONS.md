@@ -2610,3 +2610,60 @@ the shared-handle version, where the first part comes back `89` and the test fai
   ADR-053 removed; it would make a multi-range seek allocate the sum of the ranges.
 - *Relying on the byte-exact `multipart_body` test.* It proves the framing, not where
   the bytes came from, which is exactly the gap this bug fell through.
+
+## ADR-057. The romaji twin is the reader's choice, so transcribe carries a `romaji` field
+
+- Date: 2026-11-28
+- Status: active
+
+### Context
+
+Transcribe has always emitted a romaji line under every Japanese line, with no way
+to ask for the Japanese alone. The obvious case is a `.lrc` going to a karaoke
+player, a lyrics display or a language learner's own sheet, where the romanisation
+is noise: a Japanese reader reads the original and would rather not have a second
+line on the same timestamp doubling the file and the scroll. The same song is
+wanted both ways by different people, so this is not a property of the song and
+cannot be a rule in the engine.
+
+The page had nowhere to express it. `POST /api/jobs` took `replace` for the romaji
+tab — the same kind of "how should the output be built" boolean — and no equivalent
+for transcribe.
+
+### Decision
+
+`POST /api/jobs` takes `romaji: bool = Form(True)`, threaded onto `Job.with_romaji`
+in both trees. `True` is the default and the existing behaviour, so every older
+client, every recorded case and the CLI (which sends nothing) are unchanged; the
+page sends `"true"`/`"false"` explicitly from a checkbox beside the Transcribe
+button, in the same `if (mode === ...)` shape as `replace`.
+
+The field gates only the *generated* twin, in the three places a transcribe job can
+emit one: `transcribed`, the LRCLIB `syncedLyrics` hit (which returns before the GPU
+and used `with_twins`), and `aligned` for the LRCLIB `plainLyrics` path, whose words
+are timed by the song. In `aligned` a twin the user's own lyric file supplied is
+their text and is kept whatever the flag says — only `to_romaji` is skipped. Align
+and romaji mode are otherwise untouched: align exists to preserve the sheet the user
+supplied, and romaji mode exists to add the twins, so a `false` there would mean
+"do nothing" and is simply not how those tabs are reached.
+
+### Rejected options
+
+- *A CLI flag (`--no-romaji`).* The request is the upload page; the CLI's 253
+  recorded cases are the port's byte-for-byte contract and adding a flag moves the
+  usage block for a setting no recorded case exercises. The HTTP field is one
+  substitution and no recorded output.
+- *Encoding it in `mode` (a fourth `Mode`).* Then `Mode` stops meaning "which
+  pipeline" and starts carrying an output preference, and the two modes that read a
+  lyric file would need it spelled out too. A boolean on the job is the same bit with
+  no new enum arm, no new `mode` string in the validation list, and no fourth tab.
+- *Filtering the twins out of `rows` after the build.* By then the romaji converter
+  has been called for every line, which is the slow part on a long song, and
+  deciding "is this a twin" from the rows alone is guesswork — a Japanese line's
+  romaji can be another line's text.
+- *A per-line flag on `Line`, like `loose` (ADR-045).* `loose` is about one line and
+  travels with it through the editor's sort; this is one choice for the whole sheet.
+  A per-line flag would also have to be sent by the page for every row on every save.
+- *Defaulting to `False`.* Every existing client would silently lose the twins it
+  gets today, and the recorded 202 bodies would all have to be re-recorded to prove
+  a change nobody asked for.

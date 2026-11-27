@@ -519,8 +519,9 @@
     <button id="theme" type="button" aria-label="Switch ground"><span class="ic" aria-hidden="true"></span><span id="theme-name">Ink</span></button>
   </div>
 
-  <p class="sub">Japanese lines get romaji on the same timestamp. English lines appear once.
-     Nothing is written into your music folder — you download the file.</p>
+  <p class="sub">Japanese lines get romaji on the same timestamp — turn that off with the box
+     beside Transcribe. English lines appear once. Nothing is written into your music folder —
+     you download the file.</p>
   </div><!-- /mastwrap -->
 
   <!-- The functional layer: one region, the tab strip, with the sheet scrolling
@@ -549,6 +550,8 @@
           <option value="ja">Japanese</option><option value="en">English</option></select>
       </label>
       <button class="go" id="go-t" disabled>Transcribe</button>
+      <label class="field" title="Put a romaji line under each Japanese line">
+        <input type="checkbox" id="romaji-t" checked> Romaji lines</label>
     </div>
     <div class="status" id="status-t"></div>
 
@@ -762,6 +765,10 @@ async function start(mode) {
   // and guessing from the files alone would send it down the align path instead.
   body.append("mode", mode);
   if (mode === "romaji") body.append("replace", $("replace-r").checked ? "true" : "false");
+  // Transcribe only: the reader's choice, not a property of the song — the same
+  // Japanese line is wanted with its romanisation by one person and without it by
+  // another. Sent always, so an unticked box is an explicit `false`.
+  if (mode === "transcribe") body.append("romaji", $("romaji-t").checked ? "true" : "false");
   status.innerHTML = "uploading…";
   try {
     const response = await fetch("/api/jobs", { method: "POST", body });

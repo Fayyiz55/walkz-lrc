@@ -187,7 +187,7 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
     };
 
     // FastAPI validates every parameter before the endpoint body runs, in
-    // signature order: audio, lyrics, language, title, mode, replace.
+    // signature order: audio, lyrics, language, title, mode, replace, romaji.
     let mut failures: Vec<Failure> = Vec::new();
     let mut audio_file: Option<&Part> = None;
     let mut lyrics_file: Option<&Part> = None;
@@ -265,6 +265,29 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
             "bool_type",
             validate::BOOL_TYPE,
             "replace",
+            part,
+            &[],
+        )),
+    }
+
+    let mut romaji = true;
+    match field(&form, "romaji") {
+        Field::Absent => {}
+        Field::Text(text) if text.is_empty() => {}
+        Field::Text(text) => match validate::python_bool(&text) {
+            Some(flag) => romaji = flag,
+            None => failures.push(Failure {
+                kind: "bool_parsing",
+                loc: vec![Loc::Key("body"), Loc::Key("romaji")],
+                message: "Input should be a valid boolean, unable to interpret input",
+                input: Input::Text(text),
+                ctx: None,
+            }),
+        },
+        Field::File(part) => failures.push(validate::scalar_for_file(
+            "bool_type",
+            validate::BOOL_TYPE,
+            "romaji",
             part,
             &[],
         )),
@@ -405,6 +428,7 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
     };
     job.title = jobs_rs::py_strip(&named).to_string();
     job.replace_romaji = replace;
+    job.with_romaji = romaji;
     let stored = app.registry.submit(job);
     // The job owns the staging directory now, and `/audio` streams from it.
     staging.keep();
@@ -1810,6 +1834,18 @@ mod tests {
         assert!(!rows[1].loose);
         assert!(!rows[2].loose, "an absent mark is not loose");
         assert!(!rows[3].loose, "a non-boolean mark is not loose");
+    }
+
+    /// The transcribe tab's toggle: a `romaji` field is a boolean like `replace`,
+    /// and absent means on, which is what every older client and recorded case does
+    /// not send at all.
+    #[test]
+    fn the_romaji_toggle_is_a_boolean_field_that_defaults_on() {
+        assert_eq!(validate::python_bool("true"), Some(true));
+        assert_eq!(validate::python_bool("false"), Some(false));
+        assert_eq!(validate::python_bool(" maybe"), None);
+        // The clamp is `Form(True)`: a missing field never turns the twins off.
+        assert!(Job::new(Mode::Transcribe).with_romaji);
     }
 
     /// A job the worker still owns answers 409, not 400: the request was well formed

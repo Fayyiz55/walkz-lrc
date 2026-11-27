@@ -455,7 +455,7 @@ impl<'a> Engine<'a> {
             lyrics::Found::Synced(lines) => {
                 job.stage = Stage::Building;
                 self.publish(job);
-                job.rows = self.with_twins(lines)?;
+                job.rows = self.with_twins(lines, job.with_romaji)?;
                 job.note = "lyrics: LRCLIB (synced)".to_string();
                 job.output = lrc::compose(&job.rows, false).map_err(JobError)?;
                 Ok(Asked::Done)
@@ -476,14 +476,15 @@ impl<'a> Engine<'a> {
     ///
     /// The same rule `_transcribed` applies, and it is why a synced hit needs no
     /// GPU at all: the times are the community's and only the romaji needs the
-    /// analyser.
-    fn with_twins(&self, lines: Vec<Line>) -> Result<Vec<Line>, JobError> {
+    /// analyser. `with_romaji` is the transcribe tab's toggle; the flag only ever
+    /// turns the twins off, because a synced hit happens only in that mode.
+    fn with_twins(&self, lines: Vec<Line>, with_romaji: bool) -> Result<Vec<Line>, JobError> {
         let mut rows: Vec<Line> = Vec::with_capacity(lines.len() * 2);
         for line in lines {
             let text = line.text.clone();
             let stamp = line.time;
             rows.push(line);
-            if self.text.needs_romaji(&text).map_err(JobError)? {
+            if with_romaji && self.text.needs_romaji(&text).map_err(JobError)? {
                 let twin = self.text.to_romaji(&text).map_err(JobError)?;
                 if !twin.is_empty() && twin != text {
                     rows.push(Line::new(stamp, twin));
@@ -699,7 +700,10 @@ impl<'a> Engine<'a> {
         let mut rows: Vec<Line> = Vec::with_capacity(segments.len() * 2);
         for (text, start) in segments {
             rows.push(Line::new(start, text.clone()));
-            if self.text.needs_romaji(&text).map_err(JobError)? {
+            // The reader's choice, not a property of the song: the same Japanese
+            // line is wanted with its romanisation by one person and without it by
+            // another, and only the twin is optional.
+            if job.with_romaji && self.text.needs_romaji(&text).map_err(JobError)? {
                 let twin = self.text.to_romaji(&text).map_err(JobError)?;
                 if !twin.is_empty() && twin != text {
                     rows.push(Line::new(start, twin));
@@ -761,9 +765,12 @@ impl<'a> Engine<'a> {
             let loose = !line.anchored;
             rows.push(Line::new(line.start, original.clone()).with_loose(loose));
             if self.text.needs_romaji(original).map_err(JobError)? {
+                // A twin the user's own file supplied is their text and stays
+                // whatever the toggle says; only the twin we generate is optional.
                 let twin = match provided {
                     Some(text) if !text.is_empty() => Some(text.clone()),
-                    _ => Some(self.text.to_romaji(original).map_err(JobError)?),
+                    _ if job.with_romaji => Some(self.text.to_romaji(original).map_err(JobError)?),
+                    _ => None,
                 };
                 if let Some(twin) = twin {
                     // The twin shares its partner's timestamp, so it is just as
@@ -1506,6 +1513,113 @@ mod lookup_tests {
         assert_eq!(job.rows[1].time, 1.5);
         assert_eq!(job.output, lrc::compose(&job.rows, false).unwrap());
         assert_eq!(job.output, "[00:01.50]あのね\n[00:01.50]romaji:あのね\n[00:03.00]plain english");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The transcribe tab's toggle turns nothing else off: a synced LRCLIB hit with
+    /// the box unticked is the community's lines alone, no romaji pass at all.
+    #[test]
+    fn a_synced_hit_with_romaji_off_is_the_lines_alone() {
+        let dir = scratch();
+        let found = Found(Some(crate::lyrics::Found::Synced(vec![
+            Line::new(1.5, "あのね".to_string()),
+            Line::new(3.0, "plain english".to_string()),
+        ])));
+        let mut engine = Engine::looking_up(
+            &dir,
+            &NeverGpu,
+            &FakeText,
+            Some(&found),
+            Arc::new(Registry::new()),
+        )
+        .expect("engine");
+        let mut unticked = job();
+        unticked.with_romaji = false;
+        let id = engine.submit(unticked).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(job.rows.len(), 2, "no twin, and no second line");
+        assert_eq!(job.output, "[00:01.50]あのね\n[00:03.00]plain english");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A twin the user's own file supplied is their text, so unticking the box must
+    /// not delete it: only the twin we would generate is optional.
+    #[test]
+    fn a_supplied_twin_survives_the_toggle() {
+        let dir = scratch();
+        struct Paired;
+        impl Text for Paired {
+            fn needs_romaji(&self, text: &str) -> Result<bool, String> {
+                Ok(text.contains('あ'))
+            }
+            fn to_romaji(&self, text: &str) -> Result<String, String> {
+                Ok(format!("generated:{text}"))
+            }
+            fn split_pairs(
+                &self,
+                lines: &[String],
+            ) -> Result<Vec<(String, Option<String>)>, String> {
+                Ok(lines
+                    .chunks(2)
+                    .map(|pair| {
+                        (
+                            pair[0].clone(),
+                            pair.get(1).cloned().filter(|twin| !twin.is_empty()),
+                        )
+                    })
+                    .collect())
+            }
+            fn fill(&self, _: &[(String, f64)], _: bool) -> Result<Vec<(String, f64)>, String> {
+                Ok(Vec::new())
+            }
+            fn read_lrc(&self, _: &Path) -> Result<Vec<Line>, String> {
+                Ok(Vec::new())
+            }
+            fn parse_lyrics(&self, _: &Path) -> Result<Vec<String>, String> {
+                Ok(vec!["あのね".to_string(), "anone".to_string()])
+            }
+        }
+        struct Sung;
+        impl Gpu for Sung {
+            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+                std::fs::write(target, b"wav").expect("a stem");
+                Ok(target.to_path_buf())
+            }
+            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
+                Ok(wav.to_path_buf())
+            }
+            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+                Ok(("ja".to_string(), 1.0))
+            }
+            fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+                Ok(vec![SpokenWord {
+                    text: "あのね".to_string(),
+                    start: 1.0,
+                    end: 1.9,
+                    probability: 1.0,
+                }])
+            }
+        }
+        let mut engine = Engine::new(&dir, &Sung, &Paired).expect("engine");
+        let mut job = Job::new(Mode::Align);
+        std::fs::write(dir.join("song.mp3"), b"ID3+dummy bytes").expect("song");
+        job.source = Some(dir.join("song.mp3"));
+        job.lyrics_path = Some(dir.join("song.lrc"));
+        job.with_romaji = false;
+        let id = engine.submit(job).id;
+        engine.run_all();
+        let job = engine.get(&id).expect("the job");
+
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        let texts: Vec<&str> = job.rows.iter().map(|row| row.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            ["あのね", "anone"],
+            "the user's own twin is kept, and nothing is generated"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
