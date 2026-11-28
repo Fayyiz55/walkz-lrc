@@ -108,6 +108,9 @@ impl linebuilder::Word for SpokenAsWord {
     fn end(&self) -> Result<f64, String> {
         Ok(self.0.end)
     }
+    fn segment(&self) -> Result<Option<i64>, String> {
+        Ok(Some(self.0.segment))
+    }
 }
 
 /// The single-worker engine with a disk cache of expensive stems.
@@ -1600,6 +1603,7 @@ mod lookup_tests {
                     start: 1.0,
                     end: 1.9,
                     probability: 1.0,
+                    segment: 0,
                 }])
             }
         }
@@ -1653,18 +1657,21 @@ mod lookup_tests {
                         start: 1.0,
                         end: 1.4,
                         probability: 1.0,
+                        segment: 0,
                     },
                     SpokenWord {
                         text: "for".to_string(),
                         start: 1.4,
                         end: 1.6,
                         probability: 1.0,
+                        segment: 0,
                     },
                     SpokenWord {
                         text: "me".to_string(),
                         start: 1.6,
                         end: 1.9,
                         probability: 1.0,
+                        segment: 0,
                     },
                 ])
             }

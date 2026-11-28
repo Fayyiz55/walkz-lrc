@@ -627,6 +627,8 @@ pub struct SpokenWord {
     pub start: f64,
     pub end: f64,
     pub probability: f64,
+    /// The model segment the word came from; `lines` breaks a line where it changes.
+    pub segment: i64,
 }
 
 /// The text half: `romaji` and the lrc read/write the romaji mode needs.

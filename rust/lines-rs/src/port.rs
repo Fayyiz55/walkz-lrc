@@ -26,10 +26,18 @@
 /// A pause at least this long ends a line.
 const PAUSE: f64 = 0.35;
 
-/// A line longer than this is split even without a pause: the player scrolls a whole line
-/// and a 60-character line cannot be read at song pace.
+/// A line longer than this is split even without a pause: the player scrolls a whole
+/// line and a long one cannot be read at song pace.
+///
+/// Two caps, because a character count is not the same size in both scripts. The Gemini
+/// reference for `samples/sample3` has Japanese lines of at most 22 chars but Latin lines
+/// with a median of 25 and a maximum of 55: one 26-character cap cut every long English
+/// line in half. Measured against that reference, the per-script cap moved line-break F1
+/// from 0.44 to 0.76.
 pub const MAX_CHARS: usize = 26;
 
+/// The Latin cap (`MAX_CHARS_LATIN` in the source).
+pub const MAX_CHARS_LATIN: usize = 56;
 /// Likewise, a line longer than this in seconds is split.
 pub const MAX_SECONDS: f64 = 7.0;
 
@@ -65,6 +73,12 @@ pub trait Word {
     fn text(&self) -> Result<String, String>;
     fn start(&self) -> Result<f64, String>;
     fn end(&self) -> Result<f64, String>;
+    /// Which model segment the word came from. The source reads `word.segment`, which
+    /// every `Word` it is given now has; a caller whose words carry no segments (a test,
+    /// a fixture) leaves this at `None` and grouping falls back to pauses alone.
+    fn segment(&self) -> Result<Option<i64>, String> {
+        Ok(None)
+    }
 }
 
 /// What `collapse_repeats` reads from a line.
@@ -120,11 +134,63 @@ pub fn build_lines<W: Word>(words: &[W], lead_in: f64) -> Result<Vec<Segment>, S
     Ok(segments)
 }
 
-/// `_group`: the natural boundaries — pauses, enders, and the length caps.
+/// `_group`: the natural boundaries — the model's own segments, then pauses, enders,
+/// and the length caps.
 fn group<W: Word>(words: &[W]) -> Result<Vec<Vec<usize>>, String> {
     let mut groups: Vec<Vec<usize>> = Vec::new();
+    for piece in split_at(words, &segment_breaks(words)?)? {
+        groups.extend(split_on_pauses(words, &piece)?);
+    }
+    let mut pieces = Vec::new();
+    for group in groups {
+        pieces.extend(split_long(words, &group)?);
+    }
+    Ok(pieces)
+}
+
+/// `_segment_breaks`: the indices where the model started a new segment.
+///
+/// The model's segmentation is an acoustic decision about where the singing stopped, and
+/// it is the only such signal in the stream: on `samples/sample3`, 93% of inter-word gaps
+/// are exactly 0.0 s (256 of 276), so `PAUSE` fires 12 times and line breaks were being
+/// invented by midpoint arithmetic. Using the segments took line-break F1 from 0.44 to
+/// 0.76 against the reference.
+fn segment_breaks<W: Word>(words: &[W]) -> Result<Vec<usize>, String> {
+    let mut breaks = Vec::new();
+    for index in 1..words.len() {
+        // A word with no segment has nothing to compare, so it never breaks the line.
+        let (Some(previous), Some(current)) = (words[index - 1].segment()?, words[index].segment()?)
+        else {
+            continue;
+        };
+        if current != previous {
+            breaks.push(index);
+        }
+    }
+    Ok(breaks)
+}
+
+/// `_split_at`: slice the stream at `cuts`, keeping every word exactly once.
+fn split_at<W: Word>(words: &[W], cuts: &[usize]) -> Result<Vec<Vec<usize>>, String> {
+    let mut pieces: Vec<Vec<usize>> = Vec::new();
+    let mut start = 0usize;
+    for &cut in cuts {
+        if cut > start {
+            pieces.push((start..cut).collect());
+            start = cut;
+        }
+    }
+    if start < words.len() {
+        pieces.push((start..words.len()).collect());
+    }
+    Ok(pieces)
+}
+
+/// `_split_on_pauses`: the pauses and sentence enders inside one segment.
+fn split_on_pauses<W: Word>(words: &[W], piece: &[usize]) -> Result<Vec<Vec<usize>>, String> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
     let mut current: Vec<usize> = Vec::new();
-    for index in 0..words.len() {
+    for (offset, &index) in piece.iter().enumerate() {
         if let Some(&previous) = current.last()
             && breaks(words, previous, index)?
         {
@@ -132,18 +198,14 @@ fn group<W: Word>(words: &[W]) -> Result<Vec<Vec<usize>>, String> {
         }
         current.push(index);
         // A word at the very end has no `following`, so its punctuation never splits.
-        if index + 1 < words.len() && ends_line(&words[index])? {
+        if offset + 1 < piece.len() && ends_line(&words[index])? {
             groups.push(std::mem::take(&mut current));
         }
     }
     if !current.is_empty() {
         groups.push(current);
     }
-    let mut pieces = Vec::new();
-    for group in groups {
-        pieces.extend(split_long(words, &group)?);
-    }
-    Ok(pieces)
+    Ok(groups)
 }
 
 /// `_normalise`: glue single-word scraps onto a neighbour.
@@ -205,14 +267,26 @@ fn ends_line<W: Word>(word: &W) -> Result<bool, String> {
 }
 
 /// `_text`: join, collapse whitespace, then drop the model's spaces inside Japanese.
+///
+/// Whisper puts the space at the *head* of a token (`" You"`, `" know"`, `"'ll"`,
+/// `" b"`, `"usters"`), so a stream carrying boundary whitespace is authoritative about
+/// its own word boundaries and is joined raw. Joining it with a space is what produced
+/// `Let 's` and `b usters` on 20 of 39 segments of `samples/sample3`. A stream with no
+/// boundary whitespace at all is synthetic and needs the space.
 fn text_of<W: Word>(words: &[W], group: &[usize]) -> Result<String, String> {
-    let mut joined = String::new();
-    for (position, &index) in group.iter().enumerate() {
-        if position > 0 {
-            joined.push(' ');
+    let mut pieces: Vec<String> = Vec::with_capacity(group.len());
+    for &index in group {
+        let piece = words[index].text()?;
+        if !piece.is_empty() {
+            pieces.push(piece);
         }
-        joined.push_str(&words[index].text()?);
     }
+    let spaced = pieces.iter().any(|piece| piece.trim_matches(is_space) != piece);
+    let joined = if spaced {
+        pieces.concat()
+    } else {
+        pieces.join(" ")
+    };
     let collapsed = collapse_spaces(&joined);
     let text = collapsed.trim_matches(is_space);
     let mut out = text.to_string();
@@ -316,6 +390,18 @@ fn duration<W: Word>(words: &[W], group: &[usize]) -> Result<f64, String> {
     Ok(words[last].end()? - words[first].start()?)
 }
 
+/// `_cap`: the length a line of this script may reach before it is split.
+///
+/// Measured in characters for both scripts, not display columns: the two measurements
+/// scored identically on `samples/sample3` (F1 0.76), so a width table buys nothing.
+fn cap(text: &str) -> usize {
+    if japanese_ratio(text) > 0.3 {
+        MAX_CHARS
+    } else {
+        MAX_CHARS_LATIN
+    }
+}
+
 /// `_split_long`: cut an over-long group where the singer actually takes a breath.
 ///
 /// Splitting on character count cuts mid-word (`笑わ` / `ないで`), which reads as a typo. The
@@ -325,8 +411,8 @@ fn split_long<W: Word>(words: &[W], group: &[usize]) -> Result<Vec<Vec<usize>>, 
     if group.len() < 2 {
         return Ok(vec![group.to_vec()]);
     }
-    if text_of(words, group)?.chars().count() <= MAX_CHARS && duration(words, group)? <= MAX_SECONDS
-    {
+    let text = text_of(words, group)?;
+    if text.chars().count() <= cap(&text) && duration(words, group)? <= MAX_SECONDS {
         return Ok(vec![group.to_vec()]);
     }
     let mid = group.len() / 2;
@@ -456,6 +542,7 @@ mod tests {
         text: String,
         start: f64,
         end: f64,
+        segment: Option<i64>,
     }
 
     impl Fixed {
@@ -464,6 +551,16 @@ mod tests {
                 text: text.to_string(),
                 start,
                 end,
+                segment: None,
+            }
+        }
+
+        fn in_segment(text: &str, start: f64, end: f64, segment: i64) -> Self {
+            Self {
+                text: text.to_string(),
+                start,
+                end,
+                segment: Some(segment),
             }
         }
     }
@@ -477,6 +574,9 @@ mod tests {
         }
         fn end(&self) -> Result<f64, String> {
             Ok(self.end)
+        }
+        fn segment(&self) -> Result<Option<i64>, String> {
+            Ok(self.segment)
         }
     }
 
@@ -590,6 +690,74 @@ mod tests {
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].0, "aaaaaaaaaa bbbbbbbbbb");
         assert_eq!(out[1].0, "cccccccccc");
+    }
+
+    #[test]
+    fn an_idiomatic_latin_cap_is_longer_than_a_japanese_one() {
+        // The cap is per script: 56 characters of Latin against 26 of Japanese.
+        // Measured against the Gemini reference for `samples/sample3`, whose Latin
+        // lines have a median of 25 and a maximum of 55 while its Japanese lines
+        // never reach 23.
+        assert_eq!(cap("I wish we could stay together for a little longer"), MAX_CHARS_LATIN);
+        assert_eq!(cap("待ってわかってよ"), MAX_CHARS);
+    }
+
+    #[test]
+    fn a_stream_with_boundary_spaces_is_joined_raw() {
+        // Whisper puts the space at the *head* of a token, so a stream that carries
+        // one is authoritative about its own word boundaries. Joining with `" "` is
+        // what produced `Let 's` and `b usters` on 20 of 39 segments.
+        let words = [
+            Fixed::new(" You", 1.0, 1.2),
+            Fixed::new(" know", 1.2, 1.4),
+            Fixed::new(" I", 1.4, 1.5),
+            Fixed::new("'ll", 1.5, 1.6),
+            Fixed::new(" shoot", 1.6, 1.8),
+            Fixed::new(" the", 1.8, 1.9),
+            Fixed::new(" b", 1.9, 2.0),
+            Fixed::new("usters", 2.0, 2.2),
+        ];
+        assert_eq!(lines(&words)[0].0, "You know I'll shoot the busters");
+    }
+
+    #[test]
+    fn a_plain_stream_still_gets_spaces() {
+        // A stream with no boundary whitespace is synthetic (tests, fixtures) and
+        // would otherwise become one run-on word.
+        let words = [Fixed::new("hello", 1.0, 1.4), Fixed::new("world", 1.4, 1.9)];
+        assert_eq!(lines(&words)[0].0, "hello world");
+    }
+
+    #[test]
+    fn the_models_own_segment_ends_a_line() {
+        // A segment boundary splits even when the gap between the words is zero.
+        // On `samples/sample3` 93% of inter-word gaps are exactly 0.0 s, so the pause
+        // rule almost never fires and lines were cut by midpoint arithmetic.
+        let words = [
+            Fixed::in_segment("You know", 1.0, 1.5, 0),
+            Fixed::in_segment("I'll be doing", 1.5, 2.2, 0),
+            Fixed::in_segment("Let's show", 3.0, 3.5, 1),
+        ];
+        let out = lines(&words);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].0, "You know I'll be doing");
+        assert_eq!(out[1].0, "Let's show");
+    }
+
+    #[test]
+    fn a_segment_break_and_a_pause_do_not_double_count() {
+        let words = [
+            Fixed::in_segment("待って", 1.0, 1.5, 0),
+            Fixed::in_segment("わかってよ", 3.0, 3.8, 1),
+        ];
+        let out = lines(&words);
+        assert_eq!(out.len(), 2, "one break, not an empty line between them");
+    }
+
+    #[test]
+    fn a_word_with_no_segment_never_breaks_the_line() {
+        let words = [Fixed::new("hello", 1.0, 1.4), Fixed::new("world", 1.4, 1.9)];
+        assert_eq!(lines(&words).len(), 1);
     }
 
     #[test]

@@ -130,6 +130,7 @@ impl Gpu for SidecarBackend {
                 start: word.start,
                 end: word.end,
                 probability: word.probability,
+                segment: word.segment,
             })
             .collect())
     }

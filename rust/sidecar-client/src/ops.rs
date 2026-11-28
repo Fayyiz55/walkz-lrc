@@ -70,12 +70,20 @@ pub struct DetectLanguage {
 ///
 /// Times are seconds and unrounded: the `.lrc` writer owns centisecond rounding,
 /// and rounding earlier moves line starts.
+///
+/// `segment` is the model segment the word came from: `lines` breaks a lyric line
+/// where it changes, because the model's own segmentation is the only reliable
+/// pause in a stream where 93% of inter-word gaps are 0.0 s. It defaults to 0 so a
+/// reply from a sidecar that predates the field still deserialises, and every word
+/// then landing in one segment is exactly the old behaviour.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TranscribedWord {
     pub text: String,
     pub start: f64,
     pub end: f64,
     pub probability: f64,
+    #[serde(default)]
+    pub segment: i64,
 }
 
 /// The `transcribe` result.

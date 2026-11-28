@@ -180,6 +180,30 @@ impl port::Word for Item<'_> {
     fn end(&self) -> Result<f64, String> {
         self.number("end")
     }
+    /// The model segment, when the word has one.
+    ///
+    /// Optional on purpose: `Word.segment` is defaulted, so a caller may hand in words
+    /// that never carried one (older fixtures, hand-built tests) and projection must
+    /// fall back to pauses alone rather than raise. A recorded `$object` marker built
+    /// before the field existed has no `segment` key at all, which is exactly that case.
+    /// `None` is returned only for a missing attribute; a present-but-wrong value is a
+    /// real error, as Python would raise on comparison.
+    fn segment(&self) -> Result<Option<i64>, String> {
+        let value = match self {
+            Self::Object(object) => match object.getattr("segment") {
+                Ok(value) => value,
+                Err(_) => return Ok(None),
+            },
+            Self::Marker(attrs) => match attrs.get_item("segment").map_err(|err| err.to_string())? {
+                Some(value) => value,
+                None => return Ok(None),
+            },
+        };
+        if value.is_none() {
+            return Ok(None);
+        }
+        value.extract::<i64>().map(Some).map_err(|err| err.to_string())
+    }
 }
 
 impl port::Line for Item<'_> {
