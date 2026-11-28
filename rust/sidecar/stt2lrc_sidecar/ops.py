@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import re
 import time
 import wave
 from dataclasses import dataclass
@@ -41,6 +42,8 @@ __all__ = [
     "transcribe_with_gaps",
     "sung_holes",
     "merge_words",
+    "credits_only",
+    "without_credits",
     "MODEL_ID",
     "CONFIDENCE_GATE",
 ]
@@ -73,6 +76,10 @@ class Word:
     start: float
     end: float
     probability: float = 0.0
+    # Which model segment this word came from. `lines` uses a change of segment as a
+    # line break, because the model's own segmentation is the only reliable pause in a
+    # word stream where 93% of gaps are 0.0 s.
+    segment: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,13 +283,23 @@ def transcribe(
         condition_on_previous_text=False,
     )
     # The comprehension is the point: `segments` is a generator, and all the GPU
-    # work happens here (trap 5).
-    words = [
-        Word(word.word.strip(), float(word.start), float(word.end), float(word.probability))
-        for segment in segments
-        for word in (segment.words or [])
-        if word.word.strip()
-    ]
+    # work happens here (trap 5). `word.word` is kept exactly as emitted, leading
+    # space and all: the space is the only boundary information the stream carries,
+    # and stripping it here makes `_text` unable to rebuild `Let's` from `Let` `'s`.
+    words: list[Word] = []
+    for segment_index, segment in enumerate(segments):
+        for word in segment.words or []:
+            if not word.word.strip():
+                continue
+            words.append(
+                Word(
+                    word.word,
+                    float(word.start),
+                    float(word.end),
+                    float(word.probability),
+                    segment_index,
+                )
+            )
     return Transcript(words, info.language, float(info.language_probability))
 
 
@@ -310,6 +327,80 @@ _SLICE_ATTEMPTS = 4   # a song with more holes than this is a broken stem, not r
 # keeps a uniformly quiet track from reading as one long hole.
 _AUDIBLE_MEAN = 40.0
 _LOUD_SHARE = 0.15    # of the p95; 0.25 called the stanza's first second "quiet"
+
+# A slice with only 1.5 s of run-up makes Whisper answer with the end of a video,
+# not the song. On `samples/sample3` the hole at 83.5-94.5 s came back as
+# `ご視聴ありがとうございました`, a 73.0 s start as `おやすみなさい`, while a 71.5 s start
+# recovers the real stanza (`Christmas for two` …). So confidence cannot tell a credit
+# card from a lyric: these are the shapes a video rip carries and a song never does.
+_CREDITS = (
+    "ご視聴",
+    "作詞",
+    "作曲",
+    "編曲",
+    "チャンネル",
+    "登録",
+    "おやすみなさい",
+    "ありがとうございました",
+    "初音ミク",
+)
+# Everything a credit line is padded with once the words themselves are gone.
+_CREDIT_FILLER = re.compile(r"[\s・、。,\.!！?？「」『』()（）\[\]【】\-–—~〜/|:：]")
+# The pre-roll that got past the intro card on this song: 10.6 s worked, 8.6 s did
+# not, so 12 s with room. One extra slice per hole, only when the narrow one failed.
+_DEEP_PAD = 12.0
+# Whisper's acoustic window. Asking for more than this is decoded as two windows with
+# no shared context and the answer collapses: measured on `samples/sample3`, a 31.0 s
+# ask returned the single word `me` at 113.5 s, while the same span asked as 30.0 s
+# returned 86 words covering the stanza. Two guards follow: adjacent holes are not
+# merged past this length, and a deep retry never asks for more than this.
+_SLICE_WINDOW = 30.0
+
+
+def credits_only(words: list[Word] | tuple[Word, ...]) -> bool:
+    """Whether everything a segment said was a credit, not a lyric.
+
+    The decision is made on the *whole* segment's text, not per word: Whisper splits a
+    credit line into single-character tokens (`作` `詞` `・` `作` `曲` …), so a per-word
+    substring test matches nothing and the phantom rows survive. Once punctuation and
+    spaces are removed a credit segment is nothing *but* credit words and filler, so
+    every remaining character has to come from the credit phrases themselves; one real
+    word anywhere keeps the segment.
+
+    An empty segment is not a credit line — it said nothing — so this is False for it
+    and the caller decides what an empty decode means.
+    """
+    text = _CREDIT_FILLER.sub("", "".join(word.text for word in words))
+    if not text:
+        return False
+    return any(credit in text for credit in _CREDITS) and all(
+        character in "".join(_CREDITS) for character in text
+    )
+
+
+def without_credits(words: list[Word]) -> list[Word]:
+    """Drop every run of words that came from a credit segment rather than a lyric.
+
+    Whisper answers a video's outro card or title card with text like
+    `ご視聴ありがとうございました` or `作詞・作曲・編曲初音ミク`, and on `samples/sample3` it did
+    that over audio measured as plainly sung (energy 3341-5215).
+
+    A *run* -- consecutive words sharing a segment id -- not a group gathered by id.
+    Gathering by id would break the timeline whenever two decodes use the same ids,
+    which they do: every slice numbers its segments from zero. Runs also keep the
+    output in the order the words were heard.
+    """
+    kept: list[Word] = []
+    run: list[Word] = []
+    for word in words:
+        if run and word.segment != run[-1].segment:
+            if not credits_only(run):
+                kept.extend(run)
+            run = []
+        run.append(word)
+    if run and not credits_only(run):
+        kept.extend(run)
+    return kept
 
 
 def sung_holes(
@@ -353,7 +444,12 @@ def sung_holes(
         if (end - start) * step < minimum:
             continue
         span = (max(start * step - pad, 0.0), min(end * step + pad, limit))
-        if padded and span[0] <= padded[-1][1]:
+        # Never merge into an ask longer than Whisper's own window: it collapses the
+        # decode instead of extending it. Measured on `samples/sample3`, the padded
+        # 82-96 s and 96-116 s holes merge by touch into one 34 s span, and that ask
+        # came back as the single word `me` while each half asked separately
+        # recovered its own stanza.
+        if padded and span[0] <= padded[-1][1] and span[1] - padded[-1][0] <= _SLICE_WINDOW:
             padded[-1] = (padded[-1][0], max(padded[-1][1], span[1]))
         else:
             padded.append(span)
@@ -399,44 +495,90 @@ def transcribe_with_gaps(
     Returns the same `Transcript` the plain call would, with the recovered words
     merged in. The detected language is the first pass's: the gap pass looks for
     words, it does not re-decide what language the song is in.
+
+    A slice whose answer is nothing usable — a credit line, a title card, or silence —
+    is re-run once with a much longer run-up rather than trusted. On `samples/sample3`
+    the 83.5-94.5 s hole answered `ご視聴ありがとうございました` with 1.5 s of lead and
+    `おやすみなさい` at 73.0 s, while a 71.5 s start recovers the whole stanza
+    (`Christmas for two` and the lines after it): tight padding locks onto the intro
+    card, wide padding reaches back into real singing.
     """
     words_of = _words or (lambda path, **kwargs: transcribe(path, **kwargs))
     energy_of = _energy or (lambda path: _energy_profile(path))
     slice_of = _slice or _slice_stem
     seen_slice = _on_slice or (lambda start, end: None)
 
+    def finish(kept: list[Word]) -> Transcript:
+        """The transcript as it ships: no credit segment reaches the `.lrc`."""
+        return Transcript(without_credits(kept), first.language, first.language_probability)
+
     first = words_of(stem, language=language, model_id=model_id, beam_size=beam_size)
     try:
         profile, _duration = energy_of(stem)
     except Exception:  # noqa: BLE001 — a stem we cannot measure is not a lost transcript
-        return first
+        return finish(first.words)
     spans = sung_holes(profile, first.words)[:_SLICE_ATTEMPTS]
     if not spans:
-        return first
+        return finish(first.words)
 
     recovered: list[Word] = []
+    # Every slice numbers its own segments from zero, so a recovered word's id would
+    # collide with the first pass's and grouping would interleave two parts of the
+    # song. Ids are renumbered past everything already present, one range per capture.
+    next_segment = max((word.segment for word in first.words), default=-1) + 1
+
+    def decode(start: float, end: float) -> list[Word]:
+        nonlocal next_segment
+        # The slice begins at `start`, so Whisper's times are relative to it.
+        # Forgetting this offset is invisible in a unit test that never looks at the
+        # numbers and fatal in practice: the stanza came back at 1.5 s.
+        slice_path = slice_of(stem, start, end)
+        got = words_of(
+            slice_path, language=language, model_id=model_id, beam_size=beam_size
+        ).words
+        base = next_segment
+        next_segment += max((word.segment for word in got), default=-1) + 1
+        return [
+            Word(
+                word.text,
+                word.start + start,
+                word.end + start,
+                word.probability,
+                base + word.segment,
+            )
+            for word in got
+        ]
+
+    def usable(decoded: list[Word]) -> list[Word]:
+        """The words worth keeping: none of them credits, and not an empty answer."""
+        return [] if not decoded or credits_only(decoded) else decoded
+
     for start, end in spans:
         seen_slice(start, end)
         try:
-            slice_path = slice_of(stem, start, end)
-            # The slice begins at `start`, so Whisper's times are relative to it.
-            # Forgetting this offset is invisible in a unit test that never looks at
-            # the numbers and fatal in practice: the stanza came back at 1.5 s.
-            recovered.extend(
-                Word(word.text, word.start + start, word.end + start, word.probability)
-                for word in words_of(
-                    slice_path, language=language, model_id=model_id, beam_size=beam_size
-                ).words
-            )
+            got = usable(decode(start, end))
+            if not got:
+                # Reach back for a real run-up, but never past Whisper's window: a
+                # longer ask is decoded as separate windows and collapses.
+                wide_start = max(start - _DEEP_PAD, end - _SLICE_WINDOW, 0.0)
+                seen_slice(wide_start, end)
+                got = usable(decode(wide_start, end))
+            if got:
+                # A wider slice overhears the run-up too, and those words are already
+                # in the first pass. Only the hole itself is being filled.
+                recovered.extend(word for word in got if start <= word.start < end)
         except Exception:  # noqa: BLE001 — a failed slice must not lose the transcript
             continue
-    if not recovered:
-        return first
-    return Transcript(
-        merge_words(first.words, recovered, spans=spans),
-        first.language,
-        first.language_probability,
+    # Credits are rejected last, not first: the model's own credit segment is what
+    # separates the two holes on `samples/sample3`. Dropping it before hole-finding
+    # joined the 82-96 s and 96-116 s holes into one 31 s run, and an ask that long is
+    # decoded as two windows with no shared context: it collapsed to the single word
+    # `me` and the whole stanza was lost. So the phantom rows come out of the finished
+    # transcript, and the spans they occupied stay counted as heard.
+    merged = first.words if not recovered else merge_words(
+        first.words, recovered, spans=spans
     )
+    return finish(merged)
 
 
 def _slice_stem(stem: str | Path, start: float, end: float) -> Path:
@@ -574,6 +716,10 @@ def op_transcribe(args: dict) -> dict:
                 "start": word.start,
                 "end": word.end,
                 "probability": word.probability,
+                # The line builder breaks on a change of segment, so the reply has to
+                # carry it: dropping it here would silently put every word in segment
+                # 0 and undo the whole point of the field.
+                "segment": word.segment,
             }
             for word in transcript.words
         ],
