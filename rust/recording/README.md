@@ -1,6 +1,6 @@
 # Unit recordings — the gate every ported unit must pass
 
-Seven recordings, 4,856 cases. `rust-anything diff` replays one against a Rust
+Seven recordings, 4,874 cases. `rust-anything diff` replays one against a Rust
 build and compares every result value by value. A unit is not ported until its
 recording passes `N/N`.
 
@@ -9,11 +9,11 @@ recording passes `N/N`.
 | Directory | Module | Cases | Recorded from |
 | --- | --- | ---: | --- |
 | `units/script/` | `src/stt2lrc/script.py` | 1009 | pytest `test_script.py` + generated spread |
-| `units/lrc/` | `src/stt2lrc/lrc.py` | 897 | pytest `test_lrc.py` + generated spread |
-| `units/lyrics/` | `src/stt2lrc/lyrics.py` | 341 | pytest `test_lyrics.py` + generated spread |
-| `units/lines/` | `src/stt2lrc/lines.py` | 323 | pytest `test_lines.py` + generated spread |
+| `units/lrc/` | `src/stt2lrc/lrc.py` | 901 | pytest `test_lrc.py` + generated spread |
+| `units/lyrics/` | `src/stt2lrc/lyrics.py` | 345 | pytest `test_lyrics.py` + generated spread |
+| `units/lines/` | `src/stt2lrc/lines.py` | 325 | pytest `test_lines.py` + generated spread |
 | `units/align/` | `src/stt2lrc/align.py` | 190 | pytest `test_align.py` + generated spread |
-| `units/romaji/` | `src/stt2lrc/romaji.py` | 1398 | pytest `test_romaji*.py` + generated spread |
+| `units/romaji/` | `src/stt2lrc/romaji.py` | 1406 | pytest `test_romaji*.py` + generated spread |
 | `units/adapters/` | `align`, `lines`, `lrc`, `audio` results | 698 | plain-data rewrites of those four |
 
 Each directory holds `cases.jsonl` (the recording) and `manifest.json` (the
@@ -87,6 +87,17 @@ there, and each is worth knowing about before recording anything else:
    `ModuleNotFoundError: No module named 'fugashi'` for 82 cases and silently
    recorded `similarity`/`to_romaji` as errors. `replay.sh` now treats that string
    as a hard failure rather than comparing it.
+
+## Known debt
+
+None open. The `align` recording was stale until this work: its recorded `kwargs`
+predated the current signature (it carried `min_confidence` where the tree has
+`duration_lead` and `min_coverage`, ADR-041/042/043), so `replay.sh` reported a
+199-case re-record against a tree copy of 190. It was re-recorded and promoted, and
+the crate copy at `rust/align-rs/cases.jsonl` was refreshed with it: **199/199**
+against the port. Keep the crate copy in step with `units/<unit>/cases.jsonl` — the
+crate's `rust-anything diff` gate reads its own file, so a stale copy there reports a
+pass against expectations nobody is maintaining.
 
 ## Recording, from scratch
 

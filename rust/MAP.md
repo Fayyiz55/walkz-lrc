@@ -104,7 +104,7 @@ Three recordings, all green, all replayable from the tree:
 | --- | --- | ---: | --- |
 | CLI | `./rust/app-cases/replay.sh` | 253 | The binary end to end, stdout/stderr/exit/files |
 | HTTP | `./rust/app-cases/replay.sh` | 289 | Every route, status code and body |
-| Units | `./rust/recording/replay.sh` | 4,856 | Each module's functions, value by value |
+| Units | `./rust/recording/replay.sh` | 4,874 | Each module's functions, value by value |
 
 `rust-anything` keeps exactly one recording config per repo and the CLI and HTTP
 halves need different `run` commands, so both live as
@@ -126,6 +126,13 @@ A real port run says `Build: rust/app/target/release/stt2lrc` and
 `Fallback rate: 0.0% (0/289)`. Both halves also need port 8000 free, so stop the
 quadlet first (`systemctl --user stop stt2lrc.service`) — the HTTP half starts its own
 server there.
+
+`tools/accuracy.py` scores whatever is listening on `127.0.0.1:8000`, and
+`stt2lrc-host.service` keeps running the binary it started with. After a
+`cargo build --release`, `systemctl --user restart stt2lrc-host.service` before scoring,
+or the harness reports the *old* code's numbers against your new Python and looks green.
+Check with `ps -o lstart= -p $(systemctl --user show -p MainPID --value stt2lrc-host.service)`
+against the binary's mtime.
 
 The unit recordings carry three known blind spots, all documented in
 `recording/README.md`: a slots dataclass encodes as a type name (ADR-015), a

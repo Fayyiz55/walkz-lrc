@@ -36,7 +36,9 @@ runtime pieces must be deployed instead of one; `rust/cutover.sh` handles that.
 
 ## ADR-002: Keep faster-whisper 1.2.1 as the ASR engine
 
-Status: accepted (2026-11-20)
+Status: accepted (2026-11-20); the "ASR output is unchanged" claim is superseded for
+the token text (leading spaces are now kept, not stripped) by the decision
+"0010. The model's segments are the line breaks" in the worktree-decisions dir
 
 **Context.** `pyproject.toml` pins `faster-whisper==1.2.1` and `av>=14,<19`
 (av 19 removed the `metadata_errors` kwarg that 1.2.1 passes, which fails at
@@ -1302,6 +1304,10 @@ which was never hard to see, and leave the actual defect — an invisible select
 ---
 
 ## ADR-034: A loud, wordless span in the vocal stem is transcribed again
+
+Status: active; point 3's "padded runs that touch are merged into one slice" is
+superseded by "0010. The model's segments are the line breaks" in the
+worktree-decisions dir (a merge may not exceed Whisper's 30 s window)
 
 **Context.** `tools/accuracy.py` scored the only timed reference,
 `samples/m2-ja/1-06 Tale of the Deep-sea Lily`, at a 190 ms median but only 70% of
