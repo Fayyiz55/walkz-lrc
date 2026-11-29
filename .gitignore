@@ -24,10 +24,10 @@ work/
 
 # The 32 MB reference song is only listened to by hand; the tests read its .lrc,
 # which stays tracked because it is the format contract's reference.
-samples/**/*.m4a
-samples/**/*.mp3
-samples/**/*.flac
-samples/**/*.wav
+python/samples/**/*.m4a
+python/samples/**/*.mp3
+python/samples/**/*.flac
+python/samples/**/*.wav
 
 # A stray duplicate of samples/m2-ja (same .lrc by md5, same 32 MB song) under a
 # directory name with a literal tab in it. Left on disk, not worth tracking.

@@ -106,13 +106,17 @@ fn with_charset(media: &str) -> String {
 /// then two directories up (a checkout keeps it at the repository root). The same
 /// two candidates are reached from this crate's manifest directory, which is
 /// `rust/app`.
+///
+/// The frozen Python reference keeps its own copy of the page under `python/web`
+/// (ADR-011); the last two candidates are for an installed layout, where the page
+/// sits beside the working directory.
 pub fn index() -> Response {
     let candidates = [
         concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../src/stt2lrc/web/index.html"
+            "/../../python/src/stt2lrc/web/index.html"
         ),
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/index.html"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../python/web/index.html"),
         "src/stt2lrc/web/index.html",
         "web/index.html",
     ];

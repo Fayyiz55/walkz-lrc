@@ -1,0 +1,34 @@
+# Built for CPU by default. For a GPU machine, swap the `asr` install line for a
+# CUDA torch wheel from https://download.pytorch.org/whl/cu124 and drop the
+# CPU-only pip index argument.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=4 \
+    STT2LRC_WORK=/work
+
+# ffmpeg decodes every container in the library (ALAC in MP4, DSD, WavPack);
+# Demucs and faster-whisper need it too.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY web ./web
+
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+ && pip install --no-cache-dir ".[asr,web]"
+
+# The models live outside the image so a rebuild does not re-download ~1.5 GB.
+ENV HF_HOME=/models \
+    TORCH_HOME=/models
+
+EXPOSE 8000
+VOLUME ["/work", "/models"]
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"
+
+CMD ["uvicorn", "stt2lrc.api:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -31,7 +31,7 @@ import pytest
 pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[3]
-APP = REPO / "src" / "stt2lrc" / "transcribe.py"
+APP = REPO / "python" / "src" / "stt2lrc" / "transcribe.py"
 
 # A 25 s clip with real vocals, already used by the HTTP fixtures. Separated once
 # per session into /tmp/opencode/stem-cache and reused by every test here.
@@ -44,7 +44,7 @@ def load_app_module():
     It only imports `stt2lrc.audio` for `SAMPLE_RATE`, and that module imports
     nothing heavy, so the package is importable with `src` on the path.
     """
-    src = REPO / "src"
+    src = REPO / "python" / "src"
     if str(src) not in sys.path:
         sys.path.insert(0, str(src))
     from stt2lrc import transcribe as app

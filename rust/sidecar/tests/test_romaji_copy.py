@@ -2,7 +2,7 @@
 
 ADR-019 keeps `to_romaji` in Python, so the sidecar owns a copy of `romaji.py` and
 its dependency `script.py`. Two copies of one module is exactly the kind of debt
-that rots quietly: an edit to `src/stt2lrc/romaji.py` would improve the app and
+that rots quietly: an edit to `python/src/stt2lrc/romaji.py` would improve the app and
 leave the sidecar producing the old text, and the recorded romaji gate would still
 pass because it only ever runs one of them.
 
@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-APP_PACKAGE = REPO / "src" / "stt2lrc"
+APP_PACKAGE = REPO / "python" / "src" / "stt2lrc"
 SIDECAR_PACKAGE = Path(__file__).resolve().parents[1] / "stt2lrc_sidecar"
 CASES = REPO / "rust" / "recording" / "units" / "romaji" / "cases.jsonl"
 
@@ -42,16 +42,16 @@ def test_the_copy_is_byte_identical(name):
     app = (APP_PACKAGE / name).read_bytes()
     side = (SIDECAR_PACKAGE / name).read_bytes()
     assert app == side, (
-        f"{name} has drifted from src/stt2lrc/{name}. If the change was intended "
+        f"{name} has drifted from python/src/stt2lrc/{name}. If the change was intended "
         f"for the sidecar only, say so and delete this parametrisation; otherwise "
-        f"`cp src/stt2lrc/{name} rust/sidecar/stt2lrc_sidecar/{name}`."
+        f"`cp python/src/stt2lrc/{name} rust/sidecar/stt2lrc_sidecar/{name}`."
     )
 
 
 def load_app_module(name):
-    src = str(REPO / "src")
+    src = str(REPO / "python" / "src")
     if src not in sys.path:
-        sys.path.insert(0, str(REPO / "src"))
+        sys.path.insert(0, str(REPO / "python" / "src"))
     return __import__(f"stt2lrc.{name}", fromlist=[name])
 
 

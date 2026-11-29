@@ -154,10 +154,10 @@ else
 
     # Not one of the four, and never a failure: since ADR-021 the server half starts
     # no Python at all, so the reference venv is only needed to roll back (step 5).
-    if [ -x "$REPO/.venv/bin/python" ]; then
-        say_ok "reference .venv: $REPO/.venv/bin/python (rollback only, step 5)"
+    if [ -x "$REPO/python/.venv/bin/python" ]; then
+        say_ok "reference .venv: $REPO/python/.venv/bin/python (rollback only, step 5)"
     else
-        say_warn "no $REPO/.venv/bin/python: the Rust app does not need it, but step 5's rollback commands assume the reference venv is installed"
+        say_warn "no $REPO/python/.venv/bin/python: the Rust app does not need it, but step 5's rollback commands assume the reference venv is installed"
     fi
 
     if [ "$MISSING" -ne 0 ]; then
@@ -313,7 +313,7 @@ printf '   you prefer not to touch the system prefix.\n\n'
 printf '   There are now two different programs called `stt2lrc`:\n\n'
 printf '     - this Rust binary, and\n'
 printf '     - the Python console script that `pip install -e .` put at\n'
-printf '       %s/.venv/bin/stt2lrc\n\n' "$REPO"
+printf '       %s/python/.venv/bin/stt2lrc\n\n' "$REPO"
 printf '   The one that wins is whichever directory comes first on PATH. Right now\n'
 printf '   `command -v stt2lrc` says: %s\n\n' "$(command -v stt2lrc 2>/dev/null || echo '(not found)')"
 printf '   You decide which one that should be. Installing into /usr/local/bin does\n'
@@ -344,12 +344,12 @@ not restoring anything."
 
 printf 'If the Rust binary disappoints you:\n\n'
 printf '  - with the repo venv already installed:\n\n'
-printf '        %s/.venv/bin/stt2lrc song.m4a\n\n' "$REPO"
-printf '        %s/.venv/bin/uvicorn stt2lrc.api:app --port 8000\n\n' "$REPO"
+printf '        ( cd %s/python && .venv/bin/stt2lrc song.m4a )\n\n' "$REPO"
+printf '        ( cd %s/python && .venv/bin/uvicorn stt2lrc.api:app --port 8000 )\n\n' "$REPO"
 printf '  - or rebuild the dev environment from scratch:\n\n'
-printf '        python3.12 -m venv %s/.venv\n' "$REPO"
-printf '        %s/.venv/bin/pip install -e "%s[asr,web]"\n' "$REPO" "$REPO"
-printf '        %s/.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124\n\n' "$REPO"
+printf '        python3.12 -m venv %s/python/.venv\n' "$REPO"
+printf '        %s/python/.venv/bin/pip install -e "%s/python[asr,web]"\n' "$REPO" "$REPO"
+printf '        %s/python/.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cu124\n\n' "$REPO"
 printf '  - and the old image, from the untouched Containerfile:\n\n'
 printf '        podman build -t stt2lrc .\n\n'
 printf '  Undo step 4 if you installed over something:\n\n'

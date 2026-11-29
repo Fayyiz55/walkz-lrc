@@ -8,10 +8,10 @@ work/
 sample example/
 
 # Sample media is listened to by hand; nothing in the image reads it.
-samples/**/*.m4a
-samples/**/*.mp3
-samples/**/*.flac
-samples/**/*.wav
+python/samples/**/*.m4a
+python/samples/**/*.mp3
+python/samples/**/*.flac
+python/samples/**/*.wav
 
 # The Python dev environment. The image builds its own /app/.venv for the
 # sidecar; the host's has 5.4 GB of CUDA wheels that are the wrong platform.

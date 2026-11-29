@@ -345,7 +345,7 @@ These are the ones a resuming session would otherwise rediscover.
   shifted by the slice's start**. Forgetting it still *looks* fixed — the words
   arrive, the hole closes — while they all pile up at ~1.5 s. Assert
   `start + 0.5`, not just which words came back.
-  (b) It exists **twice**: `src/stt2lrc/transcribe.py` (CLI, container fallback) and
+  (b) It exists **twice**: `python/src/stt2lrc/transcribe.py` (CLI, container fallback) and
   `rust/sidecar/stt2lrc_sidecar/ops.py` (the canonical Rust host on :8000). Fixing
   only the Python one makes `tools/accuracy.py` pass while the live service is
   unchanged — which is exactly how the first version looked green.

@@ -13,7 +13,7 @@ report as such instead of counting against the score (see `NO_OPS`).
 
 Run it with the dev venv, which has numpy and fugashi:
 
-    .venv/bin/python rust/recording/rust_mutation_audit.py
+    python/.venv/bin/python rust/recording/rust_mutation_audit.py
 
 It edits the crate in place and restores it, so it must not run while another build is in
 flight. Exit code is the number of mutations that survived.
@@ -37,7 +37,7 @@ GATE_TIMEOUT = 180.0
 BUILD_TIMEOUT = 600.0
 PORT = CRATE / "src" / "port.rs"
 CHECK = REPO / "rust" / "recording" / "check_rust.py"
-VENV_BIN = REPO / ".venv" / "bin"
+VENV_BIN = REPO / "python" / ".venv" / "bin"
 
 # The mutations that are no-ops: they cannot be caught by any recording, so they are
 # reported as no-ops rather than as survivors, and the score is over the rest. Kept in

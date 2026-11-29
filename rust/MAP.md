@@ -72,17 +72,17 @@ the Rust port. Gate column names the recording that actually decides it.
 
 | Unit | Source | Lines | Wave | Gate | State | Notes |
 | --- | --- | ---: | --- | --- | --- | --- |
-| `script` | `src/stt2lrc/script.py` | 56 | A | `units/script` 1009 | done | NFKC, katakana fold, charset tests. 1009/1009, 14.97x |
-| `lrc` | `src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
-| `lyrics` | `src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
-| `lines` | `src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
-| `align` | `src/stt2lrc/align.py` | 553 | B | `units/adapters` 177 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 177/177, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
-| `romaji` | `src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
-| `audio` | `src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 19 unit tests |
-| `jobs` | `src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 46 unit tests, 28 path cases 0 mismatches |
-| `cli` | `src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | done | Three modes. 253/253 CLI replay, 0% fallback |
-| `api` | `src/stt2lrc/api.py` | 215 | C | `app-cases` 537 | done | axum; 10 routes, 3 upload shapes, DELETE frees the upload (ADR-039). 289/289 HTTP replay, 0% fallback |
-| `transcribe` | `src/stt2lrc/transcribe.py` | 455 | — | sidecar 42 + 5 slow | done | Moved to `rust/sidecar`; JSON-Lines, seeded (ADR-013). **Gap pass lives in both copies** (ADR-034) |
+| `script` | `python/src/stt2lrc/script.py` | 56 | A | `units/script` 1009 | done | NFKC, katakana fold, charset tests. 1009/1009, 14.97x |
+| `lrc` | `python/src/stt2lrc/lrc.py` | 153 | A | `units/lrc` 897 + `units/adapters` 221 | done | Output contract; no trailing newline. 901/901 + 221/221, 1.89x |
+| `lyrics` | `python/src/stt2lrc/lyrics.py` | 78 | A | `units/lyrics` 345 | done | cp932/EUC-JP, lrc/srt stripping. 345/345, 72,219-sample decode sweep |
+| `lines` | `python/src/stt2lrc/lines.py` | 192 | A | `units/lines` 323 + `units/adapters` 287 | done | Grouping, split, collapse; pure. 323/323 + 287/287, 1.40x |
+| `align` | `python/src/stt2lrc/align.py` | 553 | B | `units/adapters` 177 + `units/align` 190 | done, gate closed | DP + difflib fallback. 190/190 + 177/177, 18.44x. **Mutation audit 16/16** (ADR-024, was 9/17): every mutation is caught by the adapter gate or a crate test |
+| `romaji` | `python/src/stt2lrc/romaji.py` | 301 | B | `units/romaji` 1406 | done (sidecar) | lindera has no `feature.kana`; ADR-019 keeps it in Python |
+| `audio` | `python/src/stt2lrc/audio.py` | 137 | C | `units/adapters` 13 | done | ffprobe/ffmpeg subprocesses, `preview`. 13/13 byte-exact, 19 unit tests |
+| `jobs` | `python/src/stt2lrc/jobs.py` | 440 | C | `app-cases` 537 | done | Engine, stages, cache, romaji branch. 46 unit tests, 28 path cases 0 mismatches |
+| `cli` | `python/src/stt2lrc/cli.py` | 172 | C | `app-cases` 537 | done | Three modes. 253/253 CLI replay, 0% fallback |
+| `api` | `python/src/stt2lrc/api.py` | 215 | C | `app-cases` 537 | done | axum; 10 routes, 3 upload shapes, DELETE frees the upload (ADR-039). 289/289 HTTP replay, 0% fallback |
+| `transcribe` | `python/src/stt2lrc/transcribe.py` | 455 | — | sidecar 42 + 5 slow | done | Moved to `rust/sidecar`; JSON-Lines, seeded (ADR-013). **Gap pass lives in both copies** (ADR-034) |
 | `web/index.html` | `web/index.html` | 2,198 | — | keep (asset) | — | Served unchanged by axum. Clear = tab reset + `forget` + DELETE (ADR-038/039) |
 | `tools/eval.py` | `tools/eval.py` | 72 | — | keep (dev tool) | — | Stays Python |
 | `tools/reference_onsets.py` | `tools/reference_onsets.py` | 143 | — | keep (dev tool) | — | Is each timed reference independent of our own output? Spectral flux plus a shuffled control; 155/90 ms against 399/439 ms (ADR-040/041) |

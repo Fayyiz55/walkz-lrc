@@ -8,5 +8,5 @@
 # checkout is no longer the working directory and `stt2lrc` is not importable.
 set -e
 repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-PYTHONPATH="$repo/src" exec "$repo/.venv/bin/python" -m uvicorn \
+PYTHONPATH="$repo/python/src" exec "$repo/python/.venv/bin/python" -m uvicorn \
     stt2lrc.api:app --host 127.0.0.1 --port "${PORT:?PORT is not set}"

@@ -8,12 +8,12 @@ recording passes `N/N`.
 
 | Directory | Module | Cases | Recorded from |
 | --- | --- | ---: | --- |
-| `units/script/` | `src/stt2lrc/script.py` | 1009 | pytest `test_script.py` + generated spread |
-| `units/lrc/` | `src/stt2lrc/lrc.py` | 901 | pytest `test_lrc.py` + generated spread |
-| `units/lyrics/` | `src/stt2lrc/lyrics.py` | 345 | pytest `test_lyrics.py` + generated spread |
-| `units/lines/` | `src/stt2lrc/lines.py` | 325 | pytest `test_lines.py` + generated spread |
-| `units/align/` | `src/stt2lrc/align.py` | 190 | pytest `test_align.py` + generated spread |
-| `units/romaji/` | `src/stt2lrc/romaji.py` | 1406 | pytest `test_romaji*.py` + generated spread |
+| `units/script/` | `python/src/stt2lrc/script.py` | 1009 | pytest `test_script.py` + generated spread |
+| `units/lrc/` | `python/src/stt2lrc/lrc.py` | 901 | pytest `test_lrc.py` + generated spread |
+| `units/lyrics/` | `python/src/stt2lrc/lyrics.py` | 345 | pytest `test_lyrics.py` + generated spread |
+| `units/lines/` | `python/src/stt2lrc/lines.py` | 325 | pytest `test_lines.py` + generated spread |
+| `units/align/` | `python/src/stt2lrc/align.py` | 190 | pytest `test_align.py` + generated spread |
+| `units/romaji/` | `python/src/stt2lrc/romaji.py` | 1406 | pytest `test_romaji*.py` + generated spread |
 | `units/adapters/` | `align`, `lines`, `lrc`, `audio` results | 698 | plain-data rewrites of those four |
 
 Each directory holds `cases.jsonl` (the recording) and `manifest.json` (the
@@ -110,7 +110,7 @@ R=/home/faiz/project/stt-to-lrc
 cd $R
 
 # one unit, out of tree (a fresh directory: see "Dirty working directories")
-rust-anything bridge . src/stt2lrc/lrc.py --force --name lrc-rs --out /tmp/u/lrc
+rust-anything bridge . python/src/stt2lrc/lrc.py --force --name lrc-rs --out /tmp/u/lrc
 ( cd /tmp/u/lrc && PATH=$R/.venv/bin:$PATH PYTHONPATH=$R/src rust-anything record . \
     --count 150 --from-tests -- $R/.venv/bin/python -m pytest $R/tests/test_lrc.py -q )
 

@@ -111,12 +111,12 @@ Rust comes only after replay is green.
 
 Status: accepted (2026-11-20)
 
-**Context.** `analyze` groups the repo into two units: `src/stt2lrc/` (2,083
+**Context.** `analyze` groups the repo into two units: `python/src/stt2lrc/` (2,083
 lines, blocked only because `fastapi` has no Rust equivalent — a false
 blocker, since the app uses six routes and a form parser, not a framework) and
 `tools/` (53 lines).
 
-**Decision.** Port all of `src/stt2lrc/` and the parts of `tools/` that the app
+**Decision.** Port all of `python/src/stt2lrc/` and the parts of `tools/` that the app
 needs. Keep out of Rust: `transcribe.py` (sidecar), `web/index.html` (served as
 a static asset, unchanged), `tools/eval.py` (a dev tool that validates the
 post-cutover `--batched` flag), and `tests/` (the recording source).
@@ -206,7 +206,8 @@ left on the table intentionally until it can be measured.
 
 ## ADR-010: Direct cutover, original kept as reference
 
-Status: accepted (2026-11-20)
+Status: accepted (2026-11-20); where the reference lives is superseded by ADR-011
+(it moves to `python/`, and the app is published as two repositories)
 
 **Context.** The app is a local tool: one user, one machine, a Podman container,
 a `work/` directory and a `/models` volume. Running two production paths side by
@@ -1369,7 +1370,7 @@ singing, where the stem is uniformly loud and there is no onset to snap to. The
 be fitting the sample, not fixing the aligner.
 
 **Consequences.** Two implementations carry this, because the sidecar owns its own
-copy: `src/stt2lrc/transcribe.py` (used by `jobs.py`, and by the container's Python
+copy: `python/src/stt2lrc/transcribe.py` (used by `jobs.py`, and by the container's Python
 fallback) and `rust/sidecar/stt2lrc_sidecar/ops.py` (used by the canonical Rust
 host). They must be changed together or the accuracy harness will pass against one
 server and fail against the other — which is exactly how the Python-only version

@@ -196,7 +196,7 @@ MUTATIONS = [
     ),
 ]
 
-VENV_BIN = REPO / ".venv" / "bin"
+VENV_BIN = REPO / "python" / ".venv" / "bin"
 
 
 def case_env(tree: Path) -> dict:
@@ -327,7 +327,7 @@ def main(argv: list[str]) -> int:
     for recording in sorted({r for m in chosen for r in m[4].split()}):
         with tempfile.TemporaryDirectory(prefix="stt2lrc-base-") as tmp:
             tree = Path(tmp)
-            shutil.copytree(REPO / "src" / "stt2lrc", tree / "stt2lrc")
+            shutil.copytree(REPO / "python" / "src" / "stt2lrc", tree / "stt2lrc")
             shutil.copy(ADAPTERS, tree / "adapters.py")
             env = case_env(tree)
             cases = load_cases(recording)
@@ -355,7 +355,7 @@ def main(argv: list[str]) -> int:
         for recording in recordings.split():
             with tempfile.TemporaryDirectory(prefix="stt2lrc-mut-") as tmp:
                 tree = Path(tmp)
-                shutil.copytree(REPO / "src" / "stt2lrc", tree / "stt2lrc")
+                shutil.copytree(REPO / "python" / "src" / "stt2lrc", tree / "stt2lrc")
                 shutil.copy(ADAPTERS, tree / "adapters.py")
 
                 target = tree / "stt2lrc" / f"{module}.py"

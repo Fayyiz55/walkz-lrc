@@ -18,7 +18,7 @@ Packages come after the workspace packages they use. Inside a package, port by w
 
 | Wave | Unit | Status | Lines | Readiness | Bridge | Main risks |
 | ---: | --- | --- | ---: | ---: | --- | --- |
-| 0 | `src/stt2lrc/` | blocked | 2083 | 0 | PyO3 | String offsets and slicing (26); Hash iteration order (13) |
+| 0 | `python/src/stt2lrc/` | blocked | 2083 | 0 | PyO3 | String offsets and slicing (26); Hash iteration order (13) |
 | 1 | `tools/` | caution | 53 | 93 | PyO3 | String offsets and slicing (2); Dynamic typing (1) |
 
 ## PyPI dependencies
@@ -35,7 +35,7 @@ Packages come after the workspace packages they use. Inside a package, port by w
 
 ## Blocked
 
-- `src/stt2lrc/`: `fastapi` has no Rust equivalent.
+- `python/src/stt2lrc/`: `fastapi` has no Rust equivalent.
 
 ## Risk guide
 
@@ -60,8 +60,8 @@ Shape: **server**.
 | Entry point | Kind | Found from |
 | --- | --- | --- |
 | stt2lrc: `stt2lrc.cli:main` | cli | pyproject.toml scripts |
-| `src/stt2lrc/api.py` | server | `FastAPI(` at src/stt2lrc/api.py:19 |
-| `src/stt2lrc/cli.py` | cli | `if __name__ == "__main__"` at src/stt2lrc/cli.py:171 |
+| `python/src/stt2lrc/api.py` | server | `FastAPI(` at python/src/stt2lrc/api.py:19 |
+| `python/src/stt2lrc/cli.py` | cli | `if __name__ == "__main__"` at python/src/stt2lrc/cli.py:171 |
 | `tools/eval.py` | cli | `if __name__ == "__main__"` at tools/eval.py:71 |
 
 ### Every dependency
@@ -80,16 +80,16 @@ Shape: **server**.
 
 ### Pieces, in port order
 
-- wave 0: `src/stt2lrc/` (2083 lines)
+- wave 0: `python/src/stt2lrc/` (2083 lines)
 - wave 1: `tools/` (53 lines)
 
 ### Decisions for the user
 
-**D1** (shape): The app is a server, entered through stt2lrc (stt2lrc.cli:main), src/stt2lrc/api.py, src/stt2lrc/cli.py, tools/eval.py. Port every entry point, in that shape?
+**D1** (shape): The app is a server, entered through stt2lrc (stt2lrc.cli:main), python/src/stt2lrc/api.py, python/src/stt2lrc/cli.py, tools/eval.py. Port every entry point, in that shape?
 
 > Yes: an axum front door (`app front-door`) takes the server over first
 
-**D2** (blocked src/stt2lrc/): src/stt2lrc/ is blocked: `fastapi` has no Rust equivalent. Rework that part in Rust, or keep the unit outside?
+**D2** (blocked python/src/stt2lrc/): python/src/stt2lrc/ is blocked: `fastapi` has no Rust equivalent. Rework that part in Rust, or keep the unit outside?
 
 > Research the blocker first; then port it with the piece that uses it
 

@@ -1,6 +1,6 @@
 """The gap pass, in the sidecar, where the canonical server actually runs.
 
-`src/stt2lrc/transcribe.py` has the same tests. They are duplicated here on
+`python/src/stt2lrc/transcribe.py` has the same tests. They are duplicated here on
 purpose: ADR-034's consequence is that **two** implementations carry this pass, and
 the harness scores whatever server is listening. A test that only guards the Python
 copy would stay green while the Rust host — the one on `127.0.0.1:8000` — served

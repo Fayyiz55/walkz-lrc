@@ -134,7 +134,7 @@ def dataclasses_of():
     import stt2lrc
 
     found = {}
-    for path in sorted((REPO / "src" / "stt2lrc").glob("*.py")):
+    for path in sorted((REPO / "python" / "src" / "stt2lrc").glob("*.py")):
         module = importlib.import_module(f"stt2lrc.{path.stem}")
         for name in dir(module):
             obj = getattr(module, name)
@@ -253,6 +253,6 @@ def subprocess_check(unit: str, crate: Path) -> int:
 
 
 if __name__ == "__main__":
-    if str(REPO / "src") not in sys.path:
-        sys.path.insert(0, str(REPO / "src"))
+    if str(REPO / "python" / "src") not in sys.path:
+        sys.path.insert(0, str(REPO / "python" / "src"))
     raise SystemExit(main())

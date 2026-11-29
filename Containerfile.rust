@@ -72,9 +72,9 @@ COPY rust/sidecar/stt2lrc_sidecar rust/sidecar/stt2lrc_sidecar
 # must exist even though nothing is copied into it.
 RUN mkdir -p rust/sidecar-client
 
-# The `/` route reads the page from disk; `CARGO_MANIFEST_DIR/../../web/index.html`
-# is `/app/web/index.html`.
-COPY web ./web
+# The `/` route reads the page from disk; `CARGO_MANIFEST_DIR/../../python/web/index.html`
+# is `/app/python/web/index.html` (ADR-011: the page lives with the frozen reference).
+COPY python/web ./python/web
 
 EXPOSE 8000
 VOLUME ["/work", "/models"]

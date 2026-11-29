@@ -19,7 +19,7 @@
 set -u
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "$here/../.." && pwd)
-python=$repo/.venv/bin/python
+python=$repo/python/.venv/bin/python
 [ -x "$python" ] || { echo "no venv python at $python" >&2; exit 1; }
 
 work=${TMPDIR:-/tmp}/stt2lrc-replay
@@ -74,7 +74,7 @@ for unit in $units; do
     fi
 
     name=$(name_of "$unit")
-    if ! rust-anything bridge "$repo" "$(target_of "$unit")" --force \
+    if ! rust-anything bridge "$repo/python" "$(target_of "$unit")" --force \
         --name "$name" --out "$out" >/dev/null 2>&1; then
         echo "$unit: bridge failed"
         failed=$((failed + 1))
@@ -83,7 +83,7 @@ for unit in $units; do
 
     if files=$(from_tests "$unit"); then
         set -- --count 150 --from-tests -- "$python" -m pytest
-        for f in $files; do set -- "$@" "$repo/tests/$f"; done
+        for f in $files; do set -- "$@" "$repo/python/tests/$f"; done
         set -- "$@" -q
         recorded=""
     else
@@ -94,7 +94,7 @@ for unit in $units; do
         set -- "$@" "$recorded"
     fi
 
-    if ! ( cd "$out" && PATH="$repo/.venv/bin:$PATH" PYTHONPATH="$repo/src" \
+    if ! ( cd "$out" && PATH="$repo/python/.venv/bin:$PATH" PYTHONPATH="$repo/python/src" \
         rust-anything record . "$@" >/dev/null 2>&1 ); then
         echo "$unit: record failed"
         failed=$((failed + 1))
