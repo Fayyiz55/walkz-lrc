@@ -51,7 +51,7 @@ inputs() {
 target_of() {
     case $1 in
     adapters) echo "rust/recording/adapters.py" ;;
-    *) echo "src/stt2lrc/$1.py" ;;
+    *) echo "python/src/stt2lrc/$1.py" ;;
     esac
 }
 
@@ -74,7 +74,7 @@ for unit in $units; do
     fi
 
     name=$(name_of "$unit")
-    if ! rust-anything bridge "$repo/python" "$(target_of "$unit")" --force \
+    if ! rust-anything bridge "$repo" "$(target_of "$unit")" --force \
         --name "$name" --out "$out" >/dev/null 2>&1; then
         echo "$unit: bridge failed"
         failed=$((failed + 1))
