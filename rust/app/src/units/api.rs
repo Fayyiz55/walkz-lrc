@@ -304,6 +304,33 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
         };
     }
 
+    // Two inputs added after the original seven (ADR-058, ADR-062). They are read
+    // after validation so the documented field order, and therefore every recorded
+    // 422, is unchanged. Both are optional: a client that never sends them gets
+    // `large-v3` and a separated run, exactly as before.
+    let mut model = crate::config::resolve(None);
+    match field(&form, "model") {
+        Field::Absent => {}
+        Field::Text(text) if text.is_empty() => {}
+        Field::Text(text) => match jobs_rs::Model::parse(&text) {
+            Some(chosen) => model = chosen,
+            None => return detail(StatusCode::BAD_REQUEST, "model must be small, medium or large-v3"),
+        },
+        Field::File(_) => return detail(StatusCode::BAD_REQUEST, "model must be a string"),
+    }
+    let mut separated = true;
+    match field(&form, "separated") {
+        Field::Absent => {}
+        Field::Text(text) if text.is_empty() => {}
+        Field::Text(text) => match validate::python_bool(&text) {
+            Some(flag) => separated = flag,
+            None => {
+                return detail(StatusCode::BAD_REQUEST, "separated must be a boolean");
+            }
+        },
+        Field::File(_) => return detail(StatusCode::BAD_REQUEST, "separated must be a boolean"),
+    }
+
     if language != "ja" && language != "en" && language != "auto" {
         return detail(StatusCode::BAD_REQUEST, "language must be ja, en or auto");
     }
@@ -433,6 +460,8 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
     job.title = jobs_rs::py_strip(&named).to_string();
     job.replace_romaji = replace;
     job.with_romaji = romaji;
+    job.model = model;
+    job.separated = separated;
     let stored = app.registry.submit(job);
     // The job owns the staging directory now, and `/audio` streams from it.
     staging.keep();
@@ -1713,6 +1742,64 @@ mod tests {
 
     use super::*;
 
+    /// The document is a constant, so nothing but a test keeps it honest. This is
+    /// the check `units/openapi.rs` names in its own doc comment.
+    ///
+    /// Two things are asserted, and the second is the one that matters here: the
+    /// route list must match the router's, so adding or renaming a handler
+    /// invalidates the document; and the create-job form must list every field the
+    /// handler reads, so a new input cannot be accepted and left undocumented.
+    ///
+    /// Nine paths, not ten: the router answers `/openapi.json` and FastAPI's own
+    /// generator does not describe it, so the recorded document does not either. The
+    /// tenth is checked here as the deliberate omission rather than dropped silently.
+    #[test]
+    fn the_document_still_describes_the_ten_routes() {
+        let document = crate::pyjson::loads(openapi::DOCUMENT).expect("the document is JSON");
+        let paths = document.get("paths").expect("paths");
+        let expected = [
+            ("/", "get"),
+            ("/api/jobs", "post"),
+            ("/api/jobs/{job_id}", "get"),
+            ("/api/jobs/{job_id}", "delete"),
+            ("/api/jobs/{job_id}/rows", "put"),
+            ("/api/jobs/{job_id}/audio", "get"),
+            ("/api/jobs/{job_id}/lrc", "get"),
+            ("/api/jobs/{job_id}/download", "get"),
+            ("/api/health", "get"),
+        ];
+        for (path, method) in expected {
+            let operation = paths
+                .get(path)
+                .unwrap_or_else(|| panic!("the document lost {path}"))
+                .get(method)
+                .unwrap_or_else(|| panic!("the document lost {method} {path}"));
+            assert!(
+                operation.get("operationId").and_then(|id| id.as_str()).is_some(),
+                "{method} {path} has no operationId"
+            );
+        }
+        assert!(
+            paths.get("/openapi.json").is_none(),
+            "the tenth route is served but not documented, as FastAPI leaves it"
+        );
+
+        // The form's fields, in the order the handler validates them. `model` and
+        // `separated` are the two that arrived with ADR-058/ADR-062; if a third is
+        // ever read, this list is where the omission shows up.
+        let form = document
+            .get("components")
+            .and_then(|components| components.get("schemas"))
+            .and_then(|schemas| schemas.get("Body_create_job_api_jobs_post"))
+            .and_then(|body| body.get("properties"))
+            .expect("the create-job form");
+        for field in [
+            "audio", "lyrics", "language", "title", "mode", "replace", "romaji", "model", "separated",
+        ] {
+            assert!(form.get(field).is_some(), "the form does not document {field}");
+        }
+    }
+
     #[test]
     fn a_urlencoded_form_keeps_last_wins_and_decodes_escapes() {
         let form = urlencoded(b"audio=a&language=ja&audio=b&title=My+Song");
@@ -2297,4 +2384,6 @@ mod range_tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+
 }

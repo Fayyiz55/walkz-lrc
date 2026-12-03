@@ -20,7 +20,7 @@
 
 use std::path::{Path, PathBuf};
 
-use jobs_rs::{Gpu, SpokenWord, Text};
+use jobs_rs::{Gpu, Model, Separator, SpokenWord, Text};
 use lrc_rs::port::Line;
 use sidecar_client::client::{Sidecar, SidecarError};
 use sidecar_client::ops::{DetectLanguage, Transcribed};
@@ -71,6 +71,22 @@ impl SidecarBackend {
         }
     }
 
+    /// The handshake the sidecar sent, or `None` when it did not answer.
+    ///
+    /// `setup` needs the distinction: "the sidecar said cpu" is a measurement, and
+    /// "the sidecar is not installed" is not. Collapsing them would recommend from an
+    /// assumption while printing it as a fact.
+    ///
+    /// The `ping` is not decorative: `ready()` reads the handshake a running child
+    /// already sent, and nothing is running until something asks. Without this every
+    /// `setup` on an installed machine would claim the sidecar was unreachable.
+    pub fn detected(&self) -> Option<sidecar_client::Ready> {
+        if self.sidecar.ping().is_err() {
+            return None;
+        }
+        self.sidecar.ready()
+    }
+
     /// The `TypeName: message` form, for the engine's `JobError`.
     fn text(error: SidecarError) -> String {
         error.to_port_string()
@@ -94,19 +110,6 @@ impl Gpu for SidecarBackend {
             .map_err(|error| error.0)
     }
 
-    /// `transcribe.separate`: the vocal stem, written under `workdir`.
-    ///
-    /// The reply carries the path the child wrote, which is the same path the engine
-    /// then caches, so the value is passed straight through rather than rebuilt.
-    fn separate(&self, wav: &Path, workdir: &Path) -> Result<PathBuf, String> {
-        let reply = self
-            .sidecar
-            .separate(wav, workdir, None)
-            .map_err(Self::text)?;
-        Ok(PathBuf::from(reply.stem))
-    }
-
-    /// `transcribe.detect_language`: the vote and its confidence.
     fn detect_language(&self, stem: &Path) -> Result<(String, f64), String> {
         let reply: DetectLanguage = self.sidecar.detect_language(stem).map_err(Self::text)?;
         Ok((reply.language, reply.confidence))
@@ -117,10 +120,21 @@ impl Gpu for SidecarBackend {
     /// The engine only reads the three fields it needs; `probability` is carried
     /// because a caller may want to weight on it later, and dropping it here would
     /// mean a second protocol field to add back.
-    fn transcribe(&self, stem: &Path, language: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+    ///
+    /// `model` is the job's checkpoint and `separated` its input's provenance. Both
+    /// cross the pipe because they change the answer: `--model small` asks for a
+    /// different checkpoint, and an unseparated run must skip the gap pass whose
+    /// energy profile would read instruments as holes.
+    fn transcribe(
+        &self,
+        stem: &Path,
+        language: Option<&str>,
+        model: &Model,
+        separated: bool,
+    ) -> Result<Vec<SpokenWord>, String> {
         let reply: Transcribed = self
             .sidecar
-            .transcribe(stem, language)
+            .transcribe(stem, language, model.id(), separated)
             .map_err(Self::text)?;
         Ok(reply
             .words
@@ -133,6 +147,32 @@ impl Gpu for SidecarBackend {
                 segment: word.segment,
             })
             .collect())
+    }
+
+    /// The provider the sidecar reported, for ADR-058's `ep:` note.
+    ///
+    /// Reads the cached handshake rather than pinging: by the time a job is done the
+    /// child has answered, and a ping here would be a round trip on the result path.
+    /// A sidecar that never answered keeps the note silent instead of guessing.
+    fn device(&self) -> Option<String> {
+        self.sidecar
+            .ready()
+            .map(|ready| ready.device)
+            .filter(|device| !device.is_empty())
+    }
+}
+
+/// `transcribe.separate`: the vocal stem, written under `workdir`.
+///
+/// The reply carries the path the child wrote, which is the same path the engine
+/// then caches, so the value is passed straight through rather than rebuilt.
+impl Separator for SidecarBackend {
+    fn separate(&self, wav: &Path, workdir: &Path) -> Result<PathBuf, String> {
+        let reply = self
+            .sidecar
+            .separate(wav, workdir, None)
+            .map_err(Self::text)?;
+        Ok(PathBuf::from(reply.stem))
     }
 }
 

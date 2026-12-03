@@ -26,9 +26,11 @@
 
 mod backend;
 mod cli;
+mod config;
 mod lifecycle;
 mod multipart;
 mod pyjson;
+mod setup;
 mod units;
 
 use std::net::ToSocketAddrs;
@@ -54,6 +56,11 @@ const DEFAULT_MAX_UPLOAD_MB: u64 = 80;
 #[tokio::main]
 async fn main() {
     if !cli::is_server() {
+        // `setup` is a subcommand, not a song: `stt2lrc setup` must not be read as
+        // "no such file: setup". It is checked before the parser for that reason.
+        if setup::is_setup(&std::env::args_os().skip(1).collect::<Vec<_>>()) {
+            std::process::exit(setup::run());
+        }
         // The CLI path runs the original synchronously and owns the three standard
         // streams, so nothing here may have opened them.
         let code = cli::dispatch(std::env::args_os().skip(1).collect());
@@ -125,6 +132,11 @@ async fn main() {
     } else {
         Engine::sharing(workdir.clone(), backend, backend, Arc::clone(&registry))
     };
+    // The server separates, and a job that asked not to (`separated=false` from the
+    // page) takes the engine's own branch: the separator is reachable, and the
+    // decision is the job's. A laptop that wants the fast path sends the flag rather
+    // than the operator rebuilding without one.
+    let built = built.map(|engine| engine.with_separator(backend));
     let engine = match built {
         Ok(engine) => engine,
         Err(error) => {

@@ -35,10 +35,11 @@ use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
 use jobs_rs::engine::Engine;
-use jobs_rs::{Job, Mode, Stage};
+use jobs_rs::{Job, Mode, Model, Stage};
 use lrc_rs::port as lrc;
 
 use crate::backend::SidecarBackend;
+use crate::config;
 
 /// The suffixes `cli.py` accepts, exactly: `audio.AUDIO_SUFFIXES`.
 const AUDIO_SUFFIXES: [&str; 14] = [
@@ -65,6 +66,14 @@ pub struct Args {
     pub json: bool,
     pub keep_rows: Option<PathBuf>,
     pub workdir: PathBuf,
+    /// `--model`: the checkpoint this run asks for. `None` means "resolve it",
+    /// which is `STT2LRC_MODEL`, then the config file, then `large-v3` (ADR-062).
+    pub model: Option<Model>,
+    /// `--no-separate`: transcribe the decoded song rather than a vocal stem.
+    ///
+    /// The reach story's first half (ADR-058): Demucs is the expensive stage, and a
+    /// machine with no card can skip it and still get a sheet.
+    pub no_separate: bool,
 }
 
 /// What the parser decided.
@@ -148,6 +157,18 @@ pub fn parse(argv: &[OsString]) -> Parsed {
             "--replace" => args.replace = true,
             "--stdout" => args.stdout = true,
             "--json" => args.json = true,
+            "--no-separate" => args.no_separate = true,
+            "--model" => match value(argv, &mut index, &inline, &flag) {
+                Ok(value) => match Model::parse(&value) {
+                    Some(model) => args.model = Some(model),
+                    None => {
+                        return Parsed::Bad(format!(
+                            "argument --model: invalid choice: '{value}' (choose from 'small', 'medium', 'large-v3')"
+                        ));
+                    }
+                },
+                Err(message) => return Parsed::Bad(message),
+            },
             other if other.starts_with('-') && other != "-" => {
                 return Parsed::Bad(format!("unrecognized arguments: {other}"));
             }
@@ -210,6 +231,7 @@ fn usage() -> String {
     out.push_str("usage: stt2lrc [-h] [-l LYRICS] [--romaji LRC] [--replace] [-o OUT]\n");
     out.push_str("               [--lang {ja,en,auto}] [--stdout] [--json]\n");
     out.push_str("               [--keep-rows KEEP_ROWS] [--workdir WORKDIR]\n");
+    out.push_str("               [--model {small,medium,large-v3}] [--no-separate]\n");
     out.push_str("               [audio]\n\n");
     out.push_str(
         "Turn one audio file into a .lrc, or add romaji to a .lrc you already have.\n\n\
@@ -231,7 +253,13 @@ fn usage() -> String {
          \x20 --json                print the job as JSON, rows included\n\
          \x20 --keep-rows KEEP_ROWS\n\
          \x20                       also save the rows as JSON\n\
-         \x20 --workdir WORKDIR     scratch and cache directory (default: ./work)\n",
+         \x20 --workdir WORKDIR     scratch and cache directory (default: ./work)\n\
+         \x20 --model {small,medium,large-v3}\n\
+         \x20                       whisper checkpoint; small is the CPU fast mode,\n\
+         \x20                       medium measured slower than large-v3 (ADR-062)\n\
+         \x20                       (default: large-v3, or what `stt2lrc setup` stored)\n\
+         \x20 --no-separate         transcribe the song itself instead of a vocal stem:\n\
+         \x20                       skips Demucs, the slow stage on a machine with no card\n",
     );
     out
 }
@@ -294,7 +322,13 @@ pub fn run(argv: Vec<OsString>) -> i32 {
     };
     let backend = SidecarBackend::with_defaults();
     let mut engine = match Engine::new(&args.workdir, &backend, &backend) {
-        Ok(engine) => engine,
+        Ok(engine) => {
+            if args.no_separate {
+                engine
+            } else {
+                engine.with_separator(&backend)
+            }
+        }
         Err(error) => {
             backend.stop();
             return die(&error.0, 2);
@@ -303,6 +337,8 @@ pub fn run(argv: Vec<OsString>) -> i32 {
     let mut job = Job::new(mode);
     job.source = Some(audio.clone());
     job.lyrics_path = args.lyrics.clone();
+    job.model = config::resolve(args.model.clone());
+    job.separated = !args.no_separate;
     job.language = if args.lang == "auto" {
         None
     } else {
@@ -340,6 +376,10 @@ fn romaji_mode(args: &Args) -> i32 {
     job.lyrics_path = Some(path.clone());
     job.title = jobs_rs::py_stem(&path);
     job.replace_romaji = args.replace;
+    // Text only: no decode, no separation, and no checkpoint is loaded. Setting them
+    // explicitly keeps the job honest about what it did rather than relying on the
+    // constructor's defaults to be the right ones for this mode.
+    job.separated = false;
 
     // Printed before the job runs: the note is about the arguments, not the result.
     if args.lyrics.is_some() {
@@ -537,4 +577,57 @@ pub fn dispatch(argv: Vec<OsString>) -> i32 {
     // does not test for one and the recorded bytes include it.
     let _ = std::io::stderr().is_terminal();
     run(argv)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_args(words: &[&str]) -> Args {
+        let argv: Vec<OsString> = words.iter().map(|word| word.into()).collect();
+        match parse(&argv) {
+            Parsed::Args(args) => *args,
+            _ => panic!("expected a parsed invocation: {words:?}"),
+        }
+    }
+
+    #[test]
+    fn the_new_flags_are_optional_and_default_to_the_old_behaviour() {
+        let args = parse_args(&["song.mp3"]);
+        assert_eq!(args.model, None, "resolution is the resolver's job");
+        assert!(!args.no_separate, "separation stays on by default");
+    }
+
+    #[test]
+    fn model_accepts_its_three_spellings_and_rejects_the_rest() {
+        assert_eq!(parse_args(&["--model", "small", "s.mp3"]).model, Some(Model::Small));
+        assert_eq!(parse_args(&["--model=medium", "s.mp3"]).model, Some(Model::Medium));
+        assert_eq!(parse_args(&["--model", "large", "s.mp3"]).model, Some(Model::LargeV3));
+        let argv: Vec<OsString> = ["--model", "enormous", "s.mp3"]
+            .iter()
+            .map(|word| word.into())
+            .collect();
+        match parse(&argv) {
+            Parsed::Bad(message) => assert!(message.contains("invalid choice"), "{message}"),
+            _ => panic!("an unknown size is a parser error"),
+        }
+    }
+
+    /// `--no-separate` takes no value, so the word after it is the song.
+    #[test]
+    fn no_separate_does_not_swallow_the_song() {
+        let args = parse_args(&["--no-separate", "song.mp3"]);
+        assert!(args.no_separate);
+        assert_eq!(args.audio, Some(PathBuf::from("song.mp3")));
+    }
+
+    /// The flags are new, so no recorded case pins them; the positional rule they
+    /// must not break is the one the parser's doc names.
+    #[test]
+    fn the_song_may_still_come_first() {
+        let args = parse_args(&["song.mp3", "--model", "small", "--no-separate"]);
+        assert_eq!(args.audio, Some(PathBuf::from("song.mp3")));
+        assert_eq!(args.model, Some(Model::Small));
+        assert!(args.no_separate);
+    }
 }

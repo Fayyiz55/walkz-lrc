@@ -28,7 +28,7 @@ use lrc_rs::port::{self as lrc, Line};
 use crate::registry::Registry;
 use crate::{
     CONFIDENCE_GATE, DEFAULT_CACHE_CAP_GB, EditError, Gpu, Job, JobError, MIN_STEM_BYTES, Mode,
-    SpokenWord, Stage, Text, TextSound, duration_lead, latin_ratio, lead_in, lyrics,
+    Separator, SpokenWord, Stage, Text, TextSound, duration_lead, latin_ratio, lead_in, lyrics,
     lyrics::Lyrics,
 };
 
@@ -123,6 +123,11 @@ pub struct Engine<'a> {
     pub cache_dir: PathBuf,
     pub cache_cap: u64,
     gpu: &'a dyn Gpu,
+    /// The separator, when this engine has one. `None` is both the `--no-separate`
+    /// path and the honest state of a build whose ORT graph has not been fetched
+    /// (ADR-060): a job that still asks for separation then fails with a reason
+    /// rather than silently transcribing the mix.
+    separator: Option<&'a dyn Separator>,
     text: &'a dyn Text,
     /// Where published lyrics come from. `None` means never ask, and never even
     /// read the file's tags — the CLI's default, whose recordings run offline.
@@ -206,10 +211,22 @@ impl<'a> Engine<'a> {
             cache_dir,
             cache_cap: (cache_cap_gb * 1_000_000_000.0) as u64,
             gpu,
+            separator: None,
             text,
             lyrics: None,
             registry,
         })
+    }
+
+    /// Give this engine a separator, consuming and returning it so it chains.
+    ///
+    /// There is no separator by default, and that is not a degraded build: the CLI
+    /// passes one unless `--no-separate` was given, and the server passes one when
+    /// the sidecar reports it can. A job that asks for separation on an engine
+    /// without one fails with a reason instead of quietly transcribing the mix.
+    pub fn with_separator(mut self, separator: &'a dyn Separator) -> Self {
+        self.separator = Some(separator);
+        self
     }
 
     /// Delete every upload staged by a previous process.
@@ -425,6 +442,28 @@ impl<'a> Engine<'a> {
             // about where the words came from.
             job.note = "lyrics: LRCLIB (plain), timing from the song".to_string();
         }
+        if let Some(extra) = job.model.note() {
+            // ADR-062: the note says which checkpoint ran, and only `small` may add
+            // that it was the faster one. Appended rather than replacing, so a cache
+            // hit still reports it.
+            job.note = if job.note.is_empty() {
+                extra.to_string()
+            } else {
+                format!("{}; {extra}", job.note)
+            };
+        }
+        // ADR-058: the provider this run actually used, so a slow result says why.
+        // Appended last and only when the backend knows — a test double answers
+        // `None`, and a job that never transcribed (a pure romaji run) never gets
+        // here at all.
+        if let Some(device) = self.gpu.device() {
+            let line = format!("ep: {device}");
+            job.note = if job.note.is_empty() {
+                line
+            } else {
+                format!("{}; {line}", job.note)
+            };
+        }
         self.publish(job);
         Ok(())
     }
@@ -582,18 +621,37 @@ impl<'a> Engine<'a> {
     }
 
     /// `_stem`: the cached vocal stem, or decode and separate to make one.
+    ///
+    /// With `job.separated == false` there is no Demucs step at all: the decoded
+    /// song *is* the input, and it is cached under a different name because a raw
+    /// mix and a vocal stem of the same upload are different audio — reusing one
+    /// for the other would silently feed the transcriber the wrong file.
     fn stem(&self, job: &mut Job, work: &Path) -> Result<PathBuf, JobError> {
         let source = job
             .source
             .clone()
             .ok_or_else(|| JobError("this mode needs a song".to_string()))?;
         let key = crate::digest(&source)?;
-        let cached = self.cache_dir.join(&key[..2]).join(format!("{key}.wav"));
+        let dir = self.cache_dir.join(&key[..2]);
+        let cached = if job.separated {
+            dir.join(format!("{key}.wav"))
+        } else {
+            dir.join(format!("{key}.raw.wav"))
+        };
         let size = std::fs::metadata(&cached)
             .map(|meta| meta.len())
             .unwrap_or(0);
         if size > MIN_STEM_BYTES {
-            job.note = "stem reused from cache".to_string();
+            // A cache hit must still say *which* audio it is. A raw mix and a vocal
+            // stem of the same upload are different files under different names, and
+            // only the `.raw.wav` suffix tells them apart — which no reader sees.
+            // Reporting the bare "reused" line here made a second `--no-separate` run
+            // of the same song indistinguishable from a separated one.
+            job.note = if job.separated {
+                "stem reused from cache".to_string()
+            } else {
+                "stem reused from cache: the mix, not a vocal".to_string()
+            };
             return Ok(cached);
         }
 
@@ -601,20 +659,34 @@ impl<'a> Engine<'a> {
             .gpu
             .decode(&source, &work.join("source.wav"))
             .map_err(JobError)?;
-        job.stage = Stage::Separating;
-        self.publish(job);
-        let vocal = self
-            .gpu
-            .separate(&wav, &work.join("demucs"))
-            .map_err(JobError)?;
+        let stem = if job.separated {
+            job.stage = Stage::Separating;
+            self.publish(job);
+            let separator = self.separator.ok_or_else(|| {
+                JobError(
+                    "this job needs vocal separation, but no separator is available — \
+                     run with --no-separate, or install one"
+                        .to_string(),
+                )
+            })?;
+            separator
+                .separate(&wav, &work.join("demucs"))
+                .map_err(JobError)?
+        } else {
+            wav
+        };
         if let Some(parent) = cached.parent() {
             std::fs::create_dir_all(parent).map_err(|error| {
                 JobError(format!("could not create {}: {error}", parent.display()))
             })?;
         }
         // `shutil.move`: a rename within the work tree, a copy across filesystems.
-        move_file(&vocal, &cached)?;
-        job.note = String::new();
+        move_file(&stem, &cached)?;
+        job.note = if job.separated {
+            String::new()
+        } else {
+            "no separation: transcribing the mix".to_string()
+        };
         Ok(cached)
     }
 
@@ -652,7 +724,7 @@ impl<'a> Engine<'a> {
         self.publish(job);
         let words = self
             .gpu
-            .transcribe(stem, language.as_deref())
+            .transcribe(stem, language.as_deref(), &job.model, job.separated)
             .map_err(JobError)?;
         if words.is_empty() {
             return Err(JobError(
@@ -983,13 +1055,16 @@ mod tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("decode must not be reached".to_string())
         }
-        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
-            Err("separate must not be reached".to_string())
-        }
         fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
-        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+        fn transcribe(
+            &self,
+            _: &Path,
+            _: Option<&str>,
+            _: &crate::Model,
+            _: bool,
+        ) -> Result<Vec<SpokenWord>, String> {
             Err("transcribe must not be reached".to_string())
         }
     }
@@ -1002,13 +1077,16 @@ mod tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             panic!("the decoder exploded");
         }
-        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
-            Err("separate must not be reached".to_string())
-        }
         fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
-        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+        fn transcribe(
+            &self,
+            _: &Path,
+            _: Option<&str>,
+            _: &crate::Model,
+            _: bool,
+        ) -> Result<Vec<SpokenWord>, String> {
             Err("transcribe must not be reached".to_string())
         }
     }
@@ -1326,6 +1404,338 @@ mod tests {
 }
 
 #[cfg(test)]
+mod separation_tests {
+    //! The `--no-separate` branch, and the one thing it must never do: silently
+    //! transcribe the mix when separation was asked for.
+
+    use super::*;
+    use crate::Mode;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "stt2lrc-separation-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("scratch");
+        dir
+    }
+
+    fn song() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../app-fixtures/audio/tone.m4a")
+    }
+
+    /// A `Gpu` that decodes to a small WAV and always hears one word, so the only
+    /// variable in these tests is the separator.
+    struct Singer;
+
+    impl Gpu for Singer {
+        fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+            std::fs::write(target, b"wav").expect("a decoded song");
+            Ok(target.to_path_buf())
+        }
+        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            Ok(("ja".to_string(), 1.0))
+        }
+        fn transcribe(
+            &self,
+            _: &Path,
+            _: Option<&str>,
+            _: &crate::Model,
+            _: bool,
+        ) -> Result<Vec<SpokenWord>, String> {
+            Ok(vec![SpokenWord {
+                text: "あのね".to_string(),
+                start: 1.0,
+                end: 1.9,
+                probability: 1.0,
+                segment: 0,
+            }])
+        }
+    }
+
+    /// A separator that writes a distinguishable stem and counts its calls.
+    struct Demucs(std::sync::atomic::AtomicUsize);
+
+    impl Separator for Demucs {
+        fn separate(&self, _: &Path, workdir: &Path) -> Result<PathBuf, String> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            std::fs::create_dir_all(workdir).expect("workdir");
+            let vocal = workdir.join("vocals.wav");
+            std::fs::write(&vocal, b"vocals").expect("a stem");
+            Ok(vocal)
+        }
+    }
+
+    struct Plain;
+    impl Text for Plain {
+        fn needs_romaji(&self, _: &str) -> Result<bool, String> {
+            Ok(false)
+        }
+        fn to_romaji(&self, text: &str) -> Result<String, String> {
+            Ok(text.to_string())
+        }
+        fn split_pairs(&self, lines: &[String]) -> Result<Vec<(String, Option<String>)>, String> {
+            Ok(lines.iter().map(|line| (line.clone(), None)).collect())
+        }
+        fn fill(&self, lines: &[(String, f64)], _: bool) -> Result<Vec<(String, f64)>, String> {
+            Ok(lines.to_vec())
+        }
+        fn read_lrc(&self, _: &Path) -> Result<Vec<Line>, String> {
+            Ok(Vec::new())
+        }
+        fn parse_lyrics(&self, _: &Path) -> Result<Vec<String>, String> {
+            Ok(Vec::new())
+        }
+    }
+
+    fn job(separated: bool) -> Job {
+        let mut job = Job::new(Mode::Transcribe);
+        job.source = Some(song());
+        job.separated = separated;
+        job
+    }
+
+    /// The reach story's first half: no Demucs, and the sheet still comes out.
+    #[test]
+    fn no_separate_never_touches_the_separator() {
+        let dir = scratch("none");
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let demucs = Demucs(calls);
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text)
+            .expect("engine")
+            .with_separator(&demucs);
+        let id = engine.submit(job(false)).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(
+            demucs.0.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "no separation was asked for"
+        );
+        assert_eq!(job.note, "no separation: transcribing the mix");
+        // And the stem is cached under the raw name, so a later separated run of the
+        // same upload cannot pick up the mix and call it a vocal.
+        let key = crate::digest(&song()).expect("digest");
+        assert!(dir.join("cache").join(&key[..2]).join(format!("{key}.raw.wav")).exists());
+        assert!(!dir.join("cache").join(&key[..2]).join(format!("{key}.wav")).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_separated_run_uses_the_vocal_name_and_the_separator() {
+        let dir = scratch("vocal");
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let demucs = Demucs(calls);
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text)
+            .expect("engine")
+            .with_separator(&demucs);
+        let id = engine.submit(job(true)).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(demucs.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let key = crate::digest(&song()).expect("digest");
+        assert!(dir.join("cache").join(&key[..2]).join(format!("{key}.wav")).exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The failure this branch exists to prevent: a build with no separator that
+    /// answers a separated job by transcribing the mix and saying nothing.
+    #[test]
+    fn asking_to_separate_without_a_separator_fails_with_a_reason() {
+        let dir = scratch("missing");
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text).expect("engine");
+        let id = engine.submit(job(true)).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert!(job.error.contains("no separator is available"), "{}", job.error);
+        assert!(job.error.contains("--no-separate"), "{}", job.error);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// ADR-062: the note is the only place the trade is visible without measuring.
+    #[test]
+    fn a_small_model_says_so_in_the_note() {
+        let dir = scratch("fast");
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text).expect("engine");
+        let mut job = job(false);
+        job.model = crate::Model::Small;
+        let id = engine.submit(job).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert!(
+            job.note.contains("fast mode: smaller model, rougher lines"),
+            "{}",
+            job.note
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `medium` measured slower than `large-v3` on CPU, so it must not carry the fast
+    /// mode note, even though the flag accepts it and its rows are just as rough.
+    #[test]
+    fn a_medium_model_does_not_claim_to_be_fast() {
+        let dir = scratch("medium-note");
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text).expect("engine");
+        let mut job = job(false);
+        job.model = crate::Model::Medium;
+        let id = engine.submit(job).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert!(
+            !job.note.contains("fast mode"),
+            "medium is the slow one: {}",
+            job.note
+        );
+        // It must still say *what* ran; silence would hide the checkpoint entirely.
+        assert!(job.note.contains("medium"), "{}", job.note);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// ADR-058: a slow result must say which provider it ran on.
+    ///
+    /// The default `device()` is `None`, so `Singer` above stays silent — that is the
+    /// contract for a double. This one answers, and the note carries it after
+    /// whatever else was set, so a fast-mode CPU run reads both facts.
+    #[test]
+    fn the_chosen_provider_is_appended_to_the_note() {
+        struct NamedSinger;
+        impl Gpu for NamedSinger {
+            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+                std::fs::write(target, b"wav").expect("a decoded song");
+                Ok(target.to_path_buf())
+            }
+            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+                Ok(("ja".to_string(), 1.0))
+            }
+            fn transcribe(
+                &self,
+                _: &Path,
+                _: Option<&str>,
+                _: &crate::Model,
+                _: bool,
+            ) -> Result<Vec<SpokenWord>, String> {
+                Ok(vec![SpokenWord {
+                    text: "あのね".to_string(),
+                    start: 1.0,
+                    end: 1.9,
+                    probability: 1.0,
+                    segment: 0,
+                }])
+            }
+            fn device(&self) -> Option<String> {
+                Some("cpu".to_string())
+            }
+        }
+
+        let dir = scratch("ep");
+        let text = Plain;
+        let singer = NamedSinger;
+        let mut engine = Engine::new(&dir, &singer, &text).expect("engine");
+        let mut job = job(false);
+        job.model = crate::Model::Small;
+        let id = engine.submit(job).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        // Both facts, in the order they were learned: the model, then the provider.
+        assert_eq!(
+            job.note,
+            "no separation: transcribing the mix; fast mode: smaller model, rougher lines; \
+             ep: cpu"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A cache hit must still say *which* audio it is. A raw mix and a vocal stem of
+    /// the same upload are separate files under separate names, and no reader sees
+    /// the suffix — so a second `--no-separate` run used to be indistinguishable from
+    /// a separated one in the note, which is the one place the difference shows.
+    #[test]
+    fn a_cached_mix_says_it_is_the_mix() {
+        /// `Singer`'s decode writes 3 bytes, which never clears `MIN_STEM_BYTES`, so
+        /// it can never produce a cache hit. This one writes enough to be believed.
+        struct Bulk;
+        impl Gpu for Bulk {
+            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+                std::fs::write(target, vec![0u8; 4096]).expect("a decoded song");
+                Ok(target.to_path_buf())
+            }
+            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+                Ok(("ja".to_string(), 1.0))
+            }
+            fn transcribe(
+                &self,
+                _: &Path,
+                _: Option<&str>,
+                _: &crate::Model,
+                _: bool,
+            ) -> Result<Vec<SpokenWord>, String> {
+                Ok(vec![SpokenWord {
+                    text: "あのね".to_string(),
+                    start: 1.0,
+                    end: 1.9,
+                    probability: 1.0,
+                    segment: 0,
+                }])
+            }
+        }
+
+        let dir = scratch("mixcache");
+        let text = Plain;
+        let bulk = Bulk;
+        let mut engine = Engine::new(&dir, &bulk, &text).expect("engine");
+        // First run decodes and populates the cache; the second is the hit under test.
+        let first = engine.submit(job(false)).id;
+        engine.run_all();
+        let cold = engine.get(&first).expect("the job");
+        assert_eq!(
+            cold.note, "no separation: transcribing the mix",
+            "the double has no provider opinion, so no ep line"
+        );
+        let second = engine.submit(job(false)).id;
+        engine.run_all();
+        let hit = engine.get(&second).expect("the job");
+        assert_eq!(
+            hit.note, "stem reused from cache: the mix, not a vocal",
+            "{}",
+            hit.note
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A double that does not know its provider says nothing, not `ep: unknown`.
+    #[test]
+    fn a_backend_with_no_opinion_adds_no_provider_line() {
+        let dir = scratch("noep");
+        let text = Plain;
+        let mut engine = Engine::new(&dir, &Singer, &text).expect("engine");
+        let id = engine.submit(job(false)).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.note, "no separation: transcribing the mix");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
 mod remove_tests {
     use super::*;
     use crate::Mode;
@@ -1441,13 +1851,16 @@ mod lookup_tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("decode must not be reached".to_string())
         }
-        fn separate(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
-            Err("separate must not be reached".to_string())
-        }
         fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
-        fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+        fn transcribe(
+            &self,
+            _: &Path,
+            _: Option<&str>,
+            _: &crate::Model,
+            _: bool,
+        ) -> Result<Vec<SpokenWord>, String> {
             Err("transcribe must not be reached".to_string())
         }
     }
@@ -1591,13 +2004,16 @@ mod lookup_tests {
                 std::fs::write(target, b"wav").expect("a stem");
                 Ok(target.to_path_buf())
             }
-            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
-                Ok(wav.to_path_buf())
-            }
             fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
                 Ok(("ja".to_string(), 1.0))
             }
-            fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+            fn transcribe(
+                &self,
+                _: &Path,
+                _: Option<&str>,
+                _: &crate::Model,
+                _: bool,
+            ) -> Result<Vec<SpokenWord>, String> {
                 Ok(vec![SpokenWord {
                     text: "あのね".to_string(),
                     start: 1.0,
@@ -1607,7 +2023,14 @@ mod lookup_tests {
                 }])
             }
         }
-        let mut engine = Engine::new(&dir, &Sung, &Paired).expect("engine");
+        impl Separator for Sung {
+            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
+                Ok(wav.to_path_buf())
+            }
+        }
+        let mut engine = Engine::new(&dir, &Sung, &Paired)
+            .expect("engine")
+            .with_separator(&Sung);
         let mut job = Job::new(Mode::Align);
         std::fs::write(dir.join("song.mp3"), b"ID3+dummy bytes").expect("song");
         job.source = Some(dir.join("song.mp3"));
@@ -1642,13 +2065,16 @@ mod lookup_tests {
                 std::fs::write(target, b"wav").expect("a stem");
                 Ok(target.to_path_buf())
             }
-            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
-                Ok(wav.to_path_buf())
-            }
             fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
                 Ok(("en".to_string(), 1.0))
             }
-            fn transcribe(&self, _: &Path, _: Option<&str>) -> Result<Vec<SpokenWord>, String> {
+            fn transcribe(
+                &self,
+                _: &Path,
+                _: Option<&str>,
+                _: &crate::Model,
+                _: bool,
+            ) -> Result<Vec<SpokenWord>, String> {
                 // Eight bytes clears `MIN_STEM_BYTES`' cousin on the stem; the engine
                 // only checks the cached size, and this is a fresh directory.
                 Ok(vec![
@@ -1676,9 +2102,15 @@ mod lookup_tests {
                 ])
             }
         }
+        impl Separator for Words {
+            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
+                Ok(wav.to_path_buf())
+            }
+        }
         let mut engine =
             Engine::looking_up(&dir, &Words, &FakeText, Some(&found), Arc::new(Registry::new()))
-                .expect("engine");
+                .expect("engine")
+                .with_separator(&Words);
         let id = engine.submit(job()).id;
         engine.run_all();
 

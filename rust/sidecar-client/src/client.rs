@@ -610,14 +610,25 @@ impl Sidecar {
     }
 
     /// `transcribe`: the words, in segment order.
+    ///
+    /// `model_id` names the checkpoint (ADR-062) and `separated` says whether the
+    /// stem is a vocal track or the raw mix. Both are sent explicitly so the child
+    /// never silently substitutes its own default.
     pub fn transcribe(
         &self,
         stem: &Path,
         language: Option<&str>,
+        model_id: &str,
+        separated: bool,
     ) -> Result<Transcribed, SidecarError> {
         self.call(
             "transcribe",
-            serde_json::json!({"stem": stem, "language": language}),
+            serde_json::json!({
+                "stem": stem,
+                "language": language,
+                "model_id": model_id,
+                "separated": separated,
+            }),
             TIMEOUT_TRANSCRIBE,
         )
     }

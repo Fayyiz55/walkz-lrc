@@ -66,6 +66,89 @@ impl Mode {
     }
 }
 
+/// Which Whisper checkpoint a transcribe job runs, and at what precision.
+///
+/// ADR-062: `large_v3` is the default and stays pinned; `small` is the measured
+/// fast mode for a machine with no card. `medium` is accepted because the flag
+/// should not lie about what exists, but it measured slower than `large_v3` on CPU
+/// and nothing recommends it. The compute type travels with the size because the
+/// two choices are made together — `int8` is what makes a checkpoint fit in a
+/// laptop's memory, and it is wrong on CUDA, which has the room for fp16.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Model {
+    #[default]
+    LargeV3,
+    Medium,
+    Small,
+}
+
+impl Model {
+    /// The `model_id` the sidecar's `transcribe` op expects. `large-v3` is the
+    /// string `MODEL_ID` in `ops.py`; the others are checkpoints of the same family.
+    pub fn id(&self) -> &'static str {
+        match self {
+            Self::LargeV3 => "Systran/faster-whisper-large-v3",
+            Self::Medium => "Systran/faster-whisper-medium",
+            Self::Small => "Systran/faster-whisper-small",
+        }
+    }
+
+    /// The short name: the flag's spelling, and what the config file stores.
+    ///
+    /// Deliberately not derived from [`id`](Self::id) — the checkpoint id is a Hub
+    /// repo and the short name is a word people type, and `store`/`parse` must agree
+    /// on the same one or `setup` writes a file the resolver cannot read.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::LargeV3 => "large-v3",
+            Self::Medium => "medium",
+            Self::Small => "small",
+        }
+    }
+
+    /// The key this checkpoint's weights are filed under in the ready handshake's
+    /// `models_cached`.
+    ///
+    /// `asr` is the pinned default and keeps its original bare name, because that
+    /// predates the fast modes and a client that only knows `asr` must still read
+    /// the truth. The others are spelled as the sidecar spells them.
+    pub fn cache_key(&self) -> &'static str {
+        match self {
+            Self::LargeV3 => "asr",
+            Self::Medium => "asr-medium",
+            Self::Small => "asr-small",
+        }
+    }
+
+    /// The note a non-default checkpoint adds, because the note is the only place a
+    /// reader learns the result was produced by something other than the pinned
+    /// model without measuring it.
+    ///
+    /// `small` also measured faster, so its note says so. `medium` measured *slower*
+    /// than `large-v3` (ADR-062) and must not claim otherwise; it says which
+    /// checkpoint ran and leaves the speed out, rather than staying silent. This was
+    /// a review miss caught by the measurement: the first version labelled every
+    /// non-default model "fast mode".
+    pub fn note(&self) -> Option<&'static str> {
+        match self {
+            Self::LargeV3 => None,
+            Self::Small => Some("fast mode: smaller model, rougher lines"),
+            Self::Medium => Some("model: medium; measured slower than large-v3 on CPU"),
+        }
+    }
+
+    /// The names the flag, the environment variable and the config file accept.
+    /// `large` is the short spelling people type; `large-v3` is the checkpoint's.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text.trim() {
+            "large-v3" | "large" => Some(Self::LargeV3),
+            "medium" => Some(Self::Medium),
+            "small" => Some(Self::Small),
+            _ => None,
+        }
+    }
+}
+
 /// The stage ladder, in the order a job climbs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Stage {
@@ -226,6 +309,15 @@ pub struct Job {
     /// want the romanisation. The other two modes are unaffected: align keeps the
     /// twins the user's own file has, and romaji mode exists to add them.
     pub with_romaji: bool,
+    /// Which Whisper checkpoint this job runs (ADR-062). A per-job input, not a
+    /// backend setting, so the queue can mix sizes.
+    pub model: Model,
+    /// `false` when the job runs on the decoded song instead of a vocal stem.
+    ///
+    /// `--no-separate` on a machine with no card: Demucs is the expensive stage and
+    /// the one Whisper does not need. False also tells the transcribe op to skip the
+    /// gap pass, so the field reaches the sidecar rather than staying in the engine.
+    pub separated: bool,
     pub id: String,
     pub stage: Stage,
     pub error: String,
@@ -250,6 +342,8 @@ impl Job {
             title: String::new(),
             replace_romaji: false,
             with_romaji: true,
+            model: Model::default(),
+            separated: true,
             id: new_id(),
             stage: Stage::Queued,
             error: String::new(),
@@ -611,12 +705,42 @@ pub mod registry;
 pub trait Gpu: Send + Sync {
     /// `audio.decode`: to the one WAV format, returning the path written.
     fn decode(&self, source: &Path, target: &Path) -> Result<PathBuf, String>;
-    /// `transcribe.separate`: the vocal stem, written under `workdir`.
-    fn separate(&self, wav: &Path, workdir: &Path) -> Result<PathBuf, String>;
     /// `transcribe.detect_language`: the vote and its confidence.
     fn detect_language(&self, stem: &Path) -> Result<(String, f64), String>;
     /// `transcribe.transcribe`: the words, in order.
-    fn transcribe(&self, stem: &Path, language: Option<&str>) -> Result<Vec<SpokenWord>, String>;
+    ///
+    /// `model` and `separated` travel per call rather than living on the backend,
+    /// because both are properties of the *job*: two songs queued back to back can
+    /// ask for different checkpoints. `separated` is false when there was no vocal
+    /// stem, and the gap pass must then be skipped — its energy profile reads the
+    /// raw mix, where an instrument is indistinguishable from a hole.
+    fn transcribe(
+        &self,
+        stem: &Path,
+        language: Option<&str>,
+        model: &Model,
+        separated: bool,
+    ) -> Result<Vec<SpokenWord>, String>;
+
+    /// The provider this backend actually chose, for the job note (ADR-058).
+    ///
+    /// A default of `None` is deliberate: a test double has no provider, and making
+    /// every one of them answer would be fifteen stubs for a line of text. Only the
+    /// real backend knows, and only a real run needs to say `ep: cpu`.
+    fn device(&self) -> Option<String> {
+        None
+    }
+}
+
+/// The separator, apart from [`Gpu`] on purpose (ADR-060).
+///
+/// Its runtime is about to change independently of the ASR — ONNX Runtime's
+/// providers instead of torch's device — and align and romaji modes never separate
+/// at all. Bundling it would make every test double answer a question it does not
+/// have, and would tie the ASR choice to the separator's.
+pub trait Separator: Send + Sync {
+    /// `transcribe.separate`: the vocal stem, written under `workdir`.
+    fn separate(&self, wav: &Path, workdir: &Path) -> Result<PathBuf, String>;
 }
 
 /// One transcribed word. The engine's own type, so `Gpu` carries no pyo3 or sidecar
