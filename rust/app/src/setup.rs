@@ -230,6 +230,101 @@ pub fn run() -> i32 {
     }
 }
 
+/// The measured cost of one checkpoint, in GiB of card memory and seconds of CPU.
+///
+/// These are ADR-063's numbers, taken on the cached vocal stem of the 237 s
+/// reference song: one RTX 3070 (8.59 GB), twelve cores, one run each. The
+/// sidecar keeps the same fp16 figures in `ops._FP16_GB` for its loader, and the
+/// duplication is accepted in the ADR: the loader must decide at load time, and a
+/// round trip to ask Rust would cost more than the comparison.
+#[derive(Debug, Clone)]
+pub struct Cost {
+    pub model: Model,
+    pub vram_fp16_gb: f64,
+    pub vram_int8_gb: f64,
+    /// `None` when the row was not timed on CPU, which is not zero.
+    pub cpu_seconds: Option<f64>,
+}
+
+/// Room the load must leave free beside it. A load that exactly fills the card
+/// OOMs on the first decode, when faster-whisper adds its own scratch buffers.
+pub const VRAM_RESERVE_GB: f64 = 0.5;
+
+/// ADR-063's table, in `Model` order, which is also the order the panel shows.
+pub const COSTS: [Cost; 3] = [
+    Cost {
+        model: Model::LargeV3,
+        vram_fp16_gb: 3.79,
+        vram_int8_gb: 1.91,
+        cpu_seconds: Some(192.8),
+    },
+    Cost {
+        model: Model::Medium,
+        vram_fp16_gb: 1.88,
+        vram_int8_gb: 0.97,
+        cpu_seconds: Some(365.3),
+    },
+    Cost {
+        model: Model::Small,
+        vram_fp16_gb: 0.60,
+        vram_int8_gb: 0.30,
+        cpu_seconds: Some(166.5),
+    },
+];
+
+/// The row for `model`. Total by construction: `COSTS` has every variant.
+pub fn cost(model: Model) -> &'static Cost {
+    COSTS
+        .iter()
+        .find(|cost| cost.model == model)
+        .expect("COSTS covers every Model")
+}
+
+/// The memory `cost` needs at `precision`.
+///
+/// Takes the precision, not the device: the caller has already chosen it with
+/// [`precision_for`], and asking twice invites the two answers to differ.
+pub fn need_gb(cost: &Cost, precision: &str) -> f64 {
+    if precision == "float16" {
+        cost.vram_fp16_gb
+    } else {
+        cost.vram_int8_gb
+    }
+}
+
+/// How a checkpoint sits against the memory that is free right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fit {
+    Fits,
+    Tight,
+    TooLarge,
+}
+
+/// `TooLarge` when the load cannot happen at all, `Fits` when it clears the
+/// reserve, `Tight` in between — the row loads, but nothing may sit beside it.
+pub fn fit(need: f64, free: f64, reserve: f64) -> Fit {
+    if need > free {
+        Fit::TooLarge
+    } else if need + reserve <= free {
+        Fit::Fits
+    } else {
+        Fit::Tight
+    }
+}
+
+/// The precision the loader will use, so the panel predicts rather than guesses.
+///
+/// Must read the same way as the sidecar's `_compute_type`: fp16 only when the
+/// whole checkpoint plus the reserve is free now, int8 otherwise. A missing free
+/// figure is not a yes, which is why the caller passes `Option` out at the edge.
+pub fn precision_for(need_fp16: f64, free: f64, reserve: f64) -> &'static str {
+    if need_fp16 + reserve <= free {
+        "float16"
+    } else {
+        "int8_float16"
+    }
+}
+
 /// Whether `argv` is the setup subcommand. Checked before the song positional, so
 /// `stt2lrc setup` never becomes "no such file: setup".
 pub fn is_setup(argv: &[std::ffi::OsString]) -> bool {
@@ -390,5 +485,34 @@ mod tests {
         assert_eq!(cached_state(&facts, &Model::Small), None);
         facts.weights = Some(std::collections::BTreeMap::new());
         assert_eq!(cached_state(&facts, &Model::Small), None);
+    }
+
+    #[test]
+    fn the_table_is_the_measured_one() {
+        assert_eq!(cost(Model::LargeV3).vram_fp16_gb, 3.79);
+        assert_eq!(cost(Model::Medium).vram_int8_gb, 0.97);
+        assert_eq!(cost(Model::Small).cpu_seconds, Some(166.5));
+        assert_eq!(need_gb(cost(Model::LargeV3), "int8_float16"), 1.91);
+        assert_eq!(need_gb(cost(Model::LargeV3), "float16"), 3.79);
+    }
+
+    #[test]
+    fn a_card_with_room_to_spare_is_the_only_one_that_fits() {
+        // 8.59 GB card with 7.0 used leaves 1.59. `small` at fp16 (0.60) fits with
+        // the reserve; `large-v3` at int8 (1.91) cannot load at all. 1.88 GB on
+        // 2.00 free loads, but leaves only 0.12 spare, so it is tight, not a
+        // promise.
+        assert_eq!(fit(1.91, 1.59, VRAM_RESERVE_GB), Fit::TooLarge);
+        assert_eq!(fit(0.60, 1.59, VRAM_RESERVE_GB), Fit::Fits);
+        assert_eq!(fit(1.88, 2.00, VRAM_RESERVE_GB), Fit::Tight);
+        // The boundary is the reserve, not a feeling: 0.60 + 0.5 == 1.10 fits.
+        assert_eq!(fit(0.60, 1.10, VRAM_RESERVE_GB), Fit::Fits);
+        assert_eq!(fit(0.60, 1.09, VRAM_RESERVE_GB), Fit::Tight);
+    }
+
+    #[test]
+    fn the_panel_predicts_the_precision_the_loader_will_use() {
+        assert_eq!(precision_for(3.79, 8.0, VRAM_RESERVE_GB), "float16");
+        assert_eq!(precision_for(3.79, 3.5, VRAM_RESERVE_GB), "int8_float16");
     }
 }
