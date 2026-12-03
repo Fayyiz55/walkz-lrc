@@ -3053,3 +3053,81 @@ table above is written for that machine, not this one.
   measured CPU answer is `small`.
 - *A `uv`-managed or env-only config.* There is no lockfile here (ADR-001 in the
   worktree log) and quadlets and unit files already need something to read.
+
+## ADR-063. The checkpoint is a server setting, its precision is not the reader's, and a switch unloads
+
+- Date: 2026-12-03
+- Status: active
+
+### Context
+
+ADR-062 gave the checkpoint three names and one resolver, and `stt2lrc setup` writes
+the third rung of that chain (`config.toml`). The page could already override one job
+through the `model` form field, but nothing let a reader see what the machine would
+do, or change it for every later job. The page is the place they look.
+
+Three measurements decided the shape, all on one RTX 3070 (8.59 GB) against the
+cached vocal stem of the 237 s reference song:
+
+| Checkpoint | VRAM at fp16 | VRAM at int8 | CPU, 12 cores | Card, fp16 |
+| --- | --- | --- | --- | --- |
+| `large-v3` | 3.79 GB | 1.91 GB | 192.8 s | ~38 s |
+| `medium` | 1.88 GB | 0.97 GB | 365.3 s | 14.6 s |
+| `small` | 0.60 GB | 0.30 GB | 166.5 s | 11.6 s |
+
+The first is the one that mattered: `large-v3` at fp16 does not fit a card with
+4 GB, and it fits this one only while nothing else holds memory. Precision was
+hard-coded to fp16 on CUDA, so the app could ask for a load that cannot succeed.
+
+The second: `_MODELS` in `ops.py` is a dict that is never cleared. Two checkpoints
+asked for in one process stay resident together, so a reader who tries `large-v3`
+and then `small` pays for both and learns nothing from the switch.
+
+The third is the reverse of ADR-062's CPU table, on a different device. On the card,
+`medium` is 2.6× faster than `large-v3`; on 12 CPU cores it is 1.9× slower. Neither
+table predicts the other, so no recommendation may claim "the fast one" without
+naming the device.
+
+### Decision
+
+**The model is a server setting; the theme is not.** `GET /api/settings` reports the
+effective checkpoint, which rung decided it (`env`, `file`, `default`), the provider,
+total and free VRAM, and one row per checkpoint with its measured cost and a
+compatibility mark. `PUT /api/settings {"model": ...}` writes `config.toml` through
+`config::store` and returns the same snapshot. The precedence of ADR-062 does not
+move: `--model` and `STT2LRC_MODEL` still win, and the reply reports `source` so the
+page can say the file will not decide. The theme stays in `localStorage`, because it
+is the browser's.
+
+**Precision is chosen by the machine, not offered as a control.** `float16` when the
+checkpoint fits the free VRAM beside a 0.5 GB reserve, `int8_float16` otherwise, on
+CUDA. CPU stays `int8`. The rule is written twice — `_compute_type` in `ops.py` and
+`setup::precision_for` in Rust — because the loader must apply it at load time and the
+page must predict it before that. They are two comparisons each and each has its own
+unit test; a drift between them is the accepted cost of not adding a round trip.
+
+**The compatibility mark is computed from free VRAM, per request.** `too large` when
+the load exceeds free memory, `fits` when it clears the reserve, `tight` between. A
+total-VRAM answer would say yes on a card that is already full.
+
+**A switch unloads.** `PUT /api/settings` stops the sidecar child after a successful
+write, so the next job loads only the new checkpoint. While a job is queued or
+running the switch is refused with the job's stage in the detail, and the file is not
+written: a queued switch would make the button look stuck, and a switch under a
+running job would mix two checkpoints in one process.
+
+### Rejected options
+
+- *A browser-side model choice.* Then the CLI and the page disagree about the same
+  machine, and `--model` has three things to lose to instead of two.
+- *An in-process `unload` op.* It would have to unload one of N resident models by
+  hand and then ask torch to give the memory back, which neither `_MODELS` nor the
+  protocol can express today. Killing the child already has both behaviours, is
+  tested, and costs ~6 s of import on the next job.
+- *A reader-facing precision control.* Four (checkpoint, precision) pairs to explain
+  for a setting whose only correct value is the one that fits. A wrong pick is an OOM
+  at load, after the upload and the separator.
+- *Queueing the switch until the job ends.* The button reads as broken for the length
+  of a song, and the reader has no way to tell "queued" from "ignored".
+- *Reporting `"fit": null` on a machine with no card.* A caller cannot distinguish
+  "there is no VRAM" from "the probe failed", so the key is omitted instead.
