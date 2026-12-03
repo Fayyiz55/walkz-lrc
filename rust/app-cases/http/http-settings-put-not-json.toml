@@ -1,0 +1,13 @@
+[request]
+method = "PUT"
+path = "/api/settings"
+body = "not json"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 400
+
+[response.headers]
+content-type = "application/json"

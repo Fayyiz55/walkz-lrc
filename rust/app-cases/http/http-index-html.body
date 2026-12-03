@@ -191,12 +191,17 @@
   .rule { height: 7px; border-radius: 99px; background: var(--grad-mark); width: 128px; margin: 11px 0 12px; }
   .sub { color: var(--dim); margin: 0 0 22px; font-size: 13.5px; max-width: 60ch; }
   .sub b { color: var(--text); font-weight: 700; }
-  #theme { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
-           font-weight: 800; font-size: 11.5px; line-height: 1; font-family: inherit; letter-spacing: .02em; padding: 12px 13px; cursor: pointer;
+  /* Both header buttons are the same object: one surface, one radius, one press.
+     Settings takes the auto margin so the pair sits at the right edge. */
+  #settings, #theme { flex: none; display: inline-flex; align-items: center; gap: 7px;
+           font: inherit; font-weight: 800; font-size: 11.5px; line-height: 1; letter-spacing: .02em;
+           padding: 12px 13px; cursor: pointer;
            border: var(--bw) solid var(--line); border-radius: 10px;
            background: var(--surface); color: var(--text); box-shadow: var(--sh); }
+  #settings { margin-left: auto; }
   /* Press feedback is instant and inward: the surface sinks and darkens. */
-  #theme:active { transform: translateY(1px); filter: brightness(.94); }
+  #settings:active, #theme:active { transform: translateY(1px); filter: brightness(.94); }
+  #settings .gear { font-size: 13px; line-height: 1; }
   #theme .ic { width: 15px; height: 15px; border-radius: 50%; flex: none;
                border: 2.5px solid currentColor;
                background: linear-gradient(90deg, currentColor 0 50%, transparent 50% 100%); }
@@ -271,8 +276,14 @@
   .x:active { transform: translateY(1px); }
 
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; }
-  label.field { display: flex; gap: 7px; align-items: center; font-size: 12.5px;
-                color: var(--dim); font-weight: 700; }
+  /* The settings link sits inside the field line, so it inherits the 12.5px dim
+     text and only has to say it is pressable. */
+  .link { appearance: none; border: 0; background: none; padding: 0; margin-left: 2px;
+          font: inherit; font-size: 12.5px; font-weight: 800; color: var(--accent-text);
+          text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .field b { color: var(--text); font-weight: 800; }
+  .field { display: flex; gap: 7px; align-items: center; font-size: 12.5px;
+           color: var(--dim); font-weight: 700; }
   select { font-weight: 700; font-size: 12.5px; line-height: 1; font-family: inherit; color: var(--text); background: var(--surface);
            border: var(--bw) solid var(--line); border-radius: 9px; padding: 11px 12px;
            box-shadow: var(--sh); cursor: pointer; }
@@ -464,7 +475,7 @@
     body::before { display: none; }
     /* Near-solid fills and a defined edge, so a label never sits over a
        half-seen row. This is an override of the same surfaces, not a new one. */
-    .floats, .foot, #theme, .tgroup, #toggle-preview, .ind {
+    .floats, .foot, #theme, #settings, .tgroup, #toggle-preview, .ind {
       background: var(--canvas); border-color: var(--text); }
     /* The strip's frame is deliberately the quietest hairline on the page, which
        is the wrong answer when this query is asking for contrast. It has no fill
@@ -486,14 +497,72 @@
     #now-follow { border-color: var(--text); }
   }
 
+  /* ── settings ──────────────────────────────────────────────────────────────
+     A dialog, not a fourth tab: the checkpoint is a property of this machine,
+     not a way to read one song, and the tab strip is the three ways to do that.
+     It takes the same surfaces and hairlines as the panels below it. */
+  dialog.sheet { inline-size: min(560px, calc(100vw - 28px)); max-block-size: calc(100vh - 48px);
+                 padding: 0; border: var(--bw) solid var(--line); border-radius: 15px;
+                 background: var(--canvas); color: var(--text); box-shadow: var(--sh), 0 24px 60px rgba(0,0,0,.35); }
+  /* Heavy enough that the page behind is context, not a second thing to read.
+     The sheet is opaque, so this is only about the surround. */
+  dialog.sheet::backdrop { background: rgba(10, 12, 20, .62); }
+  dialog.sheet[open] { animation: sheet-in .18s cubic-bezier(.2,.8,.3,1); }
+  @keyframes sheet-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { dialog.sheet[open] { animation: none; } }
+  .sheethead { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px;
+               border-bottom: var(--bw) solid var(--line-soft); position: sticky; top: 0;
+               background: var(--canvas); border-radius: 15px 15px 0 0; z-index: 1; }
+  .sheethead h2 { font-size: 15px; font-weight: 800; letter-spacing: -.01em; margin: 0; }
+  .sheethead .x { margin-left: auto; }
+  .sheetbody { padding: 4px 18px 18px; overflow-y: auto; max-block-size: calc(100vh - 140px); }
+  .group { padding: 16px 0 4px; }
+  .group + .group { border-top: var(--bw) solid var(--line-soft); }
+  .group h3 { font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+              color: var(--dim); margin: 0 0 3px; }
+  .group p { margin: 0 0 12px; font-size: 12.5px; color: var(--dim); max-width: 52ch; }
+  .facts { font-size: 12.5px; color: var(--dim); margin: 0 0 10px; }
+  .facts b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+          padding: 11px 12px; border: var(--bw) solid var(--line); border-radius: 11px;
+          background: var(--surface); margin-bottom: 8px; }
+  .mrow.current { border-color: var(--accent); }
+  .mname { font-weight: 800; font-size: 13.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mcost { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .mcost b { color: var(--text); font-weight: 700; }
+  .muse { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+  .muse button { appearance: none; font: inherit; font-weight: 700; font-size: 12px; line-height: 1;
+                  padding: 9px 12px; border-radius: 9px; border: var(--bw) solid var(--line);
+                  background: var(--surface-2); color: var(--text); cursor: pointer; }
+  .muse button.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .muse button:disabled { cursor: not-allowed; color: var(--dim); background: var(--surface);
+                          border-color: var(--line-soft); }
+  .muse .note { display: block; font-size: 11px; color: var(--dim); margin-top: 5px; text-align: right; }
+  .badge { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+           padding: 4px 7px; border-radius: 99px; border: var(--bw) solid currentColor; line-height: 1; }
+  .badge.fits { color: var(--accent-text); }
+  .badge.tight { color: var(--warn); }
+  .badge.large { color: var(--bad); }
+  .badge.uses { color: var(--text); }
+  .grounds { display: flex; gap: 8px; flex-wrap: wrap; }
+  .grounds button { appearance: none; font: inherit; font-weight: 700; font-size: 12.5px; line-height: 1;
+                    padding: 11px 14px; border-radius: 9px; border: var(--bw) solid var(--line);
+                    background: var(--surface); color: var(--dim); cursor: pointer; }
+  .grounds button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-2); color: var(--text); }
+  .refusal { font-size: 12.5px; color: var(--warn); margin: 0 0 10px; }
+  .refusal:empty { display: none; }
+
   @media (max-width: 520px) {
     h1 { font-size: 22px; }
     /* 44px touch targets. The bar's controls were 41 and 43, and the sheet's
        buttons 36 — fine for a pointer, too small for a thumb. min-height rather
        than more padding, so the label stays optically centred in both cases. */
-    .tab, #theme, .go, #toggle-preview, #clear-tab, .tgroup > button, #now-follow { min-height: 44px; }
+    .tab, #theme, #settings, .go, #toggle-preview, #clear-tab, .tgroup > button, #now-follow { min-height: 44px; }
     .tab { padding: 0 11px; font-size: 12.5px; }
-    #theme { padding: 0 12px; }
+    #theme, #settings { padding: 0 12px; }
+    /* The label is the smaller half of the pair on a narrow phone. */
+    #settings { font-size: 0; gap: 0; }
+    #settings .gear { font-size: 15px; }
     .tgroup > button { padding: 0 10px; }
     #toggle-preview { padding: 0 12px; }
     #clear-tab { padding: 0 14px; }
@@ -522,6 +591,7 @@
       <h1>Song → .lrc</h1>
       <div class="rule" aria-hidden="true"></div>
     </div>
+    <button id="settings" type="button" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span>Settings</button>
     <button id="theme" type="button" aria-label="Switch ground"><span class="ic" aria-hidden="true"></span><span id="theme-name">Ink</span></button>
   </div>
 
@@ -555,15 +625,8 @@
         <select id="lang-t"><option value="auto" selected>detect</option>
           <option value="ja">Japanese</option><option value="en">English</option></select>
       </label>
-      <label class="field" title="Smaller models are faster and rougher; empty uses `stt2lrc setup`'s choice. Measured on CPU: medium was twice as slow as large-v3.">
-        Model
-        <select id="model-t">
-          <option value="" selected>setup default</option>
-          <option value="small">small — fast</option>
-          <option value="medium">medium — slow on CPU</option>
-          <option value="large-v3">large-v3 — best</option>
-        </select>
-      </label>
+      <span class="field">Model <b id="model-now">…</b>
+        <button type="button" class="link" id="model-open">Settings</button></span>
       <button class="go" id="go-t" disabled>Transcribe</button>
       <label class="field" title="Put a romaji line under each Japanese line">
         <input type="checkbox" id="romaji-t" checked> Romaji lines</label>
@@ -673,6 +736,32 @@
     </div>
     <div class="status" id="status-r"></div>
   </section>
+  <dialog class="sheet" id="settings-sheet" aria-labelledby="settings-title">
+    <div class="sheethead">
+      <h2 id="settings-title">Settings</h2>
+      <button type="button" class="x" id="settings-close" aria-label="Close settings">×</button>
+    </div>
+    <div class="sheetbody">
+      <section class="group">
+        <h3>Model</h3>
+        <p>The checkpoint the server loads. One is loaded at a time; switching lets the
+           current one go, so the next song pays for the load.</p>
+        <p class="facts" id="settings-facts"></p>
+        <p class="refusal" id="settings-refusal"></p>
+        <div id="settings-rows"></div>
+        <p class="facts" id="settings-source"></p>
+      </section>
+      <section class="group">
+        <h3>Ground</h3>
+        <p>The page's own colours. Your choice is kept in this browser.</p>
+        <div class="grounds" id="settings-ground">
+          <button type="button" data-ground="ink">Ink</button>
+          <button type="button" data-ground="cream">Cream</button>
+          <button type="button" data-ground="os">Follow OS</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
   </main>
 
 <script>
@@ -790,8 +879,9 @@ async function start(mode) {
   // server resolve it", which is what keeps `stt2lrc setup`'s choice in charge
   // when the reader does not care.
   if (mode === "transcribe") {
-    const model = $("model-t").value;
-    if (model) body.append("model", model);
+    // No `model` field: the checkpoint is a server setting (ADR-063), chosen in
+    // Settings and written to `config.toml`, so one song cannot silently use
+    // something other than what the header says.
     body.append("separated", $("separate-t").checked ? "true" : "false");
   }
   status.innerHTML = "uploading…";
@@ -1580,10 +1670,177 @@ renderFiles();
 // the remembered ids are asked for once, after the page can paint.
 restoreMode();
 resume();
+// ── settings ────────────────────────────────────────────────────────────────
+// The checkpoint is the server's, so the panel never keeps its own copy: every
+// repaint comes from a reply body, and a `PUT` is answered with the same shape a
+// `GET` is. No figure here is written in the page — the cost, the free memory and
+// the fit all arrive from `/api/settings`, which measured them on this machine.
+(() => {
+  const sheet = $("settings-sheet");
+  const btn = $("settings");
+  const rows = $("settings-rows");
+  const facts = $("settings-facts");
+  const refusal = $("settings-refusal");
+  const sourceLine = $("settings-source");
+  let data = null;
+  let busySwitching = false;
+
+  const names = { "large-v3": "large-v3", medium: "medium", small: "small" };
+  const badge = { fits: ["fits", "fits"], tight: ["tight", "tight"], "too large": ["too large", "large"] };
+  const gb = (value) => `${value} GB`;
+
+  // Everything the reply said, in the order the reader needs it. A missing key
+  // means the machine cannot answer, which is printed as a gap rather than a 0.
+  const paintFacts = () => {
+    if (!data) { facts.textContent = ""; return; }
+    const parts = [];
+    if (data.device && data.device !== "unknown") parts.push(`<b>${data.device}</b>`);
+    else parts.push("the sidecar is not reachable");
+    if (typeof data.vram_gb === "number") parts.push(`${gb(data.vram_gb)} card`);
+    if (typeof data.vram_free_gb === "number") parts.push(`<b>${gb(data.vram_free_gb)}</b> free now`);
+    facts.innerHTML = parts.join(" · ");
+  };
+
+  const paintRows = () => {
+    rows.textContent = "";
+    if (!data) return;
+    for (const row of data.rows) {
+      const line = document.createElement("div");
+      line.className = "mrow" + (row.model === data.model ? " current" : "");
+      const skill = badge[row.fit];
+      const cost = typeof row.precision === "string"
+        ? `<b>${gb(row.precision === "float16" ? row.vram_fp16_gb : row.vram_int8_gb)}</b> · ${row.precision === "float16" ? "fp16" : "int8"}`
+        : `<b>${gb(row.vram_fp16_gb)}</b> · fp16`;
+      const alt = row.precision === "float16"
+        ? `${gb(row.vram_int8_gb)} at int8`
+        : `${gb(row.vram_fp16_gb)} at fp16`;
+      const cpu = typeof row.cpu_seconds === "number" ? ` · ${row.cpu_seconds}s on CPU` : "";
+      const cached = row.cached === false ? " · not downloaded yet" : "";
+      line.innerHTML =
+        `<div class="mname">${names[row.model] || row.model}` +
+        (row.model === data.model ? ' <span class="badge uses">in use</span>' : "") +
+        (skill ? ` <span class="badge ${skill[1]}">${skill[0]}</span>` : "") +
+        `</div><div class="mcost">${cost} · ${alt}${cpu}${cached}</div>`;
+
+      const slot = document.createElement("div");
+      slot.className = "muse";
+      const use = document.createElement("button");
+      use.type = "button";
+      const current = row.model === data.model;
+      use.textContent = current ? "Using it" : "Use this";
+      if (current) use.className = "primary";
+      // A too-large row is disabled rather than hidden: the honest answer is that
+      // it cannot load here, and the reader should see which checkpoint that is.
+      const tooBig = row.fit === "too large";
+      use.disabled = current || tooBig || busySwitching || !data.can_switch;
+      use.onclick = () => choose(row.model);
+      slot.append(use);
+      if (tooBig) {
+        const note = document.createElement("span");
+        note.className = "note";
+        note.textContent = "needs more free memory";
+        slot.append(note);
+      }
+      line.append(slot);
+      rows.append(line);
+    }
+    refusal.textContent = data.can_switch ? "" : "A song is running, so the model cannot be switched now. Wait for it to finish.";
+    sourceLine.textContent = data.source === "env"
+      ? `STT2LRC_MODEL or --model is set on the server, so this is the model in use; the file will not decide until that is removed.`
+      : data.source === "file"
+        ? "Saved in config.toml, the same file `stt2lrc setup` writes."
+        : "No file yet: this is the built-in default. Choosing one writes config.toml.";
+    const now = $("model-now");
+    if (now) now.textContent = names[data.model] || data.model;
+  };
+
+  async function load() {
+    try {
+      const response = await fetch("/api/settings");
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      data = await response.json();
+      paintFacts();
+      paintRows();
+    } catch (error) {
+      refusal.textContent = `Could not read the settings: ${error.message}`;
+    }
+  }
+
+  async function choose(model) {
+    if (busySwitching) return;
+    busySwitching = true;
+    for (const button of rows.querySelectorAll("button")) button.disabled = true;
+    try {
+      const response = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ model }),
+      });
+      const body = await response.json().catch(() => ({}));
+      // Repaint from the reply, never from `model`: a 409 or a 500 must leave the
+      // panel showing what the server actually holds.
+      if (!response.ok) {
+        refusal.textContent = body.detail || `The switch was refused (HTTP ${response.status}).`;
+        return;
+      }
+      data = body;
+      paintFacts();
+      paintRows();
+    } catch (error) {
+      refusal.textContent = `The switch failed: ${error.message}`;
+    } finally {
+      busySwitching = false;
+      if (data) paintRows();
+    }
+  }
+
+  // The ground segment writes the same key the header button does, through the
+  // same reveal: "Follow OS" removes it rather than storing a third value.
+  const ground = $("settings-ground");
+  const paintGround = () => {
+    const stored = window.__ground.read();
+    for (const button of ground.querySelectorAll("button")) {
+      const value = button.dataset.ground;
+      const on = value === "os" ? !stored : stored === value;
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  };
+  ground.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-ground]");
+    if (!button) return;
+    const value = button.dataset.ground;
+    if (flipGround) flipGround(value === "os" ? null : value, button.getBoundingClientRect());
+    paintGround();
+  });
+  document.addEventListener("groundchange", paintGround);
+
+  const open = () => {
+    if (typeof sheet.showModal === "function") sheet.showModal();
+    else sheet.setAttribute("open", "");
+    paintGround();
+    load();
+  };
+  const close = () => {
+    if (typeof sheet.close === "function") sheet.close();
+    else sheet.removeAttribute("open");
+  };
+  btn.onclick = open;
+  $("model-open").onclick = open;
+  $("settings-close").onclick = close;
+  sheet.addEventListener("click", (event) => { if (event.target === sheet) close(); });
+  paintGround();
+  // The read-only model line on the Transcribe tab, before the panel is ever opened.
+  load();
+})();
+
 // ── ground switch ───────────────────────────────────────────────────────────
 // The head script already applied the stored ground. This only paints the label
 // and runs the reveal: a theme change is a wipe out of the button you pressed,
 // never a cross-fade, and never a spring — nothing was thrown or pressed.
+//
+// `flip` is hoisted out of the click handler because the Settings panel changes
+// the ground from its own buttons and has to run the same reveal from there.
+let flipGround = null;
 (() => {
   const { KEY, current } = window.__ground;
   const root = document.documentElement;
@@ -1597,23 +1854,33 @@ resume();
     btn.setAttribute("aria-label", `Switch to the ${ground === "cream" ? "ink" : "cream"} ground`);
   };
   paint();
-  btn.onclick = (event) => {
+  // `next` is `null` for "follow the OS": the stored key is removed, and the head
+  // script's `apply` is what decides which ground that is.
+  const change = (next, box) => {
     // Measure before the transition: a snapshot taken later would already hold
     // the new ground, and a circle with no centre would grow from the middle.
-    const box = event.currentTarget.getBoundingClientRect();
-    root.style.setProperty("--theme-x", `${box.left + box.width / 2}px`);
-    root.style.setProperty("--theme-y", `${box.top + box.height / 2}px`);
-    const next = current() === "cream" ? "ink" : "cream";
+    if (box) {
+      root.style.setProperty("--theme-x", `${box.left + box.width / 2}px`);
+      root.style.setProperty("--theme-y", `${box.top + box.height / 2}px`);
+    }
     const flip = () => {
-      try { localStorage.setItem(KEY, next); } catch {}
-      root.dataset.theme = next;
+      try {
+        if (next) localStorage.setItem(KEY, next);
+        else localStorage.removeItem(KEY);
+      } catch {}
+      window.__ground.apply();
       paint();
+      document.dispatchEvent(new CustomEvent("groundchange"));
     };
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       flip();
       return;
     }
     document.startViewTransition(flip);
+  };
+  flipGround = change;
+  btn.onclick = (event) => {
+    change(current() === "cream" ? "ink" : "cream", event.currentTarget.getBoundingClientRect());
   };
 })();
 
@@ -2053,7 +2320,7 @@ const api = window.SakugaFX = {
   // Standalone controls squash and overshoot. The segmented row buttons are left
   // to their CSS flash: they sit in a clipping plate, where a scale would open
   // gaps between neighbours, and they are pressed constantly.
-  for (const el of document.querySelectorAll(".go, #theme, #toggle-preview")) {
+  for (const el of document.querySelectorAll(".go, #theme, #settings, #toggle-preview")) {
     const sq = squashy(el);
     springs.push({ step(dt) { sq.step(dt); return el.style.transform === ""; } });
     el.addEventListener("pointerdown", wake);
@@ -2138,7 +2405,7 @@ const api = window.SakugaFX = {
   // make up the page: a word may not sit in any of them. Deliberately coarse —
   // a row spans the full width even though its buttons only fill the left third,
   // because a word floating in that gap still reads as part of the controls.
-  const BANDS = "h1, .rule, .sub, .tabs, #theme, .drop, .files, .files > *, " +
+  const BANDS = "h1, .rule, .sub, .tabs, #theme, #settings, .drop, .files, .files > *, " +
     ".filed, .filed > *, .pair, " +
     ".row, .row > *, .status, .status > *, .tools, .tools > *, " +
     "audio, table, .foot, pre, .hint";

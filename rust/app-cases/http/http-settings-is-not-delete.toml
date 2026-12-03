@@ -1,0 +1,10 @@
+[request]
+method = "DELETE"
+path = "/api/settings"
+
+[response]
+status = 405
+
+[response.headers]
+allow = "GET"
+content-type = "application/json"
