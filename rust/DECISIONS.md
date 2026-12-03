@@ -3131,3 +3131,82 @@ running job would mix two checkpoints in one process.
   of a song, and the reader has no way to tell "queued" from "ignored".
 - *Reporting `"fit": null` on a machine with no card.* A caller cannot distinguish
   "there is no VRAM" from "the probe failed", so the key is omitted instead.
+
+---
+
+## ADR-064. A remote provider is text-only: it never times a line
+
+- Date: 2026-12-03
+- Status: active
+
+### Context
+
+ADR-063 made the machine's limits visible and switchable. The open question after it
+was whether a remote OpenAI-compatible transcription API could be a second "model" in
+the same panel. It cannot be, and the reason is in the timings, not in the client.
+
+A remote transcription API answers with **segments**: one start time and one end time
+per utterance. This app's sheet is built from **word** times — `align` places every
+line from the words inside it (ADR-009/ADR-010), and the `duration_lead` correction of
+ADR-061 moves a line's start by a fraction of its own word length. A segment-only
+source removes both inputs. The result would not be a cheaper transcription; it would
+be a visibly worse sheet with a different failure mode, shipped under the same button.
+
+The measured evidence is already in the repo: the aligner's errors are dominated by
+ASR recall (ADR-044), which is a property of the local Whisper checkpoint, and the
+second timed reference still misses its target (ADR-006/ADR-004). Adding a provider
+whose output cannot enter that pipeline does not move any of it.
+
+### Decision
+
+**A remote provider may supply text, never timing.** It is a text provider beside
+`to_romaji`, not a checkpoint beside `large-v3`, and it does not appear in the
+checkpoint rows of `/api/settings`.
+
+The capability it fills is the one the app already has a seam for: a line's words.
+A remote model can translate a timed sheet, polish a misheard line, or supply the
+community's words — all of which are text transformations over lines whose times
+already exist. Every such use keeps the word times it was given.
+
+Configured in `config.toml` under its own section, never in the checkpoint rung:
+
+```toml
+[remote]
+base_url = "https://api.example.com/v1"   # OpenAI-compatible
+api_key_env = "STT2LRC_REMOTE_KEY"        # the key is read from the env, not stored
+model = "whisper-large-v3-turbo"
+```
+
+The key is **named, never stored**: `config.toml` is written by `setup` and read by
+hand, and a secret in it would be a secret in a file the page can print. `api_key_env`
+holds the variable *name*; the value stays in the environment where the operator put
+it.
+
+**It is off until configured.** No `[remote]` section means the feature does not
+exist for that machine, exactly as `STT2LRC_LRCLIB=off` removes the lookup (ADR-044).
+A transport failure degrades to the local result and says so in the note; it never
+turns a job into an error.
+
+`config.rs` is upgraded to the `toml` crate in the same change. Its own comment sets
+the condition — "upgrade when the file grows a second key" — and this is that key. A
+hand-rolled reader that had to accept a section, a URL, a variable name and a model
+id would be a second grammar to keep in step with the writer.
+
+### Rejected options
+
+- *A remote checkpoint in the panel's model rows.* The row would promise the same
+  sheet as `large-v3` and deliver segment-level times. The panel's whole premise
+  (ADR-063) is that a row tells the truth about what the machine will do; a row whose
+  output is a different shape of sheet cannot.
+- *Requiring word timings from the provider.* Correct, and it is why the feature is
+  text-only — but very few OpenAI-compatible APIs return word times, so "require
+  them" shrinks the provider list to a handful and makes the setting mostly unusable.
+  Text-only gets the useful half without pretending the other half exists.
+- *Remote timing as a separate mode with its own tab.* A second way to make a sheet,
+  with a second set of failure modes and a third timing quality, for a worse result.
+- *Storing the API key in `config.toml`.* The file is written by `setup`, read by the
+  hand-rolled reader, and its path is reported in error messages. A key belongs in
+  the environment.
+- *Sending the audio to a remote translator.* The text is what needs translating; the
+  audio is the largest and most private part of the job, and it already has a local
+  answer.
