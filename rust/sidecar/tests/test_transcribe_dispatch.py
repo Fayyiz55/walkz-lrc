@@ -241,3 +241,79 @@ def test_the_thread_count_comes_from_the_affinity_mask(monkeypatch) -> None:
     # CTranslate2 rejects 0, so an unreadable count is still at least one thread.
     monkeypatch.setattr(ops.os, "cpu_count", lambda: None, raising=False)
     assert ops._cpu_threads() == 1
+
+
+# ── precision: chosen from what is free, never from what the card has ───────
+
+
+def test_a_card_with_room_gets_fp16_and_a_tight_one_gets_int8() -> None:
+    """ADR-063: the reserve is the rule, and `large-v3` fp16 is 3.79 GB.
+
+    A card with 8.0 GB free clears 3.79 + 0.5; one with 3.5 GB does not, and asks
+    for int8 (1.91 GB) instead of an OOM halfway through a load.
+    """
+    assert ops._compute_type("cuda", free_gb=8.0, need_fp16_gb=3.79) == "float16"
+    assert ops._compute_type("cuda", free_gb=3.5, need_fp16_gb=3.79) == "int8_float16"
+    # Exactly at the line: 3.79 + 0.5 == 4.29, and the reserve has to be kept.
+    assert ops._compute_type("cuda", free_gb=4.29, need_fp16_gb=3.79) == "float16"
+    assert ops._compute_type("cuda", free_gb=4.28, need_fp16_gb=3.79) == "int8_float16"
+
+
+def test_cpu_is_int8_and_a_missing_free_figure_is_not_a_yes() -> None:
+    """No free number means no answer: int8, never fp16 on a guess."""
+    assert ops._compute_type("cpu", free_gb=None, need_fp16_gb=3.79) == "int8"
+    assert ops._compute_type("cuda", free_gb=None, need_fp16_gb=3.79) == "int8_float16"
+    assert ops._compute_type("rocm", free_gb=64.0, need_fp16_gb=3.79) == "int8"
+
+
+def test_the_loader_asks_for_what_the_free_memory_allows(monkeypatch) -> None:
+    """`large-v3` at 3.79 GB fp16 on a card with 2 GB free must ask for int8."""
+    built: list[dict] = []
+
+    class FakeWhisper:
+        def __init__(self, model_id, **kwargs):
+            built.append({"model_id": model_id, **kwargs})
+
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(
+            is_available=lambda: True,
+            mem_get_info=lambda: (2 * 1024**3, 8 * 1024**3),
+        ),
+        version=types.SimpleNamespace(hip=None),
+        backends=types.SimpleNamespace(),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(
+        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeWhisper)
+    )
+
+    ops._model("Systran/faster-whisper-large-v3")
+
+    assert built[0]["device"] == "cuda"
+    assert built[0]["compute_type"] == "int8_float16"
+
+
+def test_a_roomy_card_still_gets_fp16(monkeypatch) -> None:
+    built: list[dict] = []
+
+    class FakeWhisper:
+        def __init__(self, model_id, **kwargs):
+            built.append({"model_id": model_id, **kwargs})
+
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(
+            is_available=lambda: True,
+            mem_get_info=lambda: (8 * 1024**3, 8.59 * 1024**3),
+        ),
+        version=types.SimpleNamespace(hip=None),
+        backends=types.SimpleNamespace(),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(
+        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeWhisper)
+    )
+
+    ops._model("Systran/faster-whisper-large-v3")
+
+    assert built[0]["compute_type"] == "float16"
+    assert built[0]["cpu_threads"] == 0

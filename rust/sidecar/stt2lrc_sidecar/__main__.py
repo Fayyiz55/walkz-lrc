@@ -142,12 +142,18 @@ def _ram_gb() -> float | None:
 def _devices() -> dict:
     """What torch sees, for the ready handshake.
 
-    `device` is the ASR-side answer (`cuda`/`rocm`/`mps`/`cpu`); `gpu` and
-    `vram_gb` are only meaningful for a CUDA card and stay absent otherwise, as
-    they always have. `cores` and `ram_gb` are the other half of ADR-062's
-    `setup` table. Every probe is defensive: an old torch without
+    `device` is the ASR-side answer (`cuda`/`rocm`/`mps`/`cpu`); `gpu`, `vram_gb`
+    and `vram_free_gb` are only meaningful for a CUDA card and stay absent
+    otherwise, as they always have. `cores` and `ram_gb` are the other half of
+    ADR-062's `setup` table. Every probe is defensive: an old torch without
     `torch.backends.mps`, or a wheel without `torch.version.hip`, simply misses
     that rung of the ladder rather than raising in the handshake.
+
+    `vram_free_gb` exists because ADR-063's fit mark cannot be computed from the
+    total. A total-VRAM answer says `large-v3` fits every 8 GB card, including one
+    that is already holding 7 GB of something else. If torch cannot answer, the key
+    stays absent: a zero would read as "the card is full" and mark everything too
+    large, which is the one wrong answer a missing probe must not become.
     """
     out = {"device": ops._device(), "cores": os.cpu_count(), "ram_gb": _ram_gb()}
     try:
@@ -158,6 +164,9 @@ def _devices() -> dict:
             out["vram_gb"] = round(
                 torch.cuda.get_device_properties(0).total_memory / (1024**3), 2
             )
+            free = ops._vram_free_gb()
+            if free is not None:
+                out["vram_free_gb"] = round(free, 2)
     except Exception:
         pass
     return out

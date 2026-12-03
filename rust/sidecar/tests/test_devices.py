@@ -24,8 +24,9 @@ from stt2lrc_sidecar import ops
 
 
 class FakeCuda:
-    def __init__(self, available: bool) -> None:
+    def __init__(self, available: bool, free: int = 2 * 1024**3) -> None:
         self.available = available
+        self.free = free
 
     def is_available(self) -> bool:
         return self.available
@@ -37,6 +38,14 @@ class FakeCuda:
         return types.SimpleNamespace(total_memory=8 * 1024**3)
 
 
+class FakeCudaWithMemInfo(FakeCuda):
+    """A build new enough to answer `mem_get_info`; the older shape lacks it."""
+
+    def mem_get_info(self):
+        """`(free, total)`. Real torch answers this on a CUDA build only."""
+        return (self.free, 8 * 1024**3)
+
+
 class FakeMps:
     def __init__(self, available: bool) -> None:
         self.available = available
@@ -46,11 +55,24 @@ class FakeMps:
 
 
 def fake_torch(
-    *, cuda: bool = False, hip: str | None = None, mps: bool | None = False
+    *,
+    cuda: bool = False,
+    hip: str | None = None,
+    mps: bool | None = False,
+    free: int | None = 2 * 1024**3,
 ) -> types.SimpleNamespace:
-    """A torch stand-in. `mps=None` means the attribute is absent, as on old torch."""
+    """A torch stand-in. `mps=None` means the attribute is absent, as on old torch.
+
+    `free=None` keeps `cuda.mem_get_info` off the fake, which is what an older
+    build looks like and is why the reader has to tolerate its absence.
+    """
+    cuda_module = (
+        FakeCudaWithMemInfo(cuda, free)
+        if free is not None
+        else FakeCuda(cuda)
+    )
     module = types.SimpleNamespace(
-        cuda=FakeCuda(cuda),
+        cuda=cuda_module,
         version=types.SimpleNamespace(hip=hip),
         backends=types.SimpleNamespace(),
     )
@@ -182,3 +204,43 @@ def test_the_handshake_reports_a_cuda_card_name(install) -> None:
     assert facts["device"] == "cuda"
     assert facts["gpu"] == "Fake Card"
     assert facts["vram_gb"] == 8.0
+
+
+# ── free VRAM, which is the only figure a fit can be judged from ───────────
+
+
+def test_the_handshake_reports_free_vram_beside_the_total(install) -> None:
+    """ADR-063: the mark is computed from what is free now, not what the card has.
+
+    A total-VRAM answer says `large-v3` fits every 8 GB card, including one that is
+    already holding 7 GB of something else.
+    """
+    install(fake_torch(cuda=True, free=2 * 1024**3))
+
+    facts = daemon._devices()
+
+    assert facts["vram_gb"] == 8.0
+    assert facts["vram_free_gb"] == 2.0
+    assert facts["vram_free_gb"] <= facts["vram_gb"]
+
+
+def test_free_vram_is_absent_when_torch_cannot_answer(install) -> None:
+    """An older build without `mem_get_info` must report nothing, not zero.
+
+    Zero would read as "the card is full" and mark every checkpoint too large.
+    """
+    install(fake_torch(cuda=True, free=None))
+
+    facts = daemon._devices()
+
+    assert facts["vram_gb"] == 8.0
+    assert "vram_free_gb" not in facts
+
+
+def test_a_cpu_machine_has_no_vram_figures_at_all(install) -> None:
+    install(fake_torch(cuda=False, hip=None, mps=False))
+
+    facts = daemon._devices()
+
+    assert "vram_gb" not in facts
+    assert "vram_free_gb" not in facts

@@ -64,6 +64,19 @@ def sidecar():
     return ops
 
 
+@pytest.fixture(autouse=True)
+def one_precision_for_both(monkeypatch, sidecar):
+    """Pin the sidecar's precision to the app's fp16.
+
+    The two implementations run in one process here, so the app's `large-v3`
+    (3.79 GB) is resident when the sidecar loads its own and ADR-063's rule
+    honestly answers int8 from the ~3 GB that are left. Parity is about the
+    algorithm, not about which precision a shared card happens to allow, so the
+    rule is pinned to the app's answer for the length of these tests.
+    """
+    monkeypatch.setattr(sidecar, "_compute_type", lambda *a, **k: "float16")
+
+
 @pytest.fixture
 def stem(tmp_path):
     """A short vocal stem, separated once per session and reused."""

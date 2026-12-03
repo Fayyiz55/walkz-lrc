@@ -137,6 +137,15 @@ pub struct Ready {
     pub device: String,
     /// `None` for a model the child could not inspect (no Hub cache, say).
     pub models_cached: Vec<(String, Option<bool>)>,
+    /// The card's total memory in GiB. `None` off CUDA, or when the child could
+    /// not inspect it: absent is not zero.
+    pub vram_gb: Option<f64>,
+    /// Free memory on the card right now, in GiB (ADR-063).
+    ///
+    /// The fit mark is computed from this rather than from the total, because a
+    /// total says `large-v3` fits an 8 GB card that is already holding 7 GB. `None`
+    /// when the build cannot answer, which must not be read as "full".
+    pub vram_free_gb: Option<f64>,
 }
 
 impl Ready {
@@ -754,6 +763,8 @@ fn parse_ready(value: &Value) -> Ready {
             .unwrap_or("unknown")
             .to_string(),
         models_cached,
+        vram_gb: value.get("vram_gb").and_then(Value::as_f64),
+        vram_free_gb: value.get("vram_free_gb").and_then(Value::as_f64),
     }
 }
 
@@ -795,5 +806,30 @@ mod tests {
             .call::<serde_json::Value>("ping", serde_json::json!({}), TIMEOUT_TEXT)
             .unwrap_err();
         assert!(matches!(after, SidecarError::Unavailable { .. }), "{after:?}");
+    }
+
+    /// The guest half of ADR-063: a total is not a fit, and absent is not zero.
+    #[test]
+    fn free_vram_parses_and_an_old_handshake_leaves_it_none() {
+        let full = serde_json::json!({
+            "protocol": 1,
+            "python": "3.12",
+            "device": "cuda",
+            "models_cached": {},
+            "vram_gb": 8.59,
+            "vram_free_gb": 2.5,
+        });
+        let ready = parse_ready(&full);
+        assert_eq!(ready.vram_gb, Some(8.59));
+        assert_eq!(ready.vram_free_gb, Some(2.5));
+
+        let old = serde_json::json!({
+            "protocol": 1,
+            "python": "3.12",
+            "device": "cpu",
+            "models_cached": {},
+        });
+        assert_eq!(parse_ready(&old).vram_free_gb, None, "absent is not zero");
+        assert_eq!(parse_ready(&old).vram_gb, None);
     }
 }

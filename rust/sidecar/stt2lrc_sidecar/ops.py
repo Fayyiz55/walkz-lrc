@@ -706,8 +706,39 @@ def _cpu_threads() -> int:
     return max(1, count)
 
 
+#: fp16 size in GiB of each checkpoint, measured in ADR-063. The Rust side keeps
+#: the same three numbers (`setup::COSTS`); they are written twice on purpose,
+#: because the loader must apply the rule at load time and the page must predict
+#: it before that, and a round trip to ask would cost more than a comparison.
+_FP16_GB: dict[str, float] = {"large-v3": 3.79, "medium": 1.88, "small": 0.60}
+
+#: Room the load must leave on the card. A load that *just* fits is a load that
+#: OOMs on the first decode, when faster-whisper adds its own scratch buffers.
+VRAM_RESERVE_GB = 0.5
+
+
+def _compute_type(device: str, free_gb: float | None, need_fp16_gb: float) -> str:
+    """The compute type the card can actually hold, and int8 when in doubt.
+
+    fp16 needs `need_fp16_gb` plus the reserve free *now*: a total-VRAM answer says
+    `large-v3` (3.79 GB) fits every 8 GB card, including one already holding 7 GB.
+    No free figure is not a yes — an older torch that cannot answer gets int8.
+    Anything that is not CUDA gets int8, because CTranslate2 has no fp16 CPU path.
+    """
+    if device != "cuda":
+        return "int8"
+    if free_gb is not None and need_fp16_gb + VRAM_RESERVE_GB <= free_gb:
+        return "float16"
+    return "int8_float16"
+
+
 def _model(model_id: str = MODEL_ID):
-    """One cached fp16 model per id, so repeated jobs skip the ~1 GB load."""
+    """One cached model per id, so repeated jobs skip the ~1 GB load.
+
+    The precision is chosen from the card's free memory at load time rather than
+    pinned to fp16: ADR-063 measured `large-v3` at 3.79 GB fp16, which does not
+    fit an 8 GB card that anything else is using.
+    """
     if model_id not in _MODELS:
         import torch
         from faster_whisper import WhisperModel
@@ -716,15 +747,33 @@ def _model(model_id: str = MODEL_ID):
         # ships CUDA and CPU backends and nothing else, so `mps` would be rejected
         # outright (ADR-058). The separator may use Metal; Whisper may not.
         device = "cuda" if _torch_flag(torch.cuda.is_available) else "cpu"
+        free_gb = _vram_free_gb() if device == "cuda" else None
         _MODELS[model_id] = WhisperModel(
             model_id,
             device=device,
-            compute_type="float16" if device == "cuda" else "int8",
+            compute_type=_compute_type(
+                device, free_gb, _FP16_GB.get(model_id.rsplit("/", 1)[-1], 3.79)
+            ),
             # Ignored on the card, and the whole difference between ADR-062's
             # promise and four threads on a laptop when it is not.
             cpu_threads=0 if device == "cuda" else _cpu_threads(),
         )
     return _MODELS[model_id]
+
+
+def _vram_free_gb() -> float | None:
+    """Free VRAM in GiB, or `None` when torch cannot say.
+
+    Absent must not become zero: zero reads as "the card is full" and would make
+    every checkpoint too large to load.
+    """
+    try:
+        import torch
+
+        free, _total = torch.cuda.mem_get_info()
+        return free / (1024**3)
+    except Exception:
+        return None
 
 
 def _read_mono(stem: str | Path, start: float, end: float):
