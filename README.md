@@ -29,14 +29,44 @@ rust/sidecar/.venv/bin/pip install torch --index-url https://download.pytorch.or
 rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements.txt
 ```
 
+On a machine with no NVIDIA card, use the CPU wheel and the CPU pins instead. The
+first install is what selects the build, so do not skip it:
+
+```bash
+python3.12 -m venv rust/sidecar/.venv
+rust/sidecar/.venv/bin/pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements-cpu.txt
+```
+
+That venv also works on Apple silicon, where PyPI's default torch already carries
+Metal. The separator will use it (`mps`); Whisper will not, because CTranslate2 has
+no Metal backend, so the ASR runs on CPU there (ADR-058).
+
 ## Use
 
 ```bash
 rust/app/target/release/stt2lrc song.m4a                  # transcribe
 rust/app/target/release/stt2lrc song.m4a --lyrics w.txt   # time a lyric file
 rust/app/target/release/stt2lrc --romaji words.lrc        # add romaji
+rust/app/target/release/stt2lrc setup                     # detect, recommend, store
 PORT=8000 rust/app/target/release/stt2lrc                 # the web UI
 ```
+
+Both new flags exist for a machine without a card:
+
+```bash
+stt2lrc song.m4a --model small        # fast mode: smaller model, rougher lines
+stt2lrc song.m4a --no-separate        # skip Demucs and transcribe the mix
+```
+
+`small` is not a dramatic speedup — measured on the 237 s reference song it is 166 s
+against `large-v3`'s 193 s with all cores, and it recovers a quarter more lines.
+`medium` measured *twice* as slow as `large-v3` on CPU, so `setup` never recommends it
+(ADR-062 has the table).
+
+`stt2lrc setup` prints the hardware it saw, the table it recommends from, and writes
+the choice to `$XDG_CONFIG_HOME/stt2lrc/config.toml`. It never picks silently: `--model`
+and `$STT2LRC_MODEL` both override the file, in that order (ADR-062).
 
 `PORT` is what selects the server half. Working directory matters: the binary
 resolves `python/web/index.html` and the sidecar from the checkout, so run it
@@ -55,7 +85,7 @@ part, Python-shaped, which is what `python/` is still here for.
 | --- | --- |
 | CLI, 253 recorded cases | `./rust/app-cases/replay.sh --build rust/app/target/release/stt2lrc` |
 | HTTP, 289 recorded cases | the same replay, HTTP half |
-| Unit recordings, 4,866 cases | `./rust/recording/replay.sh` |
+| Unit recordings, 4,883 cases | `./rust/recording/replay.sh` |
 | Recording teeth, 11/11 | `python/.venv/bin/python rust/recording/mutation_audit.py` |
 | Port teeth, 16/16 | `python/.venv/bin/python -u rust/recording/rust_mutation_audit.py` |
 | Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` |

@@ -10,6 +10,39 @@ all nine HTTP routes, and the text pipeline. The only Python on the serving path
 the ML sidecar, which owns Demucs and faster-whisper (ADR-001) and the five romaji
 text ops (ADR-019).
 
+**A machine with no card is a supported target, not a broken one** (ADR-058). Three
+things make that true and all three are gated:
+
+* `--no-separate` skips Demucs; the decoded song is transcribed directly and cached
+  under `<digest>.raw.wav`, so a later separated run of the same upload cannot pick
+  up the mix and call it a vocal.
+* `--model small|medium|large-v3` picks the checkpoint (ADR-062). `large-v3` is
+  still the default and carries no note; `small` is the measured fast mode for a
+  machine with no card and appends `fast mode: smaller model, rougher lines`.
+  `medium` is accepted but measured slower than `large-v3` on CPU, so nothing
+  recommends it and its note says so instead of claiming a fast mode. Precedence is
+  `--model` > `STT2LRC_MODEL` > `config.toml` > `large-v3`, in one resolver
+  (`rust/app/src/config.rs`).
+  Measured on the 236.8 s reference song with all 12 cores: `small` 166.5 s / 120 rows,
+  `large-v3` 192.8 s / 96 rows, `medium` 365.3 s / 122 rows. `small` is only ~15 %
+  faster and recovers a quarter more lines, `medium` is twice the slow one — which is
+  why the recommendation offers `small` on CPU and `medium` to nobody.
+* `stt2lrc setup` prints the hardware, the table, and writes the choice. It never
+  picks silently, and it works before the sidecar venv exists — the GPU-less laptop
+  is exactly the machine that has no handshake to ask. It also says whether the
+  checkpoint it recommended is already in the Hub cache, because ADR-023's cold-cache
+  failure lands on the one run a fresh laptop was told to make.
+* The job note ends with `ep: <provider>` (ADR-058), written by the engine from
+  `Gpu::device()` and rendered as a small badge in the page. The page derives both the
+  badge and the clean sentence from that one string, so the job dict keeps its recorded
+  shape.
+
+The sidecar's device ladder now reports `cuda`/`rocm`/`mps`/`cpu`. HIP decides
+whether the card rung is named `rocm` or `cuda`, because ROCm's torch answers
+`torch.cuda.is_available()` too — asking CUDA first would name every AMD machine
+`cuda`. Whisper is never given `mps` (CTranslate2 has no Metal backend); the
+separator may use it.
+
 **A transcribe job asks LRCLIB first** (ADR-044). The server looks the song up by its
 own tags before decoding: a timed community copy skips the GPU entirely (romaji is
 the only thing still added), untimed words go through the align half, and an
@@ -21,12 +54,12 @@ has it, because its recorded cases are replayed with no network.
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
 | HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **289/289**, **fallback rate 0.0%** |
-| Units | `./rust/recording/replay.sh` | 4,866 cases, all `unchanged` |
+| Units | `./rust/recording/replay.sh` | 4,883 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
-| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 31/31 |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 79/79 |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
-| App tests | `cd rust/app && cargo test` | 44 unit + 253 recorded cases |
+| App tests | `cd rust/app && cargo test` | 81 unit + 1 integration (253 recorded cases) |
 
 Ported, gated and benchmarked:
 
@@ -58,7 +91,7 @@ The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 | Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
 | Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
 | Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
-| Protocol tests | 31: framing, stdout guard, error types, daemon, heartbeat, busy, text ops, romaji-copy drift |
+| Protocol tests | 79: framing, stdout guard, error types, daemon, heartbeat, busy, devices, gaps, dispatch, text ops, romaji-copy drift |
 | Parity tests | 5 `slow` tests against the app's own `transcribe.py` |
 | Text ops | `romaji`, `romaji_split`, `romaji_fill`, `similarity`, `needs_romaji` |
 | Romaji parity | 1406/1406 recorded cases identical between `src/` and the sidecar copy |
@@ -274,6 +307,12 @@ These are the ones a resuming session would otherwise rediscover.
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
   page edit fails the HTTP gate 288/289 until re-recorded.
+- **`http-openapi-schema` is a body snapshot too, and it now describes the Rust
+  app's form, not the frozen reference's.** `units/openapi.rs` serves the FastAPI
+  document plus `model` and `separated`, the two inputs ADR-058/ADR-062 added. The
+  constant and the recorded `.body` must stay byte-identical to each other
+  (`the_document_still_describes_the_ten_routes` parses the constant and checks the
+  routes and every form field). Editing only one of the two fails the gate.
 - **Write code that uploads to cleanup its own uploads.** `tools/accuracy.py` uploaded
   every sample and never deleted anything; 25 orphans, 893 MB, accumulated while its
   scorecard kept printing green. A leaking harness looks exactly like a passing one,
