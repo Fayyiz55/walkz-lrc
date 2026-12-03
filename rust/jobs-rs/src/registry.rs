@@ -198,6 +198,19 @@ impl Registry {
         lock(&self.table).queue.len()
     }
 
+    /// Is anything queued or in flight? ADR-063 refuses a model switch then.
+    ///
+    /// One lock for both halves: asking the queue and then the table separately
+    /// could see a job leave the queue in between and report idle mid-run.
+    pub fn busy(&self) -> bool {
+        let table = lock(&self.table);
+        !table.queue.is_empty()
+            || table
+                .jobs
+                .values()
+                .any(|handle| !lock(handle).stage.is_finished())
+    }
+
     /// Take the next job, or `None`. The CLI's shape: it must not block.
     pub fn pop(&self) -> Option<Job> {
         let id = lock(&self.table).queue.pop_front()?;
@@ -395,5 +408,30 @@ mod tests {
             error.message.0,
             "this job failed, so there are no rows to edit"
         );
+    }
+
+    /// ADR-063: a switch is refused while a job is queued *or* running.
+    #[test]
+    fn busy_covers_the_queue_and_a_job_in_flight() {
+        let registry = Registry::new();
+        assert!(!registry.busy(), "a fresh table is idle");
+
+        registry.submit(Job::new(Mode::Transcribe));
+        assert!(registry.busy(), "a queued job counts");
+
+        let mut job = registry.pop().expect("queued");
+        assert!(registry.busy(), "a running job counts");
+
+        job.stage = Stage::Done;
+        registry.publish(&job);
+        assert!(!registry.busy(), "a finished job does not");
+
+        // A failed job is finished too: nothing will ever run again for it.
+        let mut failed = Job::new(Mode::Transcribe);
+        failed.stage = Stage::Failed;
+        registry.submit(failed);
+        let failed = registry.pop().expect("queued");
+        registry.publish(&failed);
+        assert!(!registry.busy(), "a failed job does not hold the switch");
     }
 }
