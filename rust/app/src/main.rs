@@ -171,6 +171,7 @@ async fn main() {
         registry,
         max_upload,
         port,
+        backend,
     };
     let listener = tokio::net::TcpListener::bind(address)
         .await

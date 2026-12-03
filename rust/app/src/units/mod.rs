@@ -24,6 +24,7 @@
 
 mod api;
 mod openapi;
+mod settings;
 mod validate;
 
 use std::path::PathBuf;
@@ -45,6 +46,9 @@ pub struct App {
     pub max_upload: u64,
     /// The port the server answers on, for the fallback half of `Location`.
     pub port: u16,
+    /// The ML child. `/api/settings` asks it for the machine and stops it on a
+    /// switch (ADR-063); every other route reaches it through the engine.
+    pub backend: &'static crate::backend::SidecarBackend,
 }
 
 pub fn router() -> Router<App> {
@@ -70,6 +74,8 @@ enum Handler {
     Audio,
     Lrc,
     Download,
+    ReadSettings,
+    WriteSettings,
 }
 
 /// A path with at most one `{job_id}` segment.
@@ -127,6 +133,9 @@ fn routes() -> Vec<Route> {
         param("/api/jobs/", "/lrc", Method::GET, Lrc),
         param("/api/jobs/", "/download", Method::GET, Download),
         exact("/api/health", Method::GET, Health),
+        // Registered GET first, so a 405 on `/api/settings` names GET.
+        exact("/api/settings", Method::GET, ReadSettings),
+        exact("/api/settings", Method::PUT, WriteSettings),
         exact("/openapi.json", Method::GET, Openapi),
     ]
 }
@@ -333,6 +342,14 @@ async fn answer(app: App, handler: Handler, job_id: &str, req: Request) -> Respo
                 }
             }
             Handler::Lrc => api::lrc(&app, job_id),
+            Handler::ReadSettings => {
+                let (status, body) = settings::read(&app);
+                api::json(status, &body)
+            }
+            Handler::WriteSettings => {
+                let (status, body) = settings::write(&app, &bytes);
+                api::json(status, &body)
+            }
             Handler::Download => {
                 // Writes the export and reads it back: file work, so off the reactor
                 // like `/audio` above.
@@ -410,6 +427,25 @@ pub fn body_text(bytes: &Bytes) -> Option<String> {
     std::str::from_utf8(bytes).ok().map(str::to_string)
 }
 
+/// A backend that cannot spawn a child, for tests that never want Python.
+///
+/// `Sidecar::new` with a program that does not exist refuses at `ensure` before
+/// anything is spawned, so `detected()` is `None` and `stop()` is a no-op.
+#[cfg(test)]
+pub fn test_backend() -> &'static crate::backend::SidecarBackend {
+    use std::sync::OnceLock;
+
+    use sidecar_client::client::{Config, Sidecar};
+
+    static BACKEND: OnceLock<crate::backend::SidecarBackend> = OnceLock::new();
+    BACKEND.get_or_init(|| {
+        crate::backend::SidecarBackend::new(Sidecar::new(Config {
+            program: PathBuf::from("/nonexistent/test-sidecar-python"),
+            ..Config::default()
+        }))
+    })
+}
+
 /// Real HTTP over a real socket, for the framing no `Router::oneshot` can show.
 ///
 /// The recorded cases compare bodies and statuses one at a time and say nothing
@@ -428,7 +464,7 @@ mod wire_tests {
     use jobs_rs::{Job, Mode};
     use lrc_rs::port::Line;
 
-    use super::App;
+    use super::{App, test_backend};
 
     /// A server on a free loopback port, torn down when the guard drops.
     struct Served {
@@ -460,6 +496,7 @@ mod wire_tests {
                 registry: Arc::new(jobs_rs::registry::Registry::new()),
                 max_upload,
                 port: 0,
+                backend: test_backend(),
             };
             let (ready_tx, ready_rx) = std::sync::mpsc::channel::<u16>();
             let (shutdown, stopping) = tokio::sync::oneshot::channel::<()>();

@@ -63,9 +63,16 @@ fn total_ram_gb() -> Option<f64> {
 /// no Metal, ROCm or DirectML backend (ADR-058). A CoreML or ROCm machine therefore
 /// runs the ASR on CPU, and gets the CPU answer.
 fn recommend(facts: &Facts) -> Model {
-    match facts.device.as_deref() {
+    recommended(facts.device.as_deref())
+}
+
+/// The same recommendation, from the two strings a caller already has.
+///
+/// The settings route has a device name and no `Facts`, and a second table keyed
+/// on the device would be the second answer this module exists to prevent.
+pub fn recommended(device: Option<&str>) -> Model {
+    match device {
         Some("cuda") => Model::LargeV3,
-        // Includes a non-CUDA provider: the separator may use it, the ASR cannot.
         _ => Model::Small,
     }
 }

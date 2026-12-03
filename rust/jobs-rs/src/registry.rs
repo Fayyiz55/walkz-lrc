@@ -199,16 +199,31 @@ impl Registry {
     }
 
     /// Is anything queued or in flight? ADR-063 refuses a model switch then.
-    ///
-    /// One lock for both halves: asking the queue and then the table separately
-    /// could see a job leave the queue in between and report idle mid-run.
     pub fn busy(&self) -> bool {
+        self.busy_stage().is_some()
+    }
+
+    /// The stage holding the switch, or `None` when nothing is running.
+    ///
+    /// The stage, not just a yes: a reader whose button was refused needs to know
+    /// whether the song is still decoding or already transcribing. One lock for
+    /// both halves — asking the queue and then the table separately could see a
+    /// job leave the queue in between and report idle mid-run.
+    pub fn busy_stage(&self) -> Option<crate::Stage> {
         let table = lock(&self.table);
-        !table.queue.is_empty()
-            || table
+        if let Some(id) = table.queue.front() {
+            let queued = table
                 .jobs
-                .values()
-                .any(|handle| !lock(handle).stage.is_finished())
+                .get(id)
+                .map(|handle| lock(handle).stage)
+                .unwrap_or(crate::Stage::Queued);
+            return Some(queued);
+        }
+        table
+            .jobs
+            .values()
+            .map(|handle| lock(handle).stage)
+            .find(|stage| !stage.is_finished())
     }
 
     /// Take the next job, or `None`. The CLI's shape: it must not block.
@@ -433,5 +448,32 @@ mod tests {
         let failed = registry.pop().expect("queued");
         registry.publish(&failed);
         assert!(!registry.busy(), "a failed job does not hold the switch");
+    }
+
+    /// The refusal names the stage, so the page can say what is happening rather
+    /// than "busy".
+    #[test]
+    fn busy_stage_names_the_job_that_holds_the_switch() {
+        let registry = Registry::new();
+        assert_eq!(registry.busy_stage(), None, "a fresh table is idle");
+
+        registry.submit(Job::new(Mode::Transcribe));
+        assert_eq!(
+            registry.busy_stage(),
+            Some(Stage::Queued),
+            "the queued job is the one named"
+        );
+
+        let mut job = registry.pop().expect("queued");
+        registry.publish(&job);
+        assert_eq!(registry.busy_stage(), Some(Stage::Queued), "still queued");
+
+        job.stage = Stage::Transcribing;
+        registry.publish(&job);
+        assert_eq!(registry.busy_stage(), Some(Stage::Transcribing));
+
+        job.stage = Stage::Done;
+        registry.publish(&job);
+        assert_eq!(registry.busy_stage(), None);
     }
 }

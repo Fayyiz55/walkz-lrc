@@ -65,7 +65,12 @@ pub fn json(status: StatusCode, body: &str) -> Response {
 
 /// `HTTPException(status, detail)`.
 pub fn detail(status: StatusCode, message: &str) -> Response {
-    json(status, &validate::detail(message))
+    json(status, &detail_body(message))
+}
+
+/// The `{"detail": ...}` body alone, for a handler that returns status and text.
+pub fn detail_body(message: &str) -> String {
+    validate::detail(message)
 }
 
 /// `PlainTextResponse`. `init_headers` adds the charset for a `text/` media type.
@@ -1741,6 +1746,7 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::units::test_backend;
 
     /// The document is a constant, so nothing but a test keeps it honest. This is
     /// the check `units/openapi.rs` names in its own doc comment.
@@ -1750,11 +1756,11 @@ mod tests {
     /// invalidates the document; and the create-job form must list every field the
     /// handler reads, so a new input cannot be accepted and left undocumented.
     ///
-    /// Nine paths, not ten: the router answers `/openapi.json` and FastAPI's own
-    /// generator does not describe it, so the recorded document does not either. The
-    /// tenth is checked here as the deliberate omission rather than dropped silently.
+    /// Every path the router answers is here except `/openapi.json`, which FastAPI's
+    /// own generator never describes: that omission is checked rather than dropped
+    /// silently.
     #[test]
-    fn the_document_still_describes_the_ten_routes() {
+    fn the_document_still_describes_every_route() {
         let document = crate::pyjson::loads(openapi::DOCUMENT).expect("the document is JSON");
         let paths = document.get("paths").expect("paths");
         let expected = [
@@ -1767,6 +1773,8 @@ mod tests {
             ("/api/jobs/{job_id}/lrc", "get"),
             ("/api/jobs/{job_id}/download", "get"),
             ("/api/health", "get"),
+            ("/api/settings", "get"),
+            ("/api/settings", "put"),
         ];
         for (path, method) in expected {
             let operation = paths
@@ -1775,7 +1783,10 @@ mod tests {
                 .get(method)
                 .unwrap_or_else(|| panic!("the document lost {method} {path}"));
             assert!(
-                operation.get("operationId").and_then(|id| id.as_str()).is_some(),
+                operation
+                    .get("operationId")
+                    .and_then(|id| id.as_str())
+                    .is_some(),
                 "{method} {path} has no operationId"
             );
         }
@@ -1794,9 +1805,20 @@ mod tests {
             .and_then(|body| body.get("properties"))
             .expect("the create-job form");
         for field in [
-            "audio", "lyrics", "language", "title", "mode", "replace", "romaji", "model", "separated",
+            "audio",
+            "lyrics",
+            "language",
+            "title",
+            "mode",
+            "replace",
+            "romaji",
+            "model",
+            "separated",
         ] {
-            assert!(form.get(field).is_some(), "the form does not document {field}");
+            assert!(
+                form.get(field).is_some(),
+                "the form does not document {field}"
+            );
         }
     }
 
@@ -1953,6 +1975,7 @@ mod tests {
             registry,
             max_upload: 80_000_000,
             port: 8000,
+            backend: test_backend(),
         };
         let body = Bytes::from(r#"{"rows":[{"start":1.0,"text":"a"}]}"#.as_bytes());
         let mut headers = HeaderMap::new();
@@ -1979,6 +2002,7 @@ mod tests {
             registry,
             max_upload: 80_000_000,
             port: 8000,
+            backend: test_backend(),
         };
         let body = Bytes::from(r#"{"rows":[{"start":2.0,"text":"b"}]}"#.as_bytes());
         let mut headers = HeaderMap::new();
@@ -1996,6 +2020,7 @@ mod range_tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::units::test_backend;
 
     /// The whole table, measured from Starlette's own `_parse_range_header` against a
     /// 1024-byte file. These are values, not descriptions of values: the Rust parser
@@ -2130,6 +2155,7 @@ mod range_tests {
             registry: Arc::new(jobs_rs::registry::Registry::new()),
             max_upload: 80_000_000,
             port: 8000,
+            backend: test_backend(),
         };
         let boundary = "stagingtest";
         let mut body: Vec<u8> = Vec::new();
@@ -2218,6 +2244,7 @@ mod range_tests {
             registry,
             max_upload: 80_000_000,
             port: 8000,
+            backend: test_backend(),
         };
 
         let mut headers = HeaderMap::new();
@@ -2384,6 +2411,4 @@ mod range_tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
-
-
 }

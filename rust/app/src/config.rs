@@ -64,16 +64,29 @@ pub fn stored_model(at: &Path) -> Option<Model> {
 /// config file is: the CLI is not the only caller, and the server reads the same
 /// order.
 pub fn resolve(flag: Option<Model>) -> Model {
+    resolve_at(flag, path().as_deref()).0
+}
+
+/// The same resolver, with the file handed in.
+///
+/// The server's settings route needs both halves of the answer — which model and
+/// which rung named it — and a test must not set `$STT2LRC_CONFIG` (edition 2024
+/// makes `set_var` unsafe). Splitting the path out is what lets both callers share
+/// one precedence order.
+pub fn resolve_at(flag: Option<Model>, at: Option<&Path>) -> (Model, &'static str) {
     if let Some(model) = flag {
-        return model;
+        return (model, "env");
     }
     if let Some(text) = std::env::var_os("STT2LRC_MODEL") {
         let text = text.to_string_lossy();
         if let Some(model) = Model::parse(&text) {
-            return model;
+            return (model, "env");
         }
     }
-    path().as_deref().and_then(stored_model).unwrap_or_default()
+    match at.and_then(stored_model) {
+        Some(model) => (model, "file"),
+        None => (Model::default(), "default"),
+    }
 }
 
 /// Write `model` to `at`, creating its directory. Only `setup` calls this.
