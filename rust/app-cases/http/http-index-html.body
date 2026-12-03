@@ -300,6 +300,12 @@
   .warn { color: var(--warn); }
   .hint { color: var(--dim); font-size: 12.5px; margin-top: 8px; line-height: 1.6; }
   .hint b { color: var(--text); font-weight: 700; }
+  /* ADR-058's provider badge: small, quiet, and only present once a job is done. */
+  .ep {
+    display: inline-block; margin-top: 8px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--dim); font-size: 11.5px;
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  }
 
   /* ── result sheet ──────────────────────────────────────────────────────── */
   .work { display: none; margin-top: 24px; }
@@ -549,9 +555,20 @@
         <select id="lang-t"><option value="auto" selected>detect</option>
           <option value="ja">Japanese</option><option value="en">English</option></select>
       </label>
+      <label class="field" title="Smaller models are faster and rougher; empty uses `stt2lrc setup`'s choice. Measured on CPU: medium was twice as slow as large-v3.">
+        Model
+        <select id="model-t">
+          <option value="" selected>setup default</option>
+          <option value="small">small — fast</option>
+          <option value="medium">medium — slow on CPU</option>
+          <option value="large-v3">large-v3 — best</option>
+        </select>
+      </label>
       <button class="go" id="go-t" disabled>Transcribe</button>
       <label class="field" title="Put a romaji line under each Japanese line">
         <input type="checkbox" id="romaji-t" checked> Romaji lines</label>
+      <label class="field" title="Off transcribes the mix and skips the slow Demucs pass">
+        <input type="checkbox" id="separate-t" checked> Separate vocals</label>
     </div>
     <div class="status" id="status-t"></div>
 
@@ -769,6 +786,14 @@ async function start(mode) {
   // Japanese line is wanted with its romanisation by one person and without it by
   // another. Sent always, so an unticked box is an explicit `false`.
   if (mode === "transcribe") body.append("romaji", $("romaji-t").checked ? "true" : "false");
+  // Two inputs added with the universal build. An empty model means "let the
+  // server resolve it", which is what keeps `stt2lrc setup`'s choice in charge
+  // when the reader does not care.
+  if (mode === "transcribe") {
+    const model = $("model-t").value;
+    if (model) body.append("model", model);
+    body.append("separated", $("separate-t").checked ? "true" : "false");
+  }
   status.innerHTML = "uploading…";
   try {
     const response = await fetch("/api/jobs", { method: "POST", body });
@@ -994,6 +1019,22 @@ function setPlayhead(time) {
   }, { once: true });
 }
 
+// ADR-058 asks for a *badge*, not only the sentence in the note: a user comparing
+// two machines should see the provider without reading prose. It is derived from the
+// note rather than sent as a second field, so the job dict keeps its recorded shape
+// and there is one source of truth for which provider ran.
+const EP = /\bep: ([a-z0-9]+)/i;
+
+function noteHtml(note) {
+  const found = EP.exec(note);
+  if (!found) return `<div class="hint">${esc(note)}</div>`;
+  // Drop the `ep:` clause (and the separator before it) from the sentence, because
+  // the badge directly below says it; the rest of the note still reads.
+  const rest = note.replace(/\s*;?\s*\bep: [a-z0-9]+/i, "").trim();
+  const badge = `<span class="ep" title="execution provider">ep: ${esc(found[1])}</span>`;
+  return (rest ? `<div class="hint">${esc(rest)}</div>` : "") + badge;
+}
+
 function paintStatus(job) {
   const status = $("status-" + KEY[job.mode]);
   if (job.stage === "failed") { status.innerHTML = `<span class="err">${esc(job.error)}</span>`; return; }
@@ -1009,13 +1050,13 @@ function paintStatus(job) {
       return;
     }
     status.innerHTML = `${job.stage} ${job.progress}%<div class="bar"><i style="width:${job.progress}%"></i></div>` +
-      (job.note ? `<div class="hint">${esc(job.note)}</div>` : "");
+      (job.note ? noteHtml(job.note) : "");
     return;
   }
   // A romaji job that found every twin already in place has nothing to warn about,
   // but saying so is the difference between "it worked" and "did it do anything?".
   status.innerHTML = job.warnings.map((w) => `<div class="warn">${esc(w)}</div>`).join("") +
-    (job.note ? `<div class="hint">${esc(job.note)}</div>` : "");
+    (job.note ? noteHtml(job.note) : "");
 }
 
 function openJob(job) {
