@@ -81,7 +81,7 @@ has it, because its recorded cases are replayed with no network.
 | Units | `./rust/recording/replay.sh` | 4,883 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
-| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 81/81 (+5 slow parity) |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 86/86 (add `-m "not slow"` to skip the GPU parity set) |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
 | App tests | `cd rust/app && cargo test` | 95 unit + 1 integration (253 recorded cases) |
 
