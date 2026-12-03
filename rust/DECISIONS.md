@@ -8,7 +8,7 @@ decision was made.
 
 ## ADR-001: Rust app with a Python ML sidecar
 
-Status: accepted (2026-11-20)
+Status: accepted (2026-11-20); the CUDA-only claim is superseded by ADR-058
 
 **Context.** The app is ~2,430 lines of Python plus two GPU stages: Demucs
 `htdemucs` for vocal separation and faster-whisper `large-v3` for word-timed
@@ -707,6 +707,8 @@ uncounted, and `0/284` would mean "we did not look" instead of "there was none".
 
 **Status.** Accepted. Decided after `rust-anything app lift .` refused on two
 structural preconditions and reading its source showed what satisfying them costs.
+**A later session must not read this as "the lift is finished":** the sidecar child
+survives on purpose and retires by ADR-061, after its own timed and quality gates.
 
 **Context.** `app lift` is written for the scaffolded shape: `app front-door`
 generates `rust/app/src/main.rs` and `units/mod.rs`, `app wire` records each unit's
@@ -2674,3 +2676,380 @@ supplied, and romaji mode exists to add the twins, so a `false` there would mean
 - *Defaulting to `False`.* Every existing client would silently lose the twins it
   gets today, and the recorded 202 bodies would all have to be re-recorded to prove
   a change nobody asked for.
+
+## ADR-058. The ladder is `coreml → cuda → directml → rocm → cpu`, and CPU is required
+
+- Date: 2026-12-03
+- Status: active; supersedes the CUDA-only claim of ADR-001
+
+### Context
+
+ADR-001 chose CUDA for the two GPU stages because the canonical server is a host
+binary on a CUDA venv (ADR-030). That decision stands for *this machine*. It says
+nothing about the others, and the others are now the requirement: a laptop with no
+card, AMD iGPUs, Apple silicon.
+
+The split upstream is not symmetric, and that decides the shape:
+
+* **The separator is portable.** `htdemucs` is an ONNX graph away from any runtime;
+  ONNX Runtime has CoreML, DirectML, ROCm and CPU execution providers, and
+  `charon-audio` already runs htDEMUCS through them with the STFT, overlap-add and
+  segmentation in Rust.
+* **The ASR is not.** faster-whisper is CTranslate2, and CTranslate2 ships CUDA and
+  CPU only — no Metal, no ROCm, no Vulkan. A Mac or AMD box gets CPU Whisper no
+  matter what the separator does.
+
+`_device()` in the sidecar is `cuda` else `cpu` (`ops.py:648`), so on every one of
+those machines it reports `cpu` and the whole ladder is invisible.
+
+### Decision
+
+One order, resolved at run time, in `STT2LRC_EP` (`auto` by default):
+
+```
+coreml → cuda → directml → rocm → cpu
+```
+
+First provider that loads wins; **CPU is last, always present, and never an error**.
+`auto` means "try in that order", not "require the first". The chosen provider goes
+into the ready handshake, the job note and a small badge in the page, so a slow
+result says `ep: cpu` instead of leaving the reader guessing.
+
+The note is written by the engine from `Gpu::device()`, a defaulted trait method: a
+test double answers `None` and says nothing rather than inventing a provider, and the
+real backend reads the cached handshake (by the time a job is done the child has
+answered, so a ping there would be a round trip on the result path). It is appended
+last, after the cache and fast-mode lines, so a CPU run of `--model small` reads
+`…; fast mode: smaller model, rougher lines; ep: cpu`.
+
+The badge is derived from the note rather than sent as a second field: the job dict
+keeps its recorded shape, and there is one source of truth for which provider ran.
+
+The ASR keeps its own ladder in `STT2LRC_ASR`: `ct2rs@cuda → ct2rs@cpu (int8, threads
+= cores)`. A Whisper runtime for Metal or ROCm is ADR-002's separate experiment and
+is not part of this decision.
+
+**CPU is a supported target, not a fallback that happens to work.** No install, log
+line, doc sentence or code path may describe a GPU-less run as broken.
+
+### Rejected options
+
+- *CUDA-or-fail, and document the rest as unsupported.* The product is used by one
+  person on several machines; that is the same statement as "unsupported".
+- *`torch` device names (`cuda`/`mps`) as the ladder.* It names one library, and the
+  separator will not be torch (ADR-060). ONNX Runtime's provider names are the
+  vocabulary both halves can share.
+- *Detecting only, with no declared order.* Then a machine with both CoreML and CUDA
+  picks by import order, which changes between versions and is nobody's decision.
+- *Making a provider failure fatal.* A broken CoreML install would take a working
+  CPU machine offline. The ladder exists so a provider can be absent.
+
+## ADR-059. Cross-device output is compared at a tolerance, not byte for byte
+
+- Date: 2026-12-03
+- Status: active; supersedes ADR-004's byte-for-byte claim **on the machine axis
+  only**. Format conformance is unchanged and still exact.
+
+### Context
+
+ADR-004 made the `.lrc` byte-for-byte the bar, and ADR-027 then measured that the bar
+already cannot hold across devices: one stem, 91 lines on CPU (`1367fae1`) against 93
+on CUDA (`35286e22`), 12 lines differing once timestamps are stripped. That was two
+providers. ADR-058 makes it up to five.
+
+A byte-for-byte gate across five providers is not a gate. It fails on the first run
+of a second machine and stays failed, which teaches everyone to ignore it.
+
+### Decision
+
+**Two bars, kept apart.**
+
+*Format — exact, every provider, every run:* UTF-8, no BOM, LF, `[mm:ss.xx]` with
+zero-padded centiseconds, no metadata tags, no trailing newline. A file that fails
+this is wrong regardless of which card wrote it.
+
+*Text — within tolerance, across providers; byte-exact within one provider:* same
+line count ±2%, timestamps within ±165 ms, text compared after NFKC and whitespace
+folding. Checked by a ~10-song set of TU-sized tracks (`clip25` plus the `samples/`
+songs already used by the harness) and reported per provider.
+
+165 ms is the harness's own resolution (ADR-004, ADR-006), not a new number.
+
+**One provider's own output stays byte-identical to itself**, which is what ADR-013's
+seed buys and what ADR-027's two runs per device proved. The tolerance is only for
+crossing providers.
+
+A provider that drifts past the tolerance gets its own ADR with its measured number.
+The tolerance is never widened to make a mismatch disappear.
+
+### Rejected options
+
+- *Keeping one byte-strict bar and declaring non-CUDA unsupported.* Same as
+  ADR-058's rejected option, one level up.
+- *A single number for every field.* The line count is the thing a reader notices
+  first and the timestamp is the thing the product is about; one blended score hides
+  which of them moved.
+- *Comparing only after stripping timestamps.* That is what ADR-027 did to prove the
+  divergence, and it is not a quality measure: a file whose every line is 3 s late
+  would pass.
+- *No bar across providers because "it's a different card".* Then a separator that
+  loses a stanza on CoreML ships as a rounding mark.
+
+## ADR-060. `Separator` is its own trait, beside `Gpu`
+
+- Date: 2026-12-03
+- Status: active
+
+### Context
+
+`Gpu` (`jobs-rs/src/lib.rs:611`) carries four methods: `decode`, `separate`,
+`detect_language`, `transcribe`. Two of them are ffmpeg and the ASR; `separate` is
+the only stage whose runtime is about to change (ADR-058). Align mode and romaji mode
+need `decode` and `transcribe` and never separate.
+
+Bundling them means the new separator cannot be swapped in without changing the
+object every test double (`NoGpu`, `PanicGpu`, `NeverGpu`, `Sung`, `Words`) and every
+construction site implements.
+
+### Decision
+
+`Separator` is its own trait in `jobs-rs`: `separate(&self, wav, workdir) ->
+Result<PathBuf, String>`. `Engine` takes it as a fourth dependency with a `None`
+meaning "no separator available", which is both the `--no-separate` path and the
+honest state on a machine where the ORT graph has not been fetched.
+
+`Gpu` keeps `decode`, `detect_language`, `transcribe`. A `SidecarBackend` that can
+separate implements both; a future `OrtSeparator` implements `Separator` alone and
+can be paired with either ASR.
+
+### Rejected options
+
+- *A fifth method on `Gpu` with a `None`-returning default.* Then every existing
+  double silently separates nothing, and the difference between "no separator" and
+  "separator declined" is a swallowed error.
+- *A second `Gpu` implementation for the ORT path.* It would have to answer
+  `transcribe`, which has nothing to do with it, and the ASR choice would be decided
+  by which separator loaded.
+- *Waiting until the ASR is ported, then splitting once.* ADR-058's ladder needs the
+  split now, and the port is gated on a spike that may say no.
+
+## ADR-061. The sidecar retires when a timed and a quality gate are both green
+
+- Date: 2026-12-03
+- Status: active
+
+### Context
+
+ADR-001's sidecar is the only Python on the serving path, and ADR-022's hand lift left
+it there deliberately. The port plan's end state (ADR-058) removes it. Deleting it on
+the strength of "it works on my machine" would trade the recorded contract for a
+claim.
+
+The sidecar is also the *reference* the new runtimes are checked against; removing it
+first removes the thing that says whether the replacement is right.
+
+### Decision
+
+The sidecar and its venv are deleted only when **both** are green, on the same
+machine, recorded in the tree:
+
+1. **Timed gate:** median wall time no worse than the sidecar on the harness songs,
+   per provider, measured the way ADR-030 measured the host unit.
+2. **Quality gate:** the tolerant comparison of ADR-059 against the sidecar's own
+   output for the same stem.
+
+Until both pass, the sidecar stays, and `STT2LRC_GPU`/`STT2LRC_ASR` choose which one
+runs. `python/` the directory is not this decision: it moves to its own archived
+repository (ADR-011) and leaves this one.
+
+### Rejected options
+
+- *Deleting on the first successful run.* One run is not a measurement, and the
+  ADR-027 confound (a reused stem from another device) is exactly how a green run
+  proves nothing.
+- *Keeping the sidecar forever as a fallback.* Two runtimes to build, ship and keep
+  in dependency order, for a path nobody exercises once the native one is green.
+- *Deleting it before the ASR spike (ADR-058 step 12).* The spike's only reference is
+  the sidecar's output.
+
+## ADR-062. The model is a fast mode, and `setup` recommends it
+
+- Date: 2026-12-03
+- Status: active
+
+### Context
+
+`large-v3` is 3 GB and needs a card to be pleasant. On a laptop CPU, ADR-027 measured
+234.6 s for the whisper half of one 237 s song. faster-whisper ships `small` and
+`medium` at a fraction of the size, and `int8` is the only compute type that fits in a
+laptop's memory. The protocol already carries `model_id` (`ops.py:264,710`), and
+`SidecarBackend::transcribe` drops it (`backend.rs:120`), so the capability exists and
+is unreachable from the CLI or the page.
+
+Sizes are not free: on sung Japanese a smaller model mangles rare kanji and drops
+grammar. That is a measured trade, not a preference.
+
+The assumption that a smaller checkpoint is a faster run **did not survive the
+measurement below**. It is kept here as the expectation the table corrected, because
+the next reader will have the same one.
+
+### Decision
+
+**Fast mode, not a size feature.** `large-v3` stays the default and stays pinned.
+`--model small|medium|large-v3` maps to a model plus a compute type
+(`int8` and all cores on CPU). A `small` job's note reads
+`fast mode: smaller model, rougher lines`; a `medium` job's reads
+`model: medium; measured slower than large-v3 on CPU`.
+
+The note is keyed on the checkpoint, not on "not the default". `small` measured faster,
+so its note claims the fast mode. `medium` measured slower than `large-v3` (the table
+below), so its note names the checkpoint and says it was the slower one — it is still
+accepted by the flag, and it must still say what ran, but it must not advertise itself
+as the fast one. This was caught by the measurement, not by review: the first
+implementation labelled every non-default checkpoint "fast mode".
+
+"All cores" is passed explicitly. CTranslate2's `intra_threads=0` resolves to
+`OMP_NUM_THREADS` and then to a hard default of **4**, not to the core count, so
+`cpu_threads` is set from `sched_getaffinity` (`os.cpu_count()` on a platform
+without it). Without that, the CPU row of the table below would be a claim about a
+third of the machine.
+
+Precedence, one resolver, no caller inventing another order:
+
+```
+--model  >  STT2LRC_MODEL  >  config.toml  >  large-v3
+```
+
+`config.toml` lives at `$STT2LRC_CONFIG`, else `$XDG_CONFIG_HOME/stt2lrc/config.toml`,
+else `~/.config/stt2lrc/config.toml`. It is written only by `stt2lrc setup`, never
+created by a normal run (a read-only checkout must not start throwing).
+
+**`stt2lrc setup` detects and recommends; it never silently picks.** It prints the
+hardware it saw (`available_parallelism`, `/proc/meminfo`, the provider facts from the
+ready handshake), prints the table below, offers one `clip25` run, and writes the
+choice. Linux only for now; macOS and Windows land with ADR-058's build matrix.
+
+The offer is a printed command, not a prompt: `setup` runs from install scripts and
+has no recorded input, so it must not block on a keyboard, and a first run that
+downloads 3 GB should be the reader's decision. It also reports whether the
+recommended checkpoint is already in the Hub cache — a fresh laptop following the
+recommendation otherwise meets ADR-023's cold-cache failure on the one run that
+mattered.
+
+| Detected | Offer |
+| --- | --- |
+| CUDA | `large-v3`, fp16 |
+| ROCm / Metal (`mps`) | `small`, int8 — those separate the stem, Whisper cannot |
+| CPU, ≥8 cores and ≥16 GB | `small`, int8, threads = cores |
+| CPU, below | `small`, int8, fewer threads |
+
+**Only a CUDA card changes the checkpoint.** Every other provider accelerates the
+separator and nothing else, because Whisper is CTranslate2 and CTranslate2 has no
+Metal or ROCm backend (ADR-058). A Metal or ROCm machine therefore runs the ASR on CPU
+and takes the CPU row. The table names the two rungs the handshake can actually return
+beside CUDA (`_device()` answers `cuda`, `rocm`, `mps` or `cpu`); ADR-058's DirectML
+rung is a Python-side provider that has no device name here yet.
+
+`medium` is offered to nobody. The measurement above made it the slowest CPU option on
+this machine — twice `large-v3`, which is the model it was supposed to sit between — so
+the flag accepts it and the recommendation does not make it. A machine that wants it
+can still ask, and its note says what it got.
+
+**The table is re-checked whenever the harness moves.** A stale recommendation points
+at a slow or rougher checkpoint, and the recommendation is the only part of this
+feature a reader trusts without measuring.
+
+### Measured on the reference song
+
+One song, `python/samples/m2-ja/1-06 Tale of the Deep-sea Lily` (236.8 s), vocal stem
+pre-seeded so only the Whisper half runs. 12 cores, `int8`, `cpu_threads` = 12 (the
+fix above), `CUDA_VISIBLE_DEVICES` empty so the card could not be picked. Wall time is
+the whole job, the row count is what the `.lrc` came out with, and nothing else was
+running on the machine during each run.
+
+| Model | Weights | Wall time | Rows |
+| --- | --- | --- | --- |
+| `large-v3` | 2.9 GB | **192.8 s** | 96 |
+| `small` | 461 MB | **166.5 s / 164.5 s** | 120 |
+| `medium` | 1.4 GB | **365.3 s / 365.0 s** | 122 |
+
+`small` and `medium` are warm repeats (two runs each, within 2 s of each other);
+`large-v3` is a single run. Every row had the stem cached and nothing else on the
+machine.
+
+The pinned model is the *measurable* baseline, and this table says two things the ADR
+did not expect:
+
+* **`small` is only ~15 % faster than `large-v3`** (166.5 s against 192.8 s), not 15 %
+  of the work. It produced 120 rows against 96, so the likely reading is that it
+  leaves more holes for the gap pass to slice and re-decode — but that split is not
+  instrumented, so it is an explanation that fits, not a measured attribution. The
+  saving is real but modest, and the line count moves by a quarter, which is a
+  different partition of the song rather than a speed knob (see below). Nobody should
+  read "5× faster" out of a smaller checkpoint on this evidence.
+* **`medium` is nearly twice as slow as `large-v3`** (365.3 s against 192.8 s) and
+  produced 122 rows. A 1.4 GB checkpoint should not cost more compute than a 3 GB one.
+  It is reproducible rather than noise: 358.0 s cold, 365.3 s warm, 365.0 s warm again.
+  It is recorded here as measured and unexplained; the CPU rung offers `small`, not
+  `medium`, so nothing recommends it.
+
+**The row counts are not line counts.** `rows` carries the romaji twin under every
+Japanese line (`with_twins`, `with_romaji` defaults on), and the pair shares a stamp.
+Checked by running `small` on the reference song and reading the JSON: 120 rows is
+exactly 60 Japanese lines and 60 romaji twins, so `large-v3`'s 96 rows is 48 Japanese
+lines.
+
+The comparison therefore says the models do not merely spell the song differently —
+they cut it into a different number of lines, because the gap pass runs on the holes
+each one leaves. A `small` `.lrc` is a different sheet, not the same sheet with
+rougher kanji, and the note says the reader is trading for exactly that. Swapping
+models is also not ADR-059's tolerance question: ±2% of 48 lines is one line, and this
+moves by twelve.
+
+ADR-027's 234.6 s was the same song's Whisper half on CPU with **4 threads** —
+CTranslate2's default, and exactly what `cpu_threads` now overrides. That row and the
+192.8 s above are not a clean A/B (different code version, container against bare
+metal), so they are not used to claim a thread-speedup number; what they establish is
+that the old figure was measured on four threads, so ADR-062's "all cores" had to be
+implemented rather than assumed.
+
+### The reach path, measured separately
+
+`--no-separate` transcribes the **mix**, not the vocal stem, so those runs are not
+interchangeable with the table above and are kept apart:
+
+| Model | Input | Wall time | Rows |
+| --- | --- | --- | --- |
+| `small` | mix | 207.7 s / 217.3 s | 115 |
+| `medium` | mix | 785.3 s | 120 |
+
+`small` is two runs (207.7 s and 217.3 s, a 4.6% spread, wider than the separated
+runs' 2 s); `medium` is one run. Both took longer than their separated
+counterparts (`small` 166.5 s, `medium` 365.3 s) because a full mix gives Whisper far
+more to chew on: more segments, more beats per segment, more chances to write
+something. The `medium` figure is over twice its separated run and is not explained
+here; it only reinforces the one conclusion this section needs, that `medium` is the
+slow option on CPU. `small` on the mix at ~210 s is the number the GPU-less laptop
+actually pays on a 237 s song.
+
+The table is one machine and one song. It is the number that justifies the flag, not
+a benchmark: a laptop with fewer cores sits nearer ADR-027's row, and the `setup`
+table above is written for that machine, not this one.
+
+### Rejected options
+
+- *A flag only, undocumented.* Then the laptop has one setting, "slow", and the
+  number that would justify another lives in nobody's notes.
+- *Auto-selecting the model from detection.* The reader's song is the only thing that
+  says whether `small` is enough; a silent downgrade is a wrong `.lrc` with no
+  warning attached.
+- *Changing the pinned model in ADR-002.* A size knob does not change the engine, and
+  ADR-002 protects the engine. This is a per-run input.
+- *`medium` as the CPU floor.* Measured slower than `large-v3` on this machine
+  (365.3 s against 192.8 s) and 2.2× `small` (164.5 s), on the same 12 cores. It is
+  the wrong direction for a laptop, and the recommendation never offers it.
+- *`medium` on a non-CUDA provider.* Those providers accelerate the separator only;
+  Whisper runs on CPU there (ADR-058), so the row was really another CPU row and the
+  measured CPU answer is `small`.
+- *A `uv`-managed or env-only config.* There is no lockfile here (ADR-001 in the
+  worktree log) and quadlets and unit files already need something to read.
