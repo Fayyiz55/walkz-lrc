@@ -60,13 +60,22 @@ OPS = {
 
 
 def _models_cached() -> dict:
-    """Whether both weight sets are already on disk, for the ready handshake.
+    """Whether each weight set is already on disk, for the ready handshake.
 
     Only the cache directory is inspected: `hf_hub_download` would phone home and
     the handshake has to arrive in about a second, before any model load. The
     check is for the *weights file* rather than for a non-empty directory, because
     a half-finished download leaves `models--…/blobs` populated with a partial
     file, and reporting that as cached would make the first request fail offline.
+
+    All three checkpoints are reported, not just the pinned one, because
+    `stt2lrc setup` recommends `small` on a machine with no card (never `medium`,
+    which measured slower) and a reader who follows that advice on a fresh laptop
+    then hits ADR-023's cold-cache error. Setup can only warn about that if the
+    handshake says which one is missing.
+
+    `asr`/`separator` keep their original meaning — the pair the pinned default
+    needs — so a client that only understands those two keys still reads the truth.
     """
     try:
         import huggingface_hub.constants as hub
@@ -76,6 +85,8 @@ def _models_cached() -> dict:
         return {"asr": None, "separator": None}
     return {
         "asr": _blob_present(cache, "Systran--faster-whisper-large-v3", "model.bin"),
+        "asr-small": _blob_present(cache, "Systran--faster-whisper-small", "model.bin"),
+        "asr-medium": _blob_present(cache, "Systran--faster-whisper-medium", "model.bin"),
         "separator": _blob_present(cache, "adefossez--HTDemucs", "955717e8.safetensors"),
     }
 
@@ -112,14 +123,37 @@ def _rss_mb() -> float | None:
     return None
 
 
+def _ram_gb() -> float | None:
+    """Total physical RAM in GiB from `/proc/meminfo`, or `None` off Linux.
+
+    The `setup` table in ADR-062 keys its recommendation on this, and a machine
+    without `/proc` (macOS, Windows) has no number here rather than a wrong one.
+    """
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("MemTotal:"):
+                    return round(int(line.split()[1]) / (1024**2), 2)
+    except OSError:
+        return None
+    return None
+
+
 def _devices() -> dict:
-    """What torch sees, without importing torch twice."""
-    out = {"device": "cpu"}
+    """What torch sees, for the ready handshake.
+
+    `device` is the ASR-side answer (`cuda`/`rocm`/`mps`/`cpu`); `gpu` and
+    `vram_gb` are only meaningful for a CUDA card and stay absent otherwise, as
+    they always have. `cores` and `ram_gb` are the other half of ADR-062's
+    `setup` table. Every probe is defensive: an old torch without
+    `torch.backends.mps`, or a wheel without `torch.version.hip`, simply misses
+    that rung of the ladder rather than raising in the handshake.
+    """
+    out = {"device": ops._device(), "cores": os.cpu_count(), "ram_gb": _ram_gb()}
     try:
         import torch
 
         if torch.cuda.is_available():
-            out["device"] = "cuda"
             out["gpu"] = torch.cuda.get_device_name(0)
             out["vram_gb"] = round(
                 torch.cuda.get_device_properties(0).total_memory / (1024**3), 2

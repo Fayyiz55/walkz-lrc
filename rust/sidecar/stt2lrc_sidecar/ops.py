@@ -25,6 +25,7 @@ deliberate even where it looks odd:
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 import re
 import time
@@ -118,7 +119,9 @@ def separate(
 
     model = get_model("htdemucs")
     model.eval()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    # The separator's own ladder: demucs is plain torch, so Metal is usable here
+    # even though it is not usable for Whisper (ADR-058, see `_model`).
+    device = _separator_device()
     model.to(device)
 
     audio = AudioFile(source).read(
@@ -143,6 +146,12 @@ def separate(
     del sources, audio, model
     if device == "cuda":
         torch.cuda.empty_cache()
+    elif device == "mps":
+        # Not every torch build exposes this on the backends module; a missing
+        # cache drop costs nothing, so it must never be the thing that fails a run.
+        empty = getattr(getattr(torch, "mps", None), "empty_cache", None)
+        if callable(empty):
+            empty()
 
     if not stem.exists() or stem.stat().st_size < 2048:
         raise SeparationError("the separator produced no vocal stem")
@@ -610,15 +619,110 @@ def _slice_stem(stem: str | Path, start: float, end: float) -> Path:
 _MODELS: dict[str, object] = {}
 
 
+def _torch_flag(read) -> bool:
+    """Run one torch probe, treating any failure (or a missing probe) as `False`.
+
+    Older torch builds lack `torch.backends.mps` and, on a CPU-only wheel,
+    `torch.version.hip`. Neither absence is an error: it just means that backend
+    is not there, and the ladder falls through to the next one (ADR-058).
+    """
+    try:
+        return bool(read())
+    except Exception:  # noqa: BLE001 — an absent backend is not a failure
+        return False
+
+
+def _device() -> str:
+    """The acceleration torch offers, for the ready handshake: one of four names.
+
+    `rocm` is asked *inside* the CUDA rung rather than after it, and that is not a
+    reordering of ADR-058's ladder. ROCm's torch presents AMD cards through
+    `torch.cuda` — `torch.cuda.is_available()` is `True` there too — so a literal
+    `cuda → rocm` order would name every AMD machine `cuda` and the `rocm` rung would
+    never be reached on real hardware. `torch.version.hip` is the only thing that
+    tells the two apart, so it decides which of the two names the first rung reports.
+    The provider *choice* is still one rung; only its label is resolved by HIP.
+    """
+    try:
+        import torch
+    except Exception:  # noqa: BLE001 — no torch means CPU, not a crash
+        return "cpu"
+
+    def cuda() -> bool:
+        return torch.cuda.is_available()
+
+    def hip() -> bool:
+        return torch.version.hip is not None
+
+    def mps() -> bool:
+        return torch.backends.mps.is_available()
+
+    # A torch build is either a ROCm build or a CUDA build, never both, so asking HIP
+    # first is not a reordering of ADR-058's `cuda → rocm` rung: it is how the one
+    # rung learns its own name. Asking `cuda` first would name every AMD machine
+    # `cuda`, because ROCm reaches the card through `torch.cuda` too.
+    if _torch_flag(hip) or _torch_flag(cuda):
+        return "rocm" if _torch_flag(hip) else "cuda"
+    if _torch_flag(mps):
+        return "mps"
+    return "cpu"
+
+
+def _separator_device() -> str:
+    """The separator's device: `cuda`, else `mps`, else `cpu`.
+
+    Deliberately *not* the same answer as `_device()`. demucs is plain torch, so
+    Metal runs it; Whisper is CTranslate2, which has no Metal backend, so the ASR
+    stays on CPU on the same machine. ROCm needs no branch: its torch answers
+    `torch.cuda.is_available()`, so it lands in `cuda` here.
+    """
+    try:
+        import torch
+    except Exception:  # noqa: BLE001
+        return "cpu"
+    if _torch_flag(lambda: torch.cuda.is_available()):
+        return "cuda"
+    if _torch_flag(lambda: torch.backends.mps.is_available()):
+        return "mps"
+    return "cpu"
+
+
+def _cpu_threads() -> int:
+    """The thread count for a CPU Whisper run: every core this process may use.
+
+    `intra_threads=0` does not mean "all cores". CTranslate2 resolves 0 to
+    `OMP_NUM_THREADS` and, absent that, to a hard default of **4** — verified
+    against its own `parallel.html` and the `utils.cc` that implements it. ADR-062
+    sells `int8` *and all cores*, so the number is passed explicitly.
+
+    `sched_getaffinity` rather than `os.cpu_count()`: the latter counts cores the
+    scheduler will not let us run on, which is exactly wrong in a container with a
+    CPU quota. One is the floor because CTranslate2 rejects 0.
+    """
+    try:
+        count = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        count = os.cpu_count() or 1
+    return max(1, count)
+
+
 def _model(model_id: str = MODEL_ID):
     """One cached fp16 model per id, so repeated jobs skip the ~1 GB load."""
     if model_id not in _MODELS:
         import torch
         from faster_whisper import WhisperModel
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        # Only CUDA gets fp16, and only `cuda`/`cpu` are ever passed: CTranslate2
+        # ships CUDA and CPU backends and nothing else, so `mps` would be rejected
+        # outright (ADR-058). The separator may use Metal; Whisper may not.
+        device = "cuda" if _torch_flag(torch.cuda.is_available) else "cpu"
         _MODELS[model_id] = WhisperModel(
-            model_id, device=device, compute_type="float16" if device == "cuda" else "int8"
+            model_id,
+            device=device,
+            compute_type="float16" if device == "cuda" else "int8",
+            # Ignored on the card, and the whole difference between ADR-062's
+            # promise and four threads on a laptop when it is not.
+            cpu_threads=0 if device == "cuda" else _cpu_threads(),
         )
     return _MODELS[model_id]
 
@@ -639,16 +743,6 @@ def _read_mono(stem: str | Path, start: float, end: float):
     if channels > 1:
         samples = samples.reshape(-1, channels).mean(axis=1)
     return samples, SAMPLE_RATE if rate else rate
-
-
-def _device() -> str:
-    """`cuda` when torch can see a card, for the ready handshake."""
-    try:
-        import torch
-
-        return "cuda" if torch.cuda.is_available() else "cpu"
-    except Exception:
-        return "cpu"
 
 
 def _stem_facts(stem: Path) -> dict:
@@ -682,6 +776,8 @@ def op_separate(args: dict) -> dict:
     workdir = args["workdir"]
     seed = args.get("seed", DEFAULT_SEED)
     started = time.monotonic()
+    # The label is the hardware name, not torch's device string: on ROCm this says
+    # `rocm` even though torch reaches the card through its `cuda` alias.
     device = _device()
     stem = separate(source, workdir, seed=seed)
     facts = _stem_facts(stem)
@@ -701,14 +797,30 @@ def op_detect_language(args: dict) -> dict:
 
 
 def op_transcribe(args: dict) -> dict:
-    """`transcribe` over the protocol. No rounding: the writer owns centiseconds."""
+    """`transcribe` over the protocol. No rounding: the writer owns centiseconds.
+
+    ``separated`` defaults to true, the separated-stem path. When the caller hands
+    over the raw mix (``separated: false``) the gap pass is skipped: its energy
+    profile reads the mix, where drums and guitars fill every sung hole, so every
+    hole would be a wasted decode on an already slow path.
+    """
     started = time.monotonic()
-    transcript = transcribe_with_gaps(
-        args["stem"],
-        language=args.get("language"),
-        beam_size=int(args.get("beam_size", 5)),
-        model_id=args.get("model_id", MODEL_ID),
-    )
+    model_id = args.get("model_id", MODEL_ID)
+    beam_size = int(args.get("beam_size", 5))
+    if args.get("separated", True):
+        transcript = transcribe_with_gaps(
+            args["stem"],
+            language=args.get("language"),
+            beam_size=beam_size,
+            model_id=model_id,
+        )
+    else:
+        transcript = transcribe(
+            args["stem"],
+            language=args.get("language"),
+            beam_size=beam_size,
+            model_id=model_id,
+        )
     return {
         "words": [
             {

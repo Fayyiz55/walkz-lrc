@@ -88,12 +88,19 @@ the dev venv byte for byte.
 
 ## Building the child
 
-See `rust/sidecar/README.md`. In short, with `uv`:
+The install instructions live in `rust/sidecar/requirements.txt` (CUDA) and
+`rust/sidecar/requirements-cpu.txt` (CPU and Apple silicon), whose headers carry
+the torch index each one pairs with. In short, with `uv`:
 
 ```bash
 cd rust/sidecar
 uv venv --python 3.12 .venv
+# CUDA card:
+uv pip install --python .venv/bin/python torch==2.6.0 --index-url https://download.pytorch.org/whl/cu124
 uv pip install --python .venv/bin/python -r requirements.txt
+# no card, or Apple silicon:
+uv pip install --python .venv/bin/python torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .venv/bin/python -r requirements-cpu.txt
 ```
 
 `python3 -m venv` does not work on this machine (no `ensurepip`). If the venv lives

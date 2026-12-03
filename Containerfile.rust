@@ -56,7 +56,7 @@ WORKDIR /app
 # The venv is the sidecar's interpreter and nothing else: the binary spawns
 # `python -m stt2lrc_sidecar` with it. No fastapi, uvicorn or python-multipart —
 # those were the proxy's Python app, which the binary no longer starts.
-COPY rust/sidecar/requirements.txt /tmp/sidecar-requirements.txt
+COPY rust/sidecar/requirements-cpu.txt /tmp/sidecar-requirements.txt
 RUN python -m venv /app/.venv \
  && /app/.venv/bin/pip install --no-cache-dir \
         --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0" \

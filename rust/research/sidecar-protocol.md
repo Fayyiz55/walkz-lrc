@@ -237,10 +237,17 @@ braces, because one stray `print()` desynchronises the stream forever: at startu
 + flush, so even a C-level `printf` lands on stderr.
 
 **Handshake.** After the lazy imports but **before** any model load (Rust sees life within ~1 s):
-`{"event":"ready","protocol":1,"device":"cuda","python":"3.12.14","models_cached":{"asr":true,"separator":true}}`. Rust waits
+`{"event":"ready","protocol":1,"device":"cuda","python":"3.12.14","models_cached":{"asr":true,"asr-small":true,"asr-medium":false,"separator":true},"cores":12,"ram_gb":23.4}`. Rust waits
 up to 30 s, then sends the first request; loads announce `{"event":"loading","model":"…"}`. Idle `heartbeat` every 15 s; **45 s
 of no heartbeat and no response** means a dead child. The heartbeat keeps ticking during a request (inference on a worker
 thread), separating a hung GPU call from a hung process.
+
+`models_cached` names one key per Whisper checkpoint, so `stt2lrc setup` can warn that the
+one it just recommended is not on disk yet (ADR-023's cold-cache failure). `asr` keeps its
+original bare name and means `large-v3`, the pinned default; `asr-small`/`asr-medium` are
+the other two checkpoints (`small` is the recommended fast mode; `medium` is accepted
+but measured slower than `large-v3`, ADR-062). `cores` and `ram_gb` are the other half
+of `setup`'s table (ADR-062).
 
 ## 6. Daemon lifecycle
 

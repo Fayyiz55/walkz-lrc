@@ -70,8 +70,20 @@ def test_the_handshake_arrives_before_any_model_load():
     assert ready["event"] == "ready", ready
     assert ready["protocol"] == 1
     assert isinstance(ready["python"], str)
-    assert set(ready["models_cached"]) == {"asr", "separator"}
-    assert ready["device"] in ("cuda", "cpu")
+    assert set(ready["models_cached"]) == {
+        "asr",
+        # The two fast-mode checkpoints, so `setup` can warn that the one it just
+        # recommended is not on disk yet (ADR-023's cold-cache wall).
+        "asr-small",
+        "asr-medium",
+        "separator",
+    }
+    # The four names the ladder can resolve to (ADR-058). This machine is CUDA,
+    # but the assertion must not turn a Mac or an AMD box red.
+    assert ready["device"] in ("cuda", "rocm", "mps", "cpu")
+    # `setup`'s table (ADR-062) reads these two off the same handshake.
+    assert isinstance(ready["cores"], int) and ready["cores"] > 0
+    assert "ram_gb" in ready
     assert elapsed < 20.0, f"the handshake took {elapsed:.1f}s; it must not load models"
 
 

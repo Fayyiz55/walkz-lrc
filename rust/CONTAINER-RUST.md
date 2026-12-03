@@ -99,7 +99,8 @@ PORT=` does not work.
 * `/usr/local/bin/stt2lrc` — the release binary, built in the first stage. `ldd` lists
   libc, libm, libgcc and the loader; no libpython.
 * `/app/.venv` — the sidecar's interpreter, and nothing else. torch from the CPU index,
-  then `rust/sidecar/requirements.txt`. No fastapi, uvicorn, pydantic or
+  then `rust/sidecar/requirements-cpu.txt` (the same pins as `requirements.txt`, for
+  the CPU wheel this image installs). No fastapi, uvicorn, pydantic or
   python-multipart: those were the proxy's Python app, which the binary no longer starts.
 * `/app/rust/sidecar/stt2lrc_sidecar` — the package the binary spawns with
   `python -m stt2lrc_sidecar`, cwd `rust/sidecar`.

@@ -6,7 +6,8 @@ reimplementation would not reproduce the models' output (ADR-001, ADR-002).
 
 It is installed into its own venv so the 7.6 GB development environment stays out
 of the deployment path: the sidecar needs torch, demucs, faster-whisper, av and
-numpy, and nothing else. See `requirements.txt`.
+numpy, and nothing else. See `requirements.txt` (CUDA torch) or
+`requirements-cpu.txt` (CPU/MPS torch), which carry the same pins.
 
     python -m stt2lrc_sidecar
 

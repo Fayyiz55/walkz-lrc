@@ -1,0 +1,28 @@
+# The sidecar's own environment, CPU variant: the same pins as
+# `requirements.txt`, with the CPU torch wheel instead of the CUDA one.
+#
+# Use this file on a machine with no NVIDIA card. On Linux and Windows, install
+# torch first from the CPU index so the CPU build is chosen (not the default
+# CUDA one):
+#   uv pip install --python .venv/bin/python torch==2.6.0 \
+#       --index-url https://download.pytorch.org/whl/cpu
+#   uv pip install --python .venv/bin/python -r requirements-cpu.txt
+#
+# macOS takes torch from PyPI as usual (its default wheel carries MPS); the pins
+# below are otherwise identical. The pins are shared between the two files on
+# purpose: the sidecar's bar is byte parity (ADR-004), and `av` in particular is
+# the decoder both paths separate, so a different build hands Demucs different
+# samples.
+#
+# Deliberately absent: fastapi, pydantic, uvicorn, pykakasi, torchaudio, and
+# every `*-cu13` wheel -- ~2.2 GB of things neither path imports.
+torch==2.6.0
+demucs==4.1.0
+faster-whisper==1.2.1
+# `av` 19 removed the `metadata_errors` kwarg faster-whisper 1.2.1 passes.
+av==18.1.0
+numpy==2.5.4
+# The analyser behind `to_romaji` (ADR-019). Patch-pinned for the same reason as
+# `av`: the tokenisation it produces IS the romaji output.
+fugashi==1.5.2
+unidic-lite==1.0.8
