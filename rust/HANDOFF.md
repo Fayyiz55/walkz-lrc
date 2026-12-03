@@ -37,6 +37,30 @@ things make that true and all three are gated:
   badge and the clean sentence from that one string, so the job dict keeps its recorded
   shape.
 
+**The checkpoint is now a server setting, and the page can change it** (ADR-063).
+`GET /api/settings` reports the effective model, which rung named it
+(`env`/`file`/`default`), the device, the free VRAM, and one row per checkpoint with
+its measured cost, the precision the loader will ask for, and a fit mark. `PUT` writes
+`config.toml` and stops the sidecar, so the next job loads only the new checkpoint.
+
+Three things about it are load-bearing:
+
+* **A switch kills the child.** `_MODELS` in `ops.py` never shrinks, so two
+  checkpoints asked for in one process stay resident together. Stopping the child is
+  the unload; the next job pays ~6 s of import again. That is why the panel says so.
+* **A switch is refused while a job runs**, with a 409 naming the stage. Writing the
+  file under a running job would leave its note describing a checkpoint it did not
+  use, and a queued switch reads as an ignored button for the length of a song.
+* **Precision is not a control.** `float16` when the checkpoint fits the free VRAM
+  minus a 0.5 GB reserve, else `int8_float16`; CPU stays `int8`. On the RTX 3070
+  (8.59 GB, 6.93 GB free at idle) `large-v3` takes `float16` at 3.79 GB, and `int8`
+  is 1.91 GB — which is what makes a 4 GB card possible at all. The rule lives twice,
+  in `setup::precision_for` and the sidecar's `_compute_type`, and ADR-063 records
+  that as accepted rather than pretending one owns it.
+* **The theme stays in the browser.** `localStorage["stt2lrc.theme"]`, written by both
+  the header button and the Settings panel, with "Follow OS" removing the key rather
+  than storing a third value.
+
 The sidecar's device ladder now reports `cuda`/`rocm`/`mps`/`cpu`. HIP decides
 whether the card rung is named `rocm` or `cuda`, because ROCm's torch answers
 `torch.cuda.is_available()` too — asking CUDA first would name every AMD machine
@@ -53,13 +77,13 @@ has it, because its recorded cases are replayed with no network.
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
-| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **289/289**, **fallback rate 0.0%** |
+| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **293/293**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,883 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
-| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 79/79 |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 81/81 (+5 slow parity) |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
-| App tests | `cd rust/app && cargo test` | 81 unit + 1 integration (253 recorded cases) |
+| App tests | `cd rust/app && cargo test` | 95 unit + 1 integration (253 recorded cases) |
 
 Ported, gated and benchmarked:
 
@@ -73,7 +97,7 @@ Ported, gated and benchmarked:
 | `audio` | — | 13/13 byte-exact | 19 unit tests |
 | `jobs` | 46 unit tests | 537 app cases | 28 path cases, 0 mismatches |
 | `cli` | — | 537 app cases | 253/253 replay |
-| `api` | 44 app tests | 537 app cases | 289/289 replay |
+| `api` | 44 app tests | 537 app cases | 293/293 replay |
 
 `lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
@@ -306,13 +330,26 @@ These are the ones a resuming session would otherwise rediscover.
   build` in `replay-report.md`. Always pass
   `--build 'rust/app/target/release/stt2lrc'`, and free port 8000 first.
 - **`http-index-html` records `GET /` body = `web/index.html` verbatim**, so any
-  page edit fails the HTTP gate 288/289 until re-recorded.
+  page edit fails the HTTP gate until `rust/app-cases/http/http-index-html.body` is
+  re-copied. `cmp python/web/index.html rust/app-cases/http/http-index-html.body`
+  is the check.
 - **`http-openapi-schema` is a body snapshot too, and it now describes the Rust
-  app's form, not the frozen reference's.** `units/openapi.rs` serves the FastAPI
-  document plus `model` and `separated`, the two inputs ADR-058/ADR-062 added. The
-  constant and the recorded `.body` must stay byte-identical to each other
-  (`the_document_still_describes_the_ten_routes` parses the constant and checks the
-  routes and every form field). Editing only one of the two fails the gate.
+  app's form and routes, not the frozen reference's.** `units/openapi.rs` serves the
+  FastAPI document plus `model` and `separated` (ADR-058/ADR-062) and the two
+  `/api/settings` paths (ADR-063). The constant and the recorded `.body` must stay
+  byte-identical (`the_document_still_describes_every_route` parses the constant and
+  checks the routes and every form field). Editing only one of the two fails the gate.
+  Regenerate it from the running binary: `curl -s $URL/openapi.json -o
+  rust/app-cases/http/http-openapi-schema.body`.
+- **A `/api/settings` reply is not recordable, and that is deliberate.** `GET`
+  carries the free VRAM measured on this machine (6.93 GB of 8.59 GB at idle), so a
+  pinned body would fail on every other card; the case pins status and media type
+  only, and what the rows say is tested in `units::settings` from a `Ready` written
+  by hand. There is no valid-`PUT` case either: it would write the real
+  `~/.config/stt2lrc/config.toml` and answer with the post-switch probe, so the gate
+  would mutate the machine or pin a moving number. The write is covered by
+  `units::settings::tests::a_put_writes_the_file_and_reports_it`, which hands the
+  path in.
 - **Write code that uploads to cleanup its own uploads.** `tools/accuracy.py` uploaded
   every sample and never deleted anything; 25 orphans, 893 MB, accumulated while its
   scorecard kept printing green. A leaking harness looks exactly like a passing one,

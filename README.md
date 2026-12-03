@@ -62,11 +62,32 @@ stt2lrc song.m4a --no-separate        # skip Demucs and transcribe the mix
 `small` is not a dramatic speedup — measured on the 237 s reference song it is 166 s
 against `large-v3`'s 193 s with all cores, and it recovers a quarter more lines.
 `medium` measured *twice* as slow as `large-v3` on CPU, so `setup` never recommends it
-(ADR-062 has the table).
+(ADR-062 has the table). Those are CPU numbers, and they invert on a card: the
+checkpoint has far more arithmetic to do there, so a smaller one wins by more.
+
+Precision is chosen, never asked for: `float16` when the checkpoint fits the free
+VRAM minus a 0.5 GB reserve, else `int8_float16`; CPU is always `int8`. On the RTX
+3070 that means `large-v3` at 3.79 GB and its `int8` fallback at 1.91 GB, which is
+what puts the best checkpoint on a 4 GB card (ADR-063).
 
 `stt2lrc setup` prints the hardware it saw, the table it recommends from, and writes
 the choice to `$XDG_CONFIG_HOME/stt2lrc/config.toml`. It never picks silently: `--model`
 and `$STT2LRC_MODEL` both override the file, in that order (ADR-062).
+
+The web page's **Settings** panel changes that file too. The checkpoint belongs to the
+machine, not to one song, so the page does not keep its own copy.
+
+The panel shows one row for each checkpoint. A row gives the measured cost, the
+precision that this machine will ask for, and a fit mark. The fit mark compares the
+free VRAM with the cost plus a 0.5 GB reserve. If a checkpoint is too large, the row
+says `too large` and its button is disabled. The panel does not hide the row.
+
+A switch stops the sidecar. The sidecar keeps a checkpoint in memory and never
+releases it, so the next song loads the checkpoint again in ~6 s. While a job is
+queued or runs, the server refuses a switch with a 409 and the job is not stopped.
+
+The theme control is also in the panel. The theme stays in `localStorage` and never
+goes to the server.
 
 `PORT` is what selects the server half. Working directory matters: the binary
 resolves `python/web/index.html` and the sidecar from the checkout, so run it
@@ -84,7 +105,7 @@ part, Python-shaped, which is what `python/` is still here for.
 | Gate | Command |
 | --- | --- |
 | CLI, 253 recorded cases | `./rust/app-cases/replay.sh --build rust/app/target/release/stt2lrc` |
-| HTTP, 289 recorded cases | the same replay, HTTP half |
+| HTTP, 293 recorded cases | the same replay, HTTP half |
 | Unit recordings, 4,883 cases | `./rust/recording/replay.sh` |
 | Recording teeth, 11/11 | `python/.venv/bin/python rust/recording/mutation_audit.py` |
 | Port teeth, 16/16 | `python/.venv/bin/python -u rust/recording/rust_mutation_audit.py` |

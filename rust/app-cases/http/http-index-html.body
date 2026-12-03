@@ -1684,6 +1684,10 @@ resume();
   const sourceLine = $("settings-source");
   let data = null;
   let busySwitching = false;
+  // A refused switch is the server's sentence, not a guess, and it outlives the
+  // repaint that follows it: `paintRows` would otherwise clear the line a moment
+  // after the reader pressed the button, which reads as a button that did nothing.
+  let notice = "";
 
   const names = { "large-v3": "large-v3", medium: "medium", small: "small" };
   const badge = { fits: ["fits", "fits"], tight: ["tight", "tight"], "too large": ["too large", "large"] };
@@ -1744,7 +1748,8 @@ resume();
       line.append(slot);
       rows.append(line);
     }
-    refusal.textContent = data.can_switch ? "" : "A song is running, so the model cannot be switched now. Wait for it to finish.";
+    refusal.textContent = notice
+      || (data.can_switch ? "" : "A song is running, so the model cannot be switched now. Wait for it to finish.");
     sourceLine.textContent = data.source === "env"
       ? `STT2LRC_MODEL or --model is set on the server, so this is the model in use; the file will not decide until that is removed.`
       : data.source === "file"
@@ -1759,6 +1764,8 @@ resume();
       const response = await fetch("/api/settings");
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       data = await response.json();
+      // A fresh read is the truth, so it also retires the last refusal.
+      notice = "";
       paintFacts();
       paintRows();
     } catch (error) {
@@ -1780,9 +1787,11 @@ resume();
       // Repaint from the reply, never from `model`: a 409 or a 500 must leave the
       // panel showing what the server actually holds.
       if (!response.ok) {
-        refusal.textContent = body.detail || `The switch was refused (HTTP ${response.status}).`;
+        notice = body.detail || `The switch was refused (HTTP ${response.status}).`;
+        refusal.textContent = notice;
         return;
       }
+      notice = "";
       data = body;
       paintFacts();
       paintRows();
