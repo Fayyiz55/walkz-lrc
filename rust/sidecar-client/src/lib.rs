@@ -29,7 +29,7 @@
 pub mod client;
 pub mod ops;
 
-pub use client::{Config, Ready, Sidecar, SidecarError};
+pub use client::{Config, Ready, Sidecar, SidecarError, probe};
 pub use ops::{
     DetectLanguage, LanguageWindow, Romaji, Separated, SungSpan, Transcribed, TranscribedWord,
 };

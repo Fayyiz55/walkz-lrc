@@ -312,13 +312,18 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
     // Two inputs added after the original seven (ADR-058, ADR-062). They are read
     // after validation so the documented field order, and therefore every recorded
     // 422, is unchanged. Both are optional: a client that never sends them gets
-    // `large-v3` and a separated run, exactly as before.
-    let mut model = crate::config::resolve(None);
+    // the resolved checkpoint and a separated run, exactly as before.
+    let (mut model, model_source) =
+        crate::config::resolve_at(None, crate::config::path().as_deref());
+    let mut model_chosen = false;
     match field(&form, "model") {
         Field::Absent => {}
         Field::Text(text) if text.is_empty() => {}
         Field::Text(text) => match jobs_rs::Model::parse(&text) {
-            Some(chosen) => model = chosen,
+            Some(chosen) => {
+                model = chosen;
+                model_chosen = true;
+            }
             None => return detail(StatusCode::BAD_REQUEST, "model must be small, medium or large-v3"),
         },
         Field::File(_) => return detail(StatusCode::BAD_REQUEST, "model must be a string"),
@@ -422,6 +427,19 @@ pub async fn create_job(app: &App, headers: &HeaderMap, body: axum::body::Body) 
         return detail(
             StatusCode::BAD_REQUEST,
             "the romaji mode needs a lyric file with timestamps",
+        );
+    }
+
+    // The web asks before it spends the GPU (ADR-065). The bare default is not a
+    // decision anyone made, and on a card that cannot hold `large-v3` the old
+    // behaviour was an OOM after the upload and the separation. Refused after the
+    // request's shape is checked, before anything is decoded, so a malformed
+    // request still gets its specific 400. Romaji is a text op and needs no
+    // checkpoint; the CLI keeps the default and never reaches this route.
+    if !model_chosen && model_source == "default" && chosen != Mode::Romaji {
+        return detail(
+            StatusCode::CONFLICT,
+            "choose a local model in Settings first",
         );
     }
 

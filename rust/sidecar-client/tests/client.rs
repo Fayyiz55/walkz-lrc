@@ -34,6 +34,7 @@ fn config(scenario: &str) -> Config {
     Config {
         program: python(),
         args: vec![fake().to_string_lossy().into_owned()],
+        probe_args: Vec::new(),
         cwd: Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf(),
         env: vec![
             ("SCENARIO".to_string(), scenario.to_string()),
@@ -300,4 +301,59 @@ fn an_idle_exit_is_respawned_instead_of_breaking_the_request() {
     assert_eq!(result["echo"]["a"], 1, "the fresh child answered: {result:?}");
     sidecar.stop();
     let _ = first;
+}
+
+/// The one-shot probe prints the `ready` object and exits; it must never start
+/// the daemon's loop (ADR-065). The stand-in here is a `python -c` that prints
+/// one JSON line, so the test proves parsing and the no-daemon path at once.
+#[test]
+fn the_probe_reads_the_ready_object_without_starting_the_daemon() {
+    let script = r#"import json
+print(json.dumps({
+    "protocol": 1,
+    "python": "3.12.0",
+    "device": "cpu",
+    "models_cached": {"asr": True, "asr-small": False, "separator": None},
+    "cores": 12,
+    "ram_gb": 31.0,
+    "vram_gb": 8.0,
+    "vram_free_gb": 6.0,
+}))"#;
+    let config = Config {
+        program: python(),
+        args: Vec::new(),
+        probe_args: vec!["-c".to_string(), script.to_string()],
+        ..Config::default()
+    };
+    let ready = sidecar_client::probe(&config).expect("the probe prints a ready object");
+    assert_eq!(ready.protocol, 1);
+    assert_eq!(ready.python, "3.12.0");
+    assert_eq!(ready.device, "cpu");
+    assert_eq!(
+        ready.models_cached,
+        vec![
+            ("asr".to_string(), Some(true)),
+            ("asr-small".to_string(), Some(false)),
+            ("separator".to_string(), None),
+        ]
+    );
+    assert_eq!(ready.vram_gb, Some(8.0));
+    assert_eq!(ready.vram_free_gb, Some(6.0));
+}
+
+/// A probe that fails must be an error the settings read can turn into "the
+/// machine cannot answer", not a silent default and not a hang.
+#[test]
+fn a_failing_probe_is_an_error_rather_than_a_guess() {
+    let config = Config {
+        program: python(),
+        args: Vec::new(),
+        probe_args: vec!["-c".to_string(), "raise SystemExit(3)".to_string()],
+        ..Config::default()
+    };
+    let error = sidecar_client::probe(&config).expect_err("a non-zero probe is a failure");
+    assert!(
+        matches!(error, SidecarError::Unavailable { .. }),
+        "{error:?}"
+    );
 }

@@ -1,0 +1,21 @@
+[request]
+method = "POST"
+path = "/api/jobs"
+body = """
+------stt2lrcHttpBoundary\r
+Content-Disposition: form-data; name="audio"; filename="song.mp3"\r
+Content-Type: audio/mpeg\r
+\r
+this is not decoded: the checkpoint gate answers first (ADR-065)
+\r
+------stt2lrcHttpBoundary--\r
+"""
+
+[request.headers]
+Content-Type = "multipart/form-data; boundary=----stt2lrcHttpBoundary"
+
+[response]
+status = 409
+
+[response.headers]
+content-type = "application/json"

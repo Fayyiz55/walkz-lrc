@@ -887,11 +887,23 @@ async function start(mode) {
   status.innerHTML = "uploading…";
   try {
     const response = await fetch("/api/jobs", { method: "POST", body });
-    const job = await response.json();
-    if (!response.ok) throw new Error(job.detail || "upload failed");
+    const job = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(job.detail || "upload failed");
+      error.status = response.status;
+      throw error;
+    }
     status.innerHTML = "";
     openJob(job);
   } catch (error) {
+    // A model that nobody chose is a state the reader fixes in Settings, not a
+    // failure of the song: the server refuses before it spends the GPU, and the
+    // panel is where the choice lives (ADR-065). Opening it on the refusal keeps
+    // the reader from having to find the link themselves.
+    if (error.status === 409) {
+      const open = $("model-open");
+      if (open) open.click();
+    }
     // An upload refused outright never becomes a job, so the previous result stays
     // on screen under the error. Clear this tab; the message says what went wrong.
     delete state.sessions[mode];
@@ -1754,9 +1766,9 @@ resume();
       ? `STT2LRC_MODEL or --model is set on the server, so this is the model in use; the file will not decide until that is removed.`
       : data.source === "file"
         ? "Saved in config.toml, the same file `stt2lrc setup` writes."
-        : "No file yet: this is the built-in default. Choosing one writes config.toml.";
+        : "No model chosen yet: pick one before the first song. The built-in default is not used on this page.";
     const now = $("model-now");
-    if (now) now.textContent = names[data.model] || data.model;
+    if (now) now.textContent = data.model ? (names[data.model] || data.model) : "not chosen";
   };
 
   async function load() {

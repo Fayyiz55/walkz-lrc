@@ -19,6 +19,10 @@ uv.lock
 # simply running a job, and 600 MB+ after a few songs.
 work/
 
+# The replay's checkpoint choice: created by the first HTTP case and removed at
+# the end of the run, so a crashed run cannot leave a decision behind.
+rust/app-cases/.replay-config.toml
+
 # Agent tooling artifacts
 .openchamber/
 

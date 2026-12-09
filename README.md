@@ -77,10 +77,24 @@ and `$STT2LRC_MODEL` both override the file, in that order (ADR-062).
 The web page's **Settings** panel changes that file too. The checkpoint belongs to the
 machine, not to one song, so the page does not keep its own copy.
 
+The web page asks before the first song. With no `--model`, no `STT2LRC_MODEL` and no
+`config.toml`, the Model line says `not chosen`, and a transcribe or align upload
+answers `409 choose a local model in Settings first` before anything is decoded. The
+page opens Settings on that answer. The CLI keeps `large-v3` as its documented
+default, and `stt2lrc setup` writes a choice, so neither one is asked.
+
+The sidecar is cold when nothing runs. Reading the Settings panel, opening the page
+and starting the server answer from a one-shot probe (NVML and CTranslate2) that
+prints the same facts in about 0.3 s and exits; none of them imports torch or holds
+a CUDA context. A real job starts the sidecar, and it exits 60 s after the last
+request, so back-to-back songs stay warm and an idle machine costs no GPU memory.
+
 The panel shows one row for each checkpoint. A row gives the measured cost, the
 precision that this machine will ask for, and a fit mark. The fit mark compares the
-free VRAM with the cost plus a 0.5 GB reserve. If a checkpoint is too large, the row
-says `too large` and its button is disabled. The panel does not hide the row.
+free VRAM with the cost plus a 0.5 GB reserve. The free figure is NVML's reading
+minus the 1.15 GB the CUDA context takes at load, because NVML sees a card with no
+context on it. If a checkpoint is too large, the row says `too large` and its button
+is disabled. The panel does not hide the row.
 
 A switch stops the sidecar. The sidecar keeps a checkpoint in memory and never
 releases it, so the next song loads the checkpoint again in ~6 s. While a job is
@@ -105,7 +119,7 @@ part, Python-shaped, which is what `python/` is still here for.
 | Gate | Command |
 | --- | --- |
 | CLI, 253 recorded cases | `./rust/app-cases/replay.sh --build rust/app/target/release/stt2lrc` |
-| HTTP, 293 recorded cases | the same replay, HTTP half |
+| HTTP, 295 recorded cases | the same replay, HTTP half |
 | Unit recordings, 4,883 cases | `./rust/recording/replay.sh` |
 | Recording teeth, 11/11 | `python/.venv/bin/python rust/recording/mutation_audit.py` |
 | Port teeth, 16/16 | `python/.venv/bin/python -u rust/recording/rust_mutation_audit.py` |

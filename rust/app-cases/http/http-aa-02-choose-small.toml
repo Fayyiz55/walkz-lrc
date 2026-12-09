@@ -1,0 +1,13 @@
+[request]
+method = "PUT"
+path = "/api/settings"
+body = "{\"model\":\"small\"}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 200
+
+[response.headers]
+content-type = "application/json"

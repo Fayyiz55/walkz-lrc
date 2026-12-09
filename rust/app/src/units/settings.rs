@@ -15,6 +15,14 @@
 //! both and learns nothing. Stopping the child is the unload, and the next job pays
 //! ~6 s of import instead.
 //!
+//! # Why a read does not start the child
+//!
+//! The panel is a read. Pinging to fill it used to spawn a 502 MB process that
+//! imported torch, held a CUDA context and lived for ten minutes (ADR-065). The
+//! figures now come from the one-shot probe, which prints the same `ready` facts
+//! and exits in about 0.3 s; `setup` is the only caller that still wants the
+//! daemon's `rocm`/`mps` answer.
+//!
 //! # Why a switch is refused while a job runs
 //!
 //! Writing the file under a running job would leave that job's note describing a
@@ -58,10 +66,18 @@ pub fn snapshot(probe: &Probe) -> String {
         .ready
         .and_then(|ready| ready.vram_free_gb)
         .filter(|_| device == Some("cuda"));
+    // No rung named a checkpoint, so nothing is "in use": `null` is the page's
+    // "not chosen" state, and it is distinct from a model name (ADR-065). The
+    // resolver still has a default for the CLI; the web asks first.
+    let chosen = if probe.source == "default" {
+        "null".to_string()
+    } else {
+        format!("\"{}\"", probe.model.name())
+    };
     let mut out = format!(
-        "{{\"model\":\"{}\",\"source\":\"{}\",\"recommended\":\"{}\",\
+        "{{\"model\":{},\"source\":\"{}\",\"recommended\":\"{}\",\
          \"device\":\"{}\",\"can_switch\":{}",
-        probe.model.name(),
+        chosen,
         probe.source,
         setup::recommended(device).name(),
         device.unwrap_or("unknown"),
@@ -125,7 +141,7 @@ fn row(model: &Model, free: Option<f64>, ready: Option<&Ready>) -> String {
 }
 
 fn probe_at(app: &App, ready: Option<&Ready>, at: Option<&Path>) -> String {
-    let ready = ready.cloned();
+    let ready = ready.map(visible);
     let (model, source) = config::resolve_at(None, at);
     snapshot(&Probe {
         model,
@@ -135,9 +151,34 @@ fn probe_at(app: &App, ready: Option<&Ready>, at: Option<&Path>) -> String {
     })
 }
 
+/// The CUDA context a load creates that NVML cannot see, measured on the RTX
+/// 3070. Subtracted from the probe's free figure so a row is not marked `fits`
+/// on memory the context will take (ADR-065).
+const CUDA_CONTEXT_GB: f64 = 1.15;
+
+/// A probe's `Ready` with the free figure the panel may honestly promise.
+///
+/// The probe reads NVML with no context on the card, but the load it is pricing
+/// creates one. On a card whose child is already running this understates the
+/// free memory (the context and weights already count as used and the allowance
+/// is taken again); understating is the safe direction, and a switch always
+/// starts a fresh child.
+fn visible(ready: &Ready) -> Ready {
+    let mut ready = ready.clone();
+    if ready.device == "cuda"
+        && let Some(free) = ready.vram_free_gb
+    {
+        // Two decimals, like NVML: 7.0 - 1.15 in binary is 5.849999..., and the
+        // panel must not print that.
+        let free = ((free - CUDA_CONTEXT_GB).max(0.0) * 100.0).round() / 100.0;
+        ready.vram_free_gb = Some(free);
+    }
+    ready
+}
+
 /// `GET /api/settings`: probe the sidecar, then report what it can run.
 pub fn read(app: &App) -> (StatusCode, String) {
-    let ready = app.backend.detected();
+    let ready = app.backend.probed();
     let at = config::path();
     (StatusCode::OK, probe_at(app, ready.as_ref(), at.as_deref()))
 }
@@ -190,7 +231,7 @@ pub fn write_at(app: &App, bytes: &Bytes, at: Option<PathBuf>) -> (StatusCode, S
     // The unload: the child holds the old checkpoint in `_MODELS`, which never
     // shrinks, so the next job must start from a fresh process.
     app.backend.stop();
-    let ready = app.backend.detected();
+    let ready = app.backend.probed();
     (StatusCode::OK, probe_at(app, ready.as_ref(), Some(&at)))
 }
 
@@ -301,7 +342,31 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_handshake_is_unknown_rather_than_a_guess() {
+    fn the_probe_free_figure_leaves_room_for_the_cuda_context() {
+        // NVML sees no context; the load creates one (ADR-065).
+        let cuda = visible(&ready("cuda", Some(7.0)));
+        assert_eq!(cuda.vram_free_gb, Some(5.85));
+        // A CPU machine has no context and no figure to adjust.
+        let cpu = visible(&ready("cpu", None));
+        assert_eq!(cpu.vram_free_gb, None);
+        // A card with less free memory than the context must not become negative.
+        let tiny = visible(&ready("cuda", Some(0.5)));
+        assert_eq!(tiny.vram_free_gb, Some(0.0));
+    }
+
+    #[test]
+    fn an_unchosen_model_is_null_and_nothing_is_in_use() {
+        // No `--model`, no `STT2LRC_MODEL`, no file: the resolver still has a
+        // default for the CLI, but the page must show that nobody chose one
+        // (ADR-065), and no row may carry "in use".
+        let value = body("cuda", Some(8.59));
+        assert_eq!(value["model"], serde_json::Value::Null);
+        assert_eq!(value["source"], "default");
+        assert_eq!(value["recommended"], "large-v3");
+    }
+
+    #[test]
+    fn a_missing_probe_is_unknown_rather_than_a_guess() {
         let text = snapshot(&Probe {
             model: Model::LargeV3,
             source: "default",

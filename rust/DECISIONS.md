@@ -149,7 +149,7 @@ session can resume from `MAP.md` + `HANDOFF.md` without re-deriving anything.
 
 ## ADR-007: Warm persistent sidecar
 
-Status: accepted (2026-11-20)
+Status: accepted (2026-11-20); the idle window is superseded by ADR-065
 
 **Context.** Loading `large-v3` in fp16 costs a model load on the order of the
 first job's latency; loading it per job would make every job pay that again.
@@ -3057,7 +3057,7 @@ table above is written for that machine, not this one.
 ## ADR-063. The checkpoint is a server setting, its precision is not the reader's, and a switch unloads
 
 - Date: 2026-12-03
-- Status: active
+- Status: active; where the free-VRAM figure comes from is superseded by ADR-065
 
 ### Context
 
@@ -3210,3 +3210,94 @@ id would be a second grammar to keep in step with the writer.
 - *Sending the audio to a remote translator.* The text is what needs translating; the
   audio is the largest and most private part of the job, and it already has a local
   answer.
+
+---
+
+## ADR-065. Idle is free, and the web asks before it uses the GPU
+
+- Date: 2026-12-09
+- Status: active
+
+### Context
+
+ADR-063 made the machine's limits visible and switchable, and ADR-062 wrote
+`large-v3` as the last rung of the resolver. Two behaviours followed that nobody
+decided, and one stale figure came with them.
+
+**Reads start the GPU process.** The startup log calls `device_line()`, the page's
+`load()` fetches `/api/settings`, and opening Settings fetches it again. Each one
+pings the sidecar, and a ping spawns a 502 MB child that imports torch, creates a
+CUDA context (1.15 GB measured) and then lives for `IDLE_SECONDS = 600` after the
+last request. A reader who only looked at the panel paid for a GPU process for ten
+minutes.
+
+**A web job with no chosen model silently used `large-v3`.** The third rung of the
+resolver is a documented default, not a decision the reader made. On a card that
+cannot hold 3.79 GB, the first song was an OOM after the upload and the separator.
+
+**The free figure was stale.** `vram_free_gb` came from the child's startup
+handshake, so reopening the panel ten minutes later printed the number from ten
+minutes ago.
+
+### Decision
+
+**A read never starts the child.** `python -m stt2lrc_sidecar.probe` prints the
+same object as the `ready` event and exits: CTranslate2 for the ASR device, NVML
+through `ctypes` for the card's name, total and free memory, the Hub cache check,
+cores and RAM. Measured 0.31 s and 59 MB transient, with no torch and no CUDA
+context. The startup log and both `/api/settings` handlers use it. `stt2lrc setup`
+keeps the real handshake because it also needs the `rocm`/`mps` name, and it stops
+the child it started.
+
+**The difference from `_device()` is deliberate.** The probe answers for
+CTranslate2, which is the ASR: `cuda` when CTranslate2 can see an NVIDIA device,
+otherwise `cpu`. `ops._device()` also names `rocm` and `mps`, but those accelerate
+the separator and run Whisper on CPU (ADR-058), so the panel's fit marks must not
+be computed from them.
+
+**The fit subtracts the context the probe cannot see.** NVML reports a card with
+no CUDA context; a load creates one, measured at 1.15 GB. The panel computes its
+free figure and every row from `nvml_free - CUDA_CONTEXT_GB`. While a child is
+already running this understates the free memory, because its context and weights
+count as used and the allowance is subtracted again. Understating is the safe
+direction, and a switch always spawns a fresh child.
+
+**The child still serves, it just stops sooner.** `IDLE_SECONDS` goes from 600 to
+60. A job starts the child; one minute after the last request it announces
+`bye`/`idle` and exits. Back-to-back songs inside the minute stay warm; the next
+one after a pause pays the measured 9-12 s import plus load. A cold card is worth
+more than a warm batch.
+
+**The web asks before it spends the GPU.** `POST /api/jobs` with no `model` field
+and a model source of `default` (no `--model`, no `STT2LRC_MODEL`, no
+`config.toml`) answers `409 {"detail":"choose a local model in Settings first"}`
+once the request's shape is checked and before the upload is decoded. The page
+shows "not chosen", and that 409 opens Settings. A romaji-only job is exempt: it
+is a text op and needs no checkpoint.
+
+**The CLI keeps `large-v3`.** ADR-062's precedence does not move. All 253 CLI
+cases name no model, and the CLI is not the first-use surface; the page is.
+
+**The panel's "not chosen" is a real state.** `GET /api/settings` prints
+`"model": null` with `"source": "default"` when no rung named one, so no row
+carries "in use". `PUT` is unchanged.
+
+### Rejected options
+
+- *Stop after every song.* The card is free the moment the sheet appears, but every
+  song pays 9-12 s of import. The 60 s grace keeps a batch and still leaves the
+  card cold a minute later.
+- *Keep 600 s.* Measured idle cost was 502 MB and 1.2-1.9 GB of VRAM for ten
+  minutes after one look at the panel.
+- *Spawn the child for the probe, then stop it.* That is the same defect, only
+  shorter: torch, a CUDA context, and the model load all happen.
+- *`nvidia-smi` for the memory.* Not installed on the reference machine. NVML
+  through `ctypes` needs no new dependency and reads in about 30 ms.
+- *Ask torch, which knows `vram_free_gb` exactly.* Importing torch costs seconds
+  and about 250 MB, and `torch.cuda` creates the context this probe exists to avoid.
+- *Refuse in every caller, CLI included.* All 253 CLI cases name no model, and
+  `large-v3` is the documented default.
+- *Refuse in the browser only.* A direct API client would still get a 3 GB load it
+  did not ask for. The server owns the model (ADR-063), so the server answers.
+- *Show the raw NVML free figure.* It can say 4.5 GB free on a card that has
+  3.35 GB left for a model, and mark `large-v3` fits where it cannot load.

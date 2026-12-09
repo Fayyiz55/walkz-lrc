@@ -34,7 +34,7 @@ Plan of record: `/home/faiz/.opencode/plan/stt2lrc-rust-port.md` (rev 2).
 | 004 | Equivalence bar: byte-for-byte `.lrc` |
 | 005 | Scope: everything but ML stages and the UI file |
 | 006 | Checkpoints: stop after each wave |
-| 007 | Sidecar lifetime: warm daemon, ~10 min idle exit |
+| 007 | Sidecar lifetime: warm daemon, 60 s idle exit (ADR-065) |
 | 008 | On-disk compatibility: cache and upload paths |
 | 009 | Whisper batching: opt-in, after cutover |
 | 010 | Cutover: direct, Python kept as reference |

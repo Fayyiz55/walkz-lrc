@@ -14,9 +14,11 @@ Two behaviours are load-bearing rather than cosmetic:
   separations into the same directory would corrupt each other's stem. Rust
   serialises already; this is the belt to that braces.
 
-The idle exit is 600 s with no request, well above the app's 0.2 s poll, and it
-announces itself (`{"event":"bye","reason":"idle"}`) before `os._exit(0)` so Rust
-sees a clean EOF rather than a signal.
+The idle exit is 60 s with no request (ADR-065), well above the app's 0.2 s poll,
+and it announces itself (`{"event":"bye","reason":"idle"}`) before `os._exit(0)`
+so Rust sees a clean EOF rather than a signal. Back-to-back songs inside the
+minute stay warm; a song after a pause pays the measured 9-12 s of import and
+load, and in exchange the card is free a minute after the last request.
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ import sys
 import threading
 import time
 
-from . import ops
+from . import ops, probe
+from .cache import models_cached
 from .protocol import (
     PROTOCOL,
     Writer,
@@ -36,8 +39,9 @@ from .protocol import (
     reply_for,
 )
 
-# How long with no request before the process exits.
-IDLE_SECONDS = 600.0
+# How long with no request before the process exits. A minute keeps a batch warm
+# and still leaves the card cold a minute later (ADR-065).
+IDLE_SECONDS = 60.0
 
 # How often to prove the process is alive while it waits, or works.
 HEARTBEAT_SECONDS = 15.0
@@ -60,55 +64,12 @@ OPS = {
 
 
 def _models_cached() -> dict:
-    """Whether each weight set is already on disk, for the ready handshake.
+    """The cache check, kept as a name for the handshake's callers.
 
-    Only the cache directory is inspected: `hf_hub_download` would phone home and
-    the handshake has to arrive in about a second, before any model load. The
-    check is for the *weights file* rather than for a non-empty directory, because
-    a half-finished download leaves `models--…/blobs` populated with a partial
-    file, and reporting that as cached would make the first request fail offline.
-
-    All three checkpoints are reported, not just the pinned one, because
-    `stt2lrc setup` recommends `small` on a machine with no card (never `medium`,
-    which measured slower) and a reader who follows that advice on a fresh laptop
-    then hits ADR-023's cold-cache error. Setup can only warn about that if the
-    handshake says which one is missing.
-
-    `asr`/`separator` keep their original meaning — the pair the pinned default
-    needs — so a client that only understands those two keys still reads the truth.
+    The check itself lives in `cache.py` so the daemon and the one-shot probe
+    cannot disagree about which weights are on disk (ADR-065).
     """
-    try:
-        import huggingface_hub.constants as hub
-
-        cache = hub.HF_HUB_CACHE
-    except Exception:
-        return {"asr": None, "separator": None}
-    return {
-        "asr": _blob_present(cache, "Systran--faster-whisper-large-v3", "model.bin"),
-        "asr-small": _blob_present(cache, "Systran--faster-whisper-small", "model.bin"),
-        "asr-medium": _blob_present(cache, "Systran--faster-whisper-medium", "model.bin"),
-        "separator": _blob_present(cache, "adefossez--HTDemucs", "955717e8.safetensors"),
-    }
-
-
-def _blob_present(cache_root: str, repo: str, filename: str) -> bool:
-    """Whether `filename` is fully downloaded in the hub's cache for `repo`.
-
-    The hub stores each file as `blobs/<etag>` with a symlink from
-    `snapshots/<commit>/<filename>`. Following the symlink is the check: an
-    incomplete download has no snapshot entry yet, which is exactly the state
-    that must not be reported as ready.
-    """
-    from pathlib import Path
-
-    root = Path(cache_root) / f"models--{repo}" / "snapshots"
-    if not root.is_dir():
-        return False
-    return any(
-        (snapshot / filename).is_file()
-        for snapshot in root.iterdir()
-        if snapshot.is_dir()
-    )
+    return models_cached()
 
 
 def _rss_mb() -> float | None:
@@ -118,22 +79,6 @@ def _rss_mb() -> float | None:
             for line in handle:
                 if line.startswith("VmRSS:"):
                     return int(line.split()[1]) / 1024.0
-    except OSError:
-        return None
-    return None
-
-
-def _ram_gb() -> float | None:
-    """Total physical RAM in GiB from `/proc/meminfo`, or `None` off Linux.
-
-    The `setup` table in ADR-062 keys its recommendation on this, and a machine
-    without `/proc` (macOS, Windows) has no number here rather than a wrong one.
-    """
-    try:
-        with open("/proc/meminfo", encoding="utf-8") as handle:
-            for line in handle:
-                if line.startswith("MemTotal:"):
-                    return round(int(line.split()[1]) / (1024**2), 2)
     except OSError:
         return None
     return None
@@ -155,7 +100,7 @@ def _devices() -> dict:
     stays absent: a zero would read as "the card is full" and mark everything too
     large, which is the one wrong answer a missing probe must not become.
     """
-    out = {"device": ops._device(), "cores": os.cpu_count(), "ram_gb": _ram_gb()}
+    out = {"device": ops._device(), "cores": os.cpu_count(), "ram_gb": probe.ram_gb()}
     try:
         import torch
 

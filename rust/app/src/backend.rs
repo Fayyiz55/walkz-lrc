@@ -53,22 +53,26 @@ impl SidecarBackend {
 
     /// One line naming the device the sidecar will use, for the startup log.
     ///
-    /// The handshake is the only place this is known — the sidecar decides between
-    /// `cuda` and `cpu` by probing the GPU itself, and a build that silently fell
-    /// back to CPU is otherwise indistinguishable from a fast one until someone
-    /// times a song. This spawns the child early to find out, which is what the
-    /// first job would have done anyway.
+    /// The answer comes from the one-shot probe, not from a spawned child: the
+    /// log is a read, and a read must not import torch or hold a CUDA context
+    /// (ADR-065). If the probe cannot run, the line says so.
     pub fn device_line(&self) -> String {
-        if self.sidecar.ping().is_err() {
-            return "sidecar: not reachable".to_string();
-        }
-        match self.sidecar.ready() {
-            Some(ready) => match ready.device.as_str() {
+        match self.sidecar.probe() {
+            Ok(ready) => match ready.device.as_str() {
                 "cuda" => format!("sidecar: cuda ({})", ready.python),
                 other => format!("sidecar: {other} ({})", ready.python),
             },
-            None => "sidecar: no handshake".to_string(),
+            Err(_) => "sidecar: not reachable".to_string(),
         }
+    }
+
+    /// The probe's view of the machine, for the settings panel.
+    ///
+    /// Deliberately not the handshake: `detected()` pings, and a ping is what
+    /// starts the 502 MB child (ADR-065). The probe answers the same facts in
+    /// about 0.3 s and leaves the card as it found it.
+    pub fn probed(&self) -> Option<sidecar_client::Ready> {
+        self.sidecar.probe().ok()
     }
 
     /// The handshake the sidecar sent, or `None` when it did not answer.
@@ -77,9 +81,9 @@ impl SidecarBackend {
     /// "the sidecar is not installed" is not. Collapsing them would recommend from an
     /// assumption while printing it as a fact.
     ///
-    /// The `ping` is not decorative: `ready()` reads the handshake a running child
-    /// already sent, and nothing is running until something asks. Without this every
-    /// `setup` on an installed machine would claim the sidecar was unreachable.
+    /// This is the *daemon's* answer, and it spawns the child to get it: setup also
+    /// needs `rocm`/`mps`, which the one-shot probe deliberately does not name
+    /// (ADR-058, ADR-065). Setup stops the child it started.
     pub fn detected(&self) -> Option<sidecar_client::Ready> {
         if self.sidecar.ping().is_err() {
             return None;

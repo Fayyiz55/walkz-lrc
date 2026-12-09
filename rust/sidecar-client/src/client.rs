@@ -168,6 +168,10 @@ pub struct Config {
     pub program: PathBuf,
     /// Arguments after the program. Defaults to `-m stt2lrc_sidecar`.
     pub args: Vec<String>,
+    /// Arguments for the one-shot probe (`probe`), which prints the `ready`
+    /// facts and exits. Kept apart from `args` because the daemon is a loop and
+    /// the probe is one line on stdout (ADR-065).
+    pub probe_args: Vec<String>,
     /// Working directory; the module is importable from here.
     pub cwd: PathBuf,
     /// Extra environment for the child, merged over the inherited environment.
@@ -190,6 +194,7 @@ impl Default for Config {
         Self {
             program,
             args: vec!["-m".to_string(), "stt2lrc_sidecar".to_string()],
+            probe_args: vec!["-m".to_string(), "stt2lrc_sidecar.probe".to_string()],
             cwd: Path::new(ROOT).join("rust/sidecar"),
             env: Vec::new(),
             ready_timeout: READY_TIMEOUT,
@@ -292,6 +297,15 @@ impl Sidecar {
     /// The handshake, once a child has been spawned. `None` before first use.
     pub fn ready(&self) -> Option<Ready> {
         self.inner.lock().ok().and_then(|inner| inner.ready.clone())
+    }
+
+    /// The `ready` facts from the one-shot probe, starting no daemon.
+    ///
+    /// A read (the startup log, `/api/settings`) must not pay for a 502 MB child
+    /// that imports torch and holds a CUDA context (ADR-065). This runs the
+    /// module that prints the same object and exits, in about 0.3 s.
+    pub fn probe(&self) -> Result<Ready, SidecarError> {
+        probe(&self.config)
     }
 
     /// Stop the child if one is running. Safe to call more than once.
@@ -677,6 +691,95 @@ impl Drop for Sidecar {
             inner.kill();
         }
     }
+}
+
+/// Run the one-shot probe and parse the `ready` object it prints.
+///
+/// Bounded by `ready_timeout`: a probe that hangs would otherwise hold the
+/// settings read forever, and there is no pipe to close to stop it. The output is
+/// tiny (one line), so reading it after the process exits cannot fill a pipe.
+pub fn probe(config: &Config) -> Result<Ready, SidecarError> {
+    let mut child = Command::new(&config.program)
+        .args(&config.probe_args)
+        .current_dir(&config.cwd)
+        .envs(config.env.iter().map(|(key, value)| (key, value)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| SidecarError::Unavailable {
+            detail: format!(
+                "could not run the settings probe ({} {} in {}): {error}",
+                config.program.display(),
+                config.probe_args.join(" "),
+                config.cwd.display()
+            ),
+            stderr_tail: Vec::new(),
+        })?;
+
+    let deadline = Instant::now() + config.ready_timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < deadline => {
+                // 20 ms is well below a rotated drive's scheduling jitter and
+                // costs one wake-up per probe; there is no `wait_timeout` in std.
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(SidecarError::Unavailable {
+                    detail: format!(
+                        "the settings probe did not finish within {}s",
+                        config.ready_timeout.as_secs()
+                    ),
+                    stderr_tail: Vec::new(),
+                });
+            }
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(SidecarError::Unavailable {
+                    detail: format!("the settings probe could not be waited for: {error}"),
+                    stderr_tail: Vec::new(),
+                });
+            }
+        }
+    }
+
+    let output = child
+        .wait_with_output()
+        .map_err(|error| SidecarError::Unavailable {
+            detail: format!("the settings probe's output could not be read: {error}"),
+            stderr_tail: Vec::new(),
+        })?;
+    let tail: Vec<String> = String::from_utf8_lossy(&output.stderr)
+        .lines()
+        .rev()
+        .take(config.stderr_tail)
+        .map(str::to_string)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    if !output.status.success() {
+        return Err(SidecarError::Unavailable {
+            detail: format!("the settings probe exited {}", output.status),
+            stderr_tail: tail,
+        });
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    // The last parseable line, so a warning printed before the object does not
+    // hide it.
+    for line in text.lines().rev() {
+        if let Ok(value) = serde_json::from_str::<Value>(line) {
+            return Ok(parse_ready(&value));
+        }
+    }
+    Err(SidecarError::Protocol {
+        detail: "the settings probe printed no JSON object".to_string(),
+    })
 }
 
 /// Spawn the child as its own process group, with piped stdio.

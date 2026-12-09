@@ -16,9 +16,22 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$repo" || exit 1
 dir=rust/app-cases
 failed=0
+# The HTTP half must be deterministic about the checkpoint. Two cases at the top
+# of the run pin the first-use gate: one posts with no model chosen (409), the
+# next chooses `small`, and every later case resolves from this file. It is
+# removed before the run so the server starts in the "default" state, and again
+# after so a crash does not leave a choice behind.
+config="$dir/.replay-config.toml"
 for half in cli http; do
     cp "$dir/rust-anything.$half.json" "$dir/rust-anything.json" || exit 1
     echo "--- $half"
+    if [ "$half" = http ]; then
+        rm -f "$config"
+        STT2LRC_CONFIG="$repo/$config"
+        export STT2LRC_CONFIG
+    else
+        unset STT2LRC_CONFIG
+    fi
     if rust-anything app replay . "$@"; then
         :
     else
@@ -26,5 +39,6 @@ for half in cli http; do
         # The failing half's report is the one worth keeping.
         cp "$dir/replay-report.md" "$dir/replay-report.$half.md" 2>/dev/null
     fi
+    rm -f "$config"
 done
 exit "$failed"

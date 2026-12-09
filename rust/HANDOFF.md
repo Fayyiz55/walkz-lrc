@@ -52,14 +52,26 @@ Three things about it are load-bearing:
   file under a running job would leave its note describing a checkpoint it did not
   use, and a queued switch reads as an ignored button for the length of a song.
 * **Precision is not a control.** `float16` when the checkpoint fits the free VRAM
-  minus a 0.5 GB reserve, else `int8_float16`; CPU stays `int8`. On the RTX 3070
-  (8.59 GB, 6.93 GB free at idle) `large-v3` takes `float16` at 3.79 GB, and `int8`
-  is 1.91 GB — which is what makes a 4 GB card possible at all. The rule lives twice,
-  in `setup::precision_for` and the sidecar's `_compute_type`, and ADR-063 records
+  minus a 0.5 GB reserve, else `int8_float16`; CPU stays `int8`. The panel's free
+  figure is the probe's NVML reading less the 1.15 GB the load's CUDA context takes.
+  On the RTX 3070 (8.59 GB) that is 6.94 GB free by NVML and 5.79 GB in the panel at
+  idle; `large-v3` takes `float16` at 3.79 GB, and `int8` is 1.91 GB — which is what
+  makes a 4 GB card possible at all. The rule lives twice, in
+  `setup::precision_for` and the sidecar's `_compute_type`, and ADR-063 records
   that as accepted rather than pretending one owns it.
 * **The theme stays in the browser.** `localStorage["stt2lrc.theme"]`, written by both
   the header button and the Settings panel, with "Follow OS" removing the key rather
   than storing a third value.
+
+**Idle costs nothing, and the web asks first** (ADR-065). The panel, the page load and
+the start-up log read one-shot probe facts (`stt2lrc_sidecar.probe`: NVML through
+`ctypes`, then CTranslate2, ~0.3 s, no torch, no CUDA context); only `setup` still
+spawns the daemon, because it needs the `rocm`/`mps` answer. The daemon's idle exit is
+60 s: a batch stays warm, a song after a pause pays the measured 9-12 s of reload.
+And `POST /api/jobs` with no `model` field while the resolver is on the bare default
+answers `409 {"detail":"choose a local model in Settings first"}`; the page shows
+`not chosen` (`"model": null` in `GET /api/settings`) and opens Settings on the
+refusal. A romaji-only job is exempt, and the CLI keeps `large-v3`.
 
 The sidecar's device ladder now reports `cuda`/`rocm`/`mps`/`cpu`. HIP decides
 whether the card rung is named `rocm` or `cuda`, because ROCm's torch answers
@@ -77,13 +89,13 @@ has it, because its recorded cases are replayed with no network.
 | Gate | Command | Result |
 | --- | --- | --- |
 | CLI | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **253/253**, 0% fallback |
-| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **293/293**, **fallback rate 0.0%** |
+| HTTP | `./rust/app-cases/replay.sh --build 'rust/app/target/release/stt2lrc'` | **295/295**, **fallback rate 0.0%** |
 | Units | `./rust/recording/replay.sh` | 4,883 cases, all `unchanged` |
 | Teeth (recordings) | `.venv/bin/python rust/recording/mutation_audit.py` | 11/11 caught |
 | Teeth (Rust port) | `.venv/bin/python -u rust/recording/rust_mutation_audit.py` | **16/16 caught, 0 survivors** — ADR-024; runs the adapter gate and `cargo test` |
-| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 86/86 (add `-m "not slow"` to skip the GPU parity set) |
+| Sidecar | `cd rust/sidecar && PYTHONPATH=. .venv/bin/python -m pytest tests -q` | 91/91 (add `-m "not slow"` to skip the GPU parity set) |
 | Lints | `cargo clippy --all-targets -- -D warnings` in each of the 9 crates | clean |
-| App tests | `cd rust/app && cargo test` | 95 unit + 1 integration (253 recorded cases) |
+| App tests | `cd rust/app && cargo test` | 97 unit + 1 integration (253 recorded cases) |
 
 Ported, gated and benchmarked:
 
@@ -97,7 +109,7 @@ Ported, gated and benchmarked:
 | `audio` | — | 13/13 byte-exact | 19 unit tests |
 | `jobs` | 46 unit tests | 537 app cases | 28 path cases, 0 mismatches |
 | `cli` | — | 537 app cases | 253/253 replay |
-| `api` | 44 app tests | 537 app cases | 293/293 replay |
+| `api` | 44 app tests | 537 app cases | 295/295 replay |
 
 `lyrics` beyond its recording: 72,219 decode samples (every byte, every pair, the
 real corpus, cp932/EUC-JP re-encodings and random mutations) against Python's
@@ -127,7 +139,7 @@ Re-copy with `cp`, never by hand — `test_romaji_copy.py` enforces it.
 
 ## The HTTP port, and what it took
 
-`api.py`'s 199 lines took longer than any other unit because the recorded 289 cases
+`api.py`'s 199 lines took longer than any other unit because the recorded 295 cases
 pin behaviour that no framework reproduces by accident. What is now in `rust/app`:
 
 | Piece | Where | What it reproduces |
@@ -152,7 +164,7 @@ stack — only the sidecar's venv.
 
 1. **Lift — done by hand, not by `app lift`** (ADR-022). The tool refuses on this
    tree and would satisfy itself by regenerating `units/mod.rs` and `main.rs` from its
-   own axum scaffold, discarding the Starlette-exact router that earns 289/289, then
+   own axum scaffold, discarding the Starlette-exact router that earns 295/295, then
    strip the pyo3 boundaries that the 698 adapter cases load their `.abi3.so` through.
    What it would have added has been done directly: the CLI kill switch is gone, so
    is `reqwest`, `original.rs` became `lifecycle.rs` (the fallback log handshake and
@@ -320,7 +332,7 @@ These are the ones a resuming session would otherwise rediscover.
 - **A 422 that cannot be serialised is a 500** (`allow_nan=False`): a `start:NaN` in
   the echoed input makes `errors()` return `None` and the route answers 500. Both
   `NaN` and `-Infinity` are live-confirmed.
-- **The fallback log is read as a line count.** A build prints `0/289 … match` only
+- **The fallback log is read as a line count.** A build prints `0/295 … match` only
   if it created the log and wrote nothing, so `report_fallbacks()` must run before
   the listener. Deleting it would make the next regression silently uncounted.
 - **`replay.sh` without `--build` gates the Python app, not the port.** The HTTP half's
@@ -345,11 +357,14 @@ These are the ones a resuming session would otherwise rediscover.
   carries the free VRAM measured on this machine (6.93 GB of 8.59 GB at idle), so a
   pinned body would fail on every other card; the case pins status and media type
   only, and what the rows say is tested in `units::settings` from a `Ready` written
-  by hand. There is no valid-`PUT` case either: it would write the real
-  `~/.config/stt2lrc/config.toml` and answer with the post-switch probe, so the gate
-  would mutate the machine or pin a moving number. The write is covered by
-  `units::settings::tests::a_put_writes_the_file_and_reports_it`, which hands the
-  path in.
+  by hand. The two first-use cases at the top of the HTTP half are the exception that
+  keeps the rest deterministic: `http-aa-01` posts with no model chosen (409) and
+  `http-aa-02` writes `small` to a throwaway file, so every later case resolves from
+  it. `replay.sh` sets `STT2LRC_CONFIG=rust/app-cases/.replay-config.toml` for the
+  HTTP half, removes it before the run and after it; without that, `~/.config` would
+  decide the checkpoint and the gate would not be deterministic. The write is also
+  covered by `units::settings::tests::a_put_writes_the_file_and_reports_it`, which
+  hands the path in.
 - **Write code that uploads to cleanup its own uploads.** `tools/accuracy.py` uploaded
   every sample and never deleted anything; 25 orphans, 893 MB, accumulated while its
   scorecard kept printing green. A leaking harness looks exactly like a passing one,
