@@ -287,7 +287,13 @@
   select { font-weight: 700; font-size: 12.5px; line-height: 1; font-family: inherit; color: var(--text); background: var(--surface);
            border: var(--bw) solid var(--line); border-radius: 9px; padding: 11px 12px;
            box-shadow: var(--sh); cursor: pointer; }
-  input[type=checkbox] { inline-size: 17px; block-size: 17px; accent-color: var(--accent); cursor: pointer; }
+  /* Sakuga checkboxes, dressed in the page's own tokens so both grounds work.
+     `zoom` shrinks the box and its tick together; the tick's size is not a part. */
+  sakuga-checkbox { --sk-card: var(--surface); --sk-ink: var(--line); --sk-tick: var(--accent-text);
+                    --sk-acc: var(--accent-text); --sk-bw: 2px; --sk-sh: var(--sh);
+                    color: var(--dim); font: 700 12.5px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  sakuga-checkbox::part(box) { zoom: .58; }
+  sakuga-checkbox::part(label) { gap: 8px; }
 
   /* The one tinted control on the page. Apple allows a single coloured primary
      action, coloured on its background rather than its label; the glass stays
@@ -446,6 +452,108 @@
     * { transition-duration: .01ms !important; }
   }
 
+  /* ── layout ────────────────────────────────────────────────────────────── */
+  .tagline { color: var(--dim); margin: 0 0 18px; font-size: 13.5px; }
+  .rule { margin: 8px 0 10px; }
+  #settings, #theme { block-size: 40px; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; }
+  .drop { padding: 36px 20px; transition: border-color .15s, background-color .15s; }
+  .drop:hover { border-color: var(--accent-text); }
+  .drop .up { display: block; inline-size: 30px; block-size: 30px; margin: 0 auto 10px; fill: none;
+              stroke: var(--accent-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .files:not(:empty) { margin-top: 10px; }
+  .files div { justify-content: flex-start; align-items: baseline; padding: 11px 14px; border: var(--bw) solid var(--accent);
+               border-radius: 11px; background: var(--surface); }
+  .files b { min-width: 0; overflow-wrap: anywhere; }
+  .row.options { margin-top: 14px; gap: 12px 22px; padding: 10px 14px; min-height: 62px;
+                 border: var(--bw) solid var(--line-soft); border-radius: var(--r); background: var(--surface); }
+  .row.actions { margin-top: 12px; }
+  .actions .go { inline-size: 100%; min-block-size: 48px; font-size: 14.5px; }
+
+  /* The player and the row tools follow you down a long sheet. */
+  .deck { position: sticky; top: var(--bar-h, 62px); z-index: 25; margin: 0 -8px 10px; padding: 10px 8px 8px;
+          background: var(--canvas); border-bottom: var(--bw) solid var(--line-soft); }
+  .deck audio { margin-bottom: 9px; }
+  .deck .tools { margin: 0; }
+  .keys { margin: 8px 0 0; color: var(--dim); font-size: 11.5px; }
+  kbd { display: inline-block; min-width: 18px; margin-right: 2px; padding: 1px 5px; text-align: center;
+        font: 700 10.5px/1.5 var(--mono); border: var(--bw) solid var(--line-soft); border-radius: 5px; }
+  #player[hidden] ~ .keys { display: none; }
+  @media (pointer: coarse) { .keys { display: none; } }
+  /* On a short screen the deck would be most of it. */
+  @media (max-height: 560px) { .deck { position: static; } }
+  #rows tr { scroll-margin-block: calc(var(--bar-h, 62px) + var(--deck-h, 150px)) 80px; }
+
+  /* ── the bold ground ───────────────────────────────────────────────────────
+     Manga panels: thick ink frames, hard offset shadows, halftone and speed
+     lines. --pop is artwork only (shadows and marks), never text. Labels that
+     sit on a fill use --grad-bold, which holds white above 4.5:1 end to end. */
+  :root { --pop: #35B3C4; --ink-line: var(--line); --hard: var(--line);
+          --grad-bold: linear-gradient(118deg, #24366E, #2B6C9E);
+          --sh: 3px 3px 0 var(--hard); --r: 10px; }
+  @supports (color: light-dark(#000, #fff)) {
+    :root { --hard: light-dark(#1B2456, #3279AD); --pop: light-dark(#2FA8B8, #35B3C4); }
+  }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .16;
+                background: radial-gradient(var(--accent-text) 1.2px, transparent 1.7px) 0 0 / 11px 11px;
+                -webkit-mask-image: linear-gradient(135deg, #000, transparent 38%, transparent 62%, #000);
+                mask-image: linear-gradient(135deg, #000, transparent 38%, transparent 62%, #000); }
+
+  .mastwrap { position: relative; isolation: isolate; }
+  .mastwrap::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
+                      background: repeating-conic-gradient(from 0deg at 82% 40%, var(--text) 0 .5deg, transparent .5deg 5deg);
+                      -webkit-mask-image: radial-gradient(18% 40% at 82% 40%, transparent 30%, #000 60%, transparent 100%);
+                      mask-image: radial-gradient(18% 40% at 82% 40%, transparent 30%, #000 60%, transparent 100%); }
+  h1 { font-size: clamp(42px, 9vw, 68px); font-weight: 900; font-style: italic; letter-spacing: -.045em;
+       line-height: 1; text-shadow: 4px 4px 0 var(--pop); }
+  .rule { block-size: 9px; inline-size: 190px; border-radius: 0; margin: 14px 0 10px; transform: skewX(-24deg); }
+  .tagline { font-weight: 600; }
+
+  #settings, #theme, .go, .tgroup, #toggle-preview, #clear-tab, select, .nowbox, pre {
+    border: 2px solid var(--ink-line); box-shadow: var(--sh); }
+  #settings:active, #theme:active, #toggle-preview:active, #clear-tab:active,
+  .go:active:not(:disabled) { translate: 3px 3px; box-shadow: 0 0 0 var(--hard); }
+
+  .floats { background: var(--canvas); border-bottom: 3px solid var(--ink-line);
+            -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .floats::after { display: none; }
+  .tabs { border: 3px solid var(--ink-line); border-radius: 12px; background: var(--surface); box-shadow: 4px 4px 0 var(--pop); }
+  .ind { border: 0; border-radius: 7px; background: var(--grad-bold); }
+  .tab { font-weight: 900; font-style: italic; font-size: 15px; }
+  .tab[aria-selected="true"], .tab[aria-selected="true"]:hover { color: #fff; }
+
+  .panel > .sub { color: var(--text); font-weight: 700; padding-left: 12px; border-left: 5px solid var(--pop); }
+  .drop { border: 3px solid var(--ink-line); box-shadow: 7px 7px 0 var(--pop); padding: 46px 20px;
+          background: radial-gradient(color-mix(in srgb, var(--line) 11%, transparent) 1px, transparent 1.6px) 0 0 / 9px 9px, var(--surface); }
+  .drop:hover, .drop.hot { border-color: var(--accent-text); background-color: var(--surface-2); }
+  .drop strong { font-size: 21px; font-weight: 900; font-style: italic; }
+  .drop .up { box-sizing: content-box; inline-size: 30px; block-size: 30px; padding: 12px; margin-bottom: 14px;
+              border-radius: 50%; background: var(--grad-bold); stroke: #fff; stroke-width: 2.6; }
+  .filed, .files div { border: 3px solid var(--ink-line); box-shadow: 5px 5px 0 var(--pop); }
+
+  .row.options { margin-top: 22px; border: 2px solid var(--ink-line); box-shadow: var(--sh); }
+  .row.actions { margin-top: 18px; }
+  .actions .go { min-block-size: 60px; font-size: 21px; font-weight: 900; font-style: italic; letter-spacing: .02em;
+                 border-width: 3px; box-shadow: 6px 6px 0 var(--pop); }
+  .go { background: var(--grad-bold); color: #fff; }
+  .actions .go:disabled { box-shadow: none; border: 3px dashed var(--line-soft); }
+  sakuga-checkbox { --sk-bw: 3.4px; --sk-sh: 4px 4px 0 var(--pop); color: var(--text); }
+  .bar { block-size: 22px; border: 3px solid var(--ink-line); }
+  .bar i { background-image: repeating-linear-gradient(118deg, transparent 0 9px, rgba(255, 255, 255, .22) 9px 17px), var(--grad-bold); }
+
+  .deck { border-bottom: 3px solid var(--ink-line); }
+  .tgroup > button { font-weight: 800; }
+  th { color: var(--text); padding-block: 6px 9px; border-bottom: 3px solid var(--ink-line); }
+  tr.sel td.time { box-shadow: inset 7px 0 0 var(--pop); }
+  .time { font-weight: 800; padding-left: 14px; }
+  .foot { background: var(--surface); border: 3px solid var(--ink-line); border-bottom: 0;
+          -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .foot::before { display: none; }
+  .count { color: var(--text); }
+  dialog.sheet, .mrow { border: 3px solid var(--ink-line); }
+  dialog.sheet { box-shadow: 8px 8px 0 var(--pop); }
+
   /* ── accessibility states for the material ─────────────────────────────────
      Glass is an enhancement, so each of these replaces it with something that
      still works rather than letting the page fall apart. All three follow
@@ -472,7 +580,8 @@
   }
   @media (prefers-contrast: more) {
     /* The wash costs contrast, and this query asks for it back. */
-    body::before { display: none; }
+    body::before, body::after, .mastwrap::before { display: none; }
+    h1 { text-shadow: none; }
     /* Near-solid fills and a defined edge, so a label never sits over a
        half-seen row. This is an override of the same surfaces, not a new one. */
     .floats, .foot, #theme, #settings, .tgroup, #toggle-preview, .ind {
@@ -553,12 +662,19 @@
   .refusal:empty { display: none; }
 
   @media (max-width: 520px) {
-    h1 { font-size: 22px; }
     /* 44px touch targets. The bar's controls were 41 and 43, and the sheet's
        buttons 36 — fine for a pointer, too small for a thumb. min-height rather
        than more padding, so the label stays optically centred in both cases. */
     .tab, #theme, #settings, .go, #toggle-preview, #clear-tab, .tgroup > button, #now-follow { min-height: 44px; }
-    .tab { padding: 0 11px; font-size: 12.5px; }
+    .tab { padding: 0 4px; font-size: 12.5px; }
+    h1 { font-size: 42px; }
+    .drop strong { font-size: 18px; }
+    .tagline { font-size: 12.5px; }
+    .row.options { gap: 6px 18px; }
+    /* One swipeable strip, so the deck stays short on a phone. */
+    .deck .tools { flex-wrap: nowrap; overflow-x: auto; }
+    .deck .tgroup, .deck .tgroup > button, .deck #toggle-preview { flex: none; flex-wrap: nowrap; }
+    sakuga-checkbox::part(label) { min-height: 44px; }
     #theme, #settings { padding: 0 12px; }
     /* The label is the smaller half of the pair on a narrow phone. */
     #settings { font-size: 0; gap: 0; }
@@ -590,14 +706,12 @@
     <div class="mast">
       <h1>Walkz-lrc</h1>
       <div class="rule" aria-hidden="true"></div>
+      <p class="tagline">Timed lyrics with romaji. Nothing is written into your music folder — you download the file.</p>
     </div>
     <button id="settings" type="button" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span>Settings</button>
     <button id="theme" type="button" aria-label="Switch ground"><span class="ic" aria-hidden="true"></span><span id="theme-name">Ink</span></button>
   </div>
 
-  <p class="sub">Japanese lines get romaji on the same timestamp — turn that off with the box
-     beside Transcribe. English lines appear once. Nothing is written into your music folder —
-     you download the file.</p>
   </div><!-- /mastwrap -->
 
   <!-- The functional layer: one region, the tab strip, with the sheet scrolling
@@ -616,26 +730,26 @@
     <p class="sub">No lyrics yet? The song is transcribed and the lines are timed for you.</p>
     <input type="file" id="file-t" accept=".mp3,.m4a,.mp4,.aac,.flac,.wav,.wv,.dsf,.dff,.ogg,.opus,.aiff,.aif,.wma,audio/*" hidden>
     <div class="drop" id="drop-t" tabindex="0" role="button" aria-label="Choose one audio file">
+      <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
       <strong>Drop one audio file, or click</strong>
       <span>mp3 · m4a · flac · wav · wv · dsf — up to 80 MB, 15&nbsp;minutes</span>
     </div>
     <div class="files" id="files-t"></div>
-    <div class="row">
+    <div class="row options">
       <label class="field">Language
         <select id="lang-t"><option value="auto" selected>detect</option>
           <option value="ja">Japanese</option><option value="en">English</option></select>
       </label>
       <span class="field">Model <b id="model-now">…</b>
         <button type="button" class="link" id="model-open">Settings</button></span>
-      <button class="go" id="go-t" disabled>Transcribe</button>
-      <label class="field" title="Put a romaji line under each Japanese line">
-        <input type="checkbox" id="romaji-t" checked> Romaji lines</label>
-      <label class="field" title="Off transcribes the mix and skips the slow Demucs pass">
-        <input type="checkbox" id="separate-t" checked> Separate vocals</label>
+      <sakuga-checkbox id="romaji-t" checked title="Put a romaji line under each Japanese line">Romaji lines</sakuga-checkbox>
+      <sakuga-checkbox id="separate-t" checked title="Off transcribes the mix and skips the slow Demucs pass">Separate vocals</sakuga-checkbox>
     </div>
+    <div class="row actions"><button class="go" id="go-t" disabled>Transcribe</button></div>
     <div class="status" id="status-t"></div>
 
     <section class="work" id="work">
+      <div class="deck">
       <audio id="player" controls preload="metadata" muted></audio>
       <div class="tools">
         <div class="tgroup" role="group" aria-label="Jump and nudge">
@@ -653,6 +767,8 @@
           <button id="add">Add line at playhead</button>
         </div>
         <button id="toggle-preview">Show .lrc</button>
+      </div>
+      <p class="keys"><kbd>↑</kbd><kbd>↓</kbd> line · <kbd>←</kbd><kbd>→</kbd> nudge 10 ms, with <kbd>Shift</kbd> 50 ms · <kbd>Space</kbd> play or pause</p>
       </div>
       <section class="nowbox" id="nowbox" hidden>
         <div class="nowhead">
@@ -689,7 +805,8 @@
       <div class="slot" id="slot-audio">
         <input type="file" id="file-a" accept=".mp3,.m4a,.mp4,.aac,.flac,.wav,.wv,.dsf,.dff,.ogg,.opus,.aiff,.aif,.wma,audio/*" hidden>
         <div class="drop" id="drop-a" tabindex="0" role="button" aria-label="Choose the song">
-          <strong>Drop the song, or click</strong>
+          <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
+      <strong>Drop the song, or click</strong>
           <span>mp3 · m4a · flac · wav · wv · dsf</span>
         </div>
         <div class="filed" id="filed-audio" hidden>
@@ -700,7 +817,8 @@
       <div class="slot" id="slot-lyrics">
         <input type="file" id="file-l" accept=".lrc,.txt,.srt,.text" hidden>
         <div class="drop" id="drop-l" tabindex="0" role="button" aria-label="Choose the lyrics">
-          <strong>Drop the lyrics, or click</strong>
+          <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
+      <strong>Drop the lyrics, or click</strong>
           <span>.lrc · .txt · .srt</span>
         </div>
         <div class="filed" id="filed-lyrics" hidden>
@@ -709,13 +827,13 @@
         </div>
       </div>
     </div>
-    <div class="row">
+    <div class="row options">
       <label class="field">Language
         <select id="lang-a"><option value="auto" selected>detect</option>
           <option value="ja">Japanese</option><option value="en">English</option></select>
       </label>
-      <button class="go" id="go-a" disabled>Add timing</button>
     </div>
+    <div class="row actions"><button class="go" id="go-a" disabled>Add timing</button></div>
     <div class="status" id="status-a"></div>
   </section>
 
@@ -725,15 +843,15 @@
        alone, and a romaji line the file already has is kept as you wrote it.</p>
     <input type="file" id="file-r" accept=".lrc,.txt,.srt,.text" hidden>
     <div class="drop" id="drop-r" tabindex="0" role="button" aria-label="Choose one timed lyric file">
+      <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
       <strong>Drop the timed .lrc, or click</strong>
       <span>.lrc · .txt · .srt — with timestamps already in it. No song needed.</span>
     </div>
     <div class="files" id="files-r"></div>
-    <div class="row">
-      <label class="field"><input type="checkbox" id="replace-r">
-        Replace romaji that is already there</label>
-      <button class="go" id="go-r" disabled>Add romaji</button>
+    <div class="row options">
+      <sakuga-checkbox id="replace-r">Replace romaji that is already there</sakuga-checkbox>
     </div>
+    <div class="row actions"><button class="go" id="go-r" disabled>Add romaji</button></div>
     <div class="status" id="status-r"></div>
   </section>
   <dialog class="sheet" id="settings-sheet" aria-labelledby="settings-title">
@@ -1676,6 +1794,35 @@ $("add").onclick = () => {
   $("rows").children[index]?.querySelector("textarea").focus();
 };
 $("download").onclick = () => { if (state.job) location.href = `/api/jobs/${state.job.id}/download`; };
+// Editing from the keyboard. Anything that has its own use for a key keeps it:
+// a field, a button, the player, a checkbox, an open dialog.
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+  const from = event.composedPath()[0];
+  if (from.closest?.("input, textarea, select, button, audio, dialog, a, [role=button]")) return;
+  if (!$("work").classList.contains("on") || $("player").hidden || !state.rows.length) return;
+  const { key } = event;
+  if (key === "ArrowUp" || key === "ArrowDown") {
+    const next = state.sel < 0 ? 0 : state.sel + (key === "ArrowUp" ? -1 : 1);
+    seekTo(Math.min(Math.max(next, 0), state.rows.length - 1));
+    $("rows").children[state.sel]?.scrollIntoView({ block: "nearest" });
+  } else if (key === "ArrowLeft" || key === "ArrowRight") {
+    if (state.job?.stage !== "done") return;
+    nudge((key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 0.05 : 0.01));
+  } else if (key === " ") {
+    if (!$("player").paused) $("player").pause();
+    else if (state.sel >= 0) $("play-sel").click();
+    else $("player").play()?.catch(() => {});
+  } else return;
+  event.preventDefault();
+});
+// The sticky deck sits under the tab bar, so both heights are measured.
+if (window.ResizeObserver) {
+  for (const [selector, name] of [[".floats", "--bar-h"], [".deck", "--deck-h"]]) {
+    const el = document.querySelector(selector);
+    new ResizeObserver(() => document.documentElement.style.setProperty(name, `${el.offsetHeight}px`)).observe(el);
+  }
+}
 renderFiles();
 // A refresh used to lose a running job: the server kept working, the page forgot
 // which job it was. The tab comes back first so its job is the visible one, then
@@ -2201,6 +2348,54 @@ const api = window.SakugaFX = {
 })();
 
 </script>
+<!-- Sakuga Checkbox (MIT, Copyright (c) 2026 Justin Finkelman,
+     github.com/finktheartist/sakuga-vfx/tree/main/checkbox), without its own copy of
+     the core. Toned down from upstream: no slashes or ズザッ, smaller chips and puff,
+     so a small option row never has its labels covered. -->
+<script>
+(() => {
+function component(fx) {
+const { Spring, later, at, puff, shards, kira } = fx;
+
+class SakugaCheckbox extends fx.Base {
+  static delegates = true;
+  static formAssociated = true;
+  static observedAttributes = ['checked', 'disabled'];
+  static css = `
+    label { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; -webkit-user-select: none; }
+    input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+    .box { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: var(--sk-bw) solid var(--sk-ink); border-radius: 9px; background: var(--sk-card); box-shadow: var(--sk-sh); will-change: transform; }
+    svg { width: 26px; height: 26px; fill: none; stroke: var(--sk-tick); stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; transition: stroke-dashoffset .24s cubic-bezier(.2, .9, .3, 1) .08s; }
+    input:checked + .box svg { stroke-dashoffset: 0; }
+    input:focus-visible + .box { outline: 2.5px solid var(--sk-acc); outline-offset: 3px; }
+    :host([disabled]) label { opacity: .5; cursor: not-allowed; }`;
+  get checked() { return this.inp ? this.inp.checked : this.hasAttribute('checked'); }
+  set checked(v) { if (this.inp) { this.inp.checked = !!v; this.form(); } else this.toggleAttribute('checked', !!v); }
+  get disabled() { return this.hasAttribute('disabled'); }
+  set disabled(v) { this.toggleAttribute('disabled', !!v); }
+  get value() { return this.getAttribute('value') || 'on'; }
+  attributeChangedCallback(name) { if (!this.inp) return; if (name === 'checked') this.checked = this.hasAttribute('checked'); else this.inp.disabled = this.disabled; }
+  form() { this.internals.setFormValue(this.checked ? this.value : null); }
+  render() { return `<label part="label"><input type="checkbox"${this.hasAttribute('checked') ? ' checked' : ''}${this.disabled ? ' disabled' : ''}><span class="box" part="box"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10.5l4.5 4.5 8.5-10"/></svg></span><slot></slot></label>`; }
+  setup() {
+    const inp = this.inp = this.$('input'), box = this.box = this.$('.box'); this.s = new Spring(1, 600, 13); this.form();
+    inp.addEventListener('change', () => {
+      this.form(); this.s.x = 0.68; const c = at(box);
+      if (!inp.checked) puff(c.x, c.y, { size: 4, n: 3, life: 0.3 });
+      else {
+        shards(c.x, c.y, { n: 4, speed: 80, size: 3.5, arc: 6.28, grav: 220 }); later(220, () => kira(c.x + 12, c.y - 12, { r: 5, life: 0.45 }));
+      }
+      this.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+  frame(dt) { const y = this.s.step(dt); this.box.style.transform = Math.abs(y - 1) < 0.001 ? '' : `scale(${y}) rotate(${(1 - y) * 20}deg)`; }
+}
+fx.define('sakuga-checkbox', SakugaCheckbox);
+}
+
+component(window.SakugaFX);
+})();
+</script>
 <script>
 // ── Sakuga beats ────────────────────────────────────────────────────────────
 // Every control above is plain DOM and keeps working with this block deleted.
@@ -2276,6 +2471,7 @@ const api = window.SakugaFX = {
     const sx = new Spring(0, 300, 26), sw = new Spring(60, 300, 30);
     let pending = false;
     const target = () => strip.querySelector('.tab[aria-selected="true"]');
+    let landed = target();
     // One writer for the pill's geometry, so the stepped path and the jump path
     // below cannot drift apart.
     const place = () => {
@@ -2293,7 +2489,8 @@ const api = window.SakugaFX = {
       const to = on.offsetLeft - 5;
       sx.to = to;
       sw.to = on.offsetWidth;
-      pending = true;
+      pending = pending || on !== landed;
+      landed = on;
       // Reduced motion: nothing is stepped, so a sliding pill would never leave
       // the tab it started on. It lands on the new tab immediately instead.
       if (fx.calm) {
@@ -2355,7 +2552,7 @@ const api = window.SakugaFX = {
     const el = event.target.closest?.("#go-t, #go-a, #go-r, #download");
     if (!el || el.disabled) return;
     const box = at(el);
-    burst(box.x, box.y, { r: Math.max(32, box.w * 0.42), spikes: 11, life: 0.34 });
+    burst(box.x, box.y, { r: Math.min(64, Math.max(32, box.w * 0.42)), spikes: 11, life: 0.34 });
     wake();
   });
 
@@ -2426,9 +2623,9 @@ const api = window.SakugaFX = {
   // make up the page: a word may not sit in any of them. Deliberately coarse —
   // a row spans the full width even though its buttons only fill the left third,
   // because a word floating in that gap still reads as part of the controls.
-  const BANDS = "h1, .rule, .sub, .tabs, #theme, #settings, .drop, .files, .files > *, " +
+  const BANDS = "h1, .rule, .tagline, .sub, .tabs, #theme, #settings, .drop, .files, .files > *, " +
     ".filed, .filed > *, .pair, " +
-    ".row, .row > *, .status, .status > *, .tools, .tools > *, " +
+    ".row, .row > *, .status, .status > *, .deck, .tools, .tools > *, " +
     "audio, table, .foot, pre, .hint";
   function paintedBoxes() {
     const out = [];
