@@ -182,6 +182,12 @@ Observed:
 Not established: no run on a GPU. The image is CPU by construction and the GPU variant
 is a different build with a different torch wheel.
 
+The published `:cpu` tag was pulled from GHCR on 2026-12-11 and started with the
+command in `DEPLOY.md`: `/api/health` → `{"ok":true,"queue":0}`, `GET /` → 200,
+157,534 bytes, and `/app/.venv` imports `torch 2.6.0+cpu`, `demucs 4.1.0`,
+`faster-whisper 1.2.1`. The `:cuda` tag builds on the runner but is still not
+run anywhere.
+
 Sizes are this machine's, not a promise.
 
 ## CPU image on this GPU machine: the measured cost

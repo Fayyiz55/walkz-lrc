@@ -42,7 +42,8 @@ The port, image, model and cache path are `${PORT}`, `${IMAGE}`,
 ## Pull from GHCR
 
 `.github/workflows/image.yml` publishes both tags on a `v*` tag or from the
-Actions tab. Run it once, then:
+Actions tab. `v0.1.0` published `:cpu` and `:cuda`, and the package is public,
+so no login is needed:
 
 ```sh
 docker run -d --name stt2lrc --restart unless-stopped \
@@ -54,8 +55,8 @@ docker run -d --name stt2lrc --restart unless-stopped \
 ```
 
 Use `podman run` with the same flags. For `:cuda`, add `--gpus all` (Docker) or
-`--device nvidia.com/gpu=all` (Podman, CDI). If the package is private, run
-`echo TOKEN | docker login ghcr.io -u Fayyiz55 --password-stdin` first.
+`--device nvidia.com/gpu=all` (Podman, CDI). If the package is made private,
+run `echo TOKEN | docker login ghcr.io -u Fayyiz55 --password-stdin` first.
 
 ## Models are never downloaded by the install
 
