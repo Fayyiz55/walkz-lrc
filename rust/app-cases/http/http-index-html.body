@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>stt2lrc</title>
+<title>Walkz-lrc</title>
 <script>
 // The ground is chosen before first paint, so a cream/saved-cream reload never flashes ink.
 // One key, two names: "ink" | "cream". Absent means follow the OS (data-os keeps the token
@@ -588,7 +588,7 @@
   <div class="mastwrap">
   <div class="top">
     <div class="mast">
-      <h1>Song → .lrc</h1>
+      <h1>Walkz-lrc</h1>
       <div class="rule" aria-hidden="true"></div>
     </div>
     <button id="settings" type="button" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span>Settings</button>

@@ -1,10 +1,13 @@
 # Containerising the Rust stack
 
-`Containerfile` at the repo root builds the Python app and stays untouched. This is the
+`python/Containerfile` builds the Python app and stays untouched. This is the
 second image: `Containerfile.rust` at the repo root, which is the Rust binary plus the one
 Python piece it still needs — the ML sidecar, which owns Demucs and faster-whisper
 (ADR-001). Every HTTP route and every CLI mode is the Rust binary itself; nothing proxies
 to Python (ADR-021).
+
+For a server with Docker or Podman, `DEPLOY.md` and `sh deploy/install.sh` are the
+portable path. The quadlet below is this machine's service unit.
 
 Two stages: `rust:1-bookworm` compiles, `python:3.12-slim-bookworm` runs. `/app` is fixed
 in both because the crates bake their build-time repo path into themselves
@@ -13,10 +16,10 @@ lookup in `rust/app/src/units/api.rs`) and will not find the sidecar or the page
 anywhere else.
 
 The file is at the repo root, not here, because Podman needs it beside the context it
-builds. `.containerignore` is beside it and is not optional: Podman ignores `.gitignore`,
+builds. `.dockerignore` is beside it and is not optional: Podman ignores `.gitignore`,
 and without it the context is ~15 GB — the dev `.venv` alone is 7.6 GB and the nine
 `rust/*/target` directories are another 7 GB. Both directions were checked rather than
-assumed: `COPY .venv/pyvenv.cfg` fails with `1 filtered out using .containerignore`, and
+assumed: `COPY .venv/pyvenv.cfg` fails with `1 filtered out using .dockerignore`, and
 every path the Containerfile does need (`rust/*/Cargo.toml`, `rust/sidecar/*`, `web/`)
 copies normally.
 

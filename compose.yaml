@@ -1,0 +1,43 @@
+# One file for both engines:
+#   docker compose up -d --build
+#   podman compose up -d --build
+# The image is built from Containerfile.rust explicitly, because Docker's default
+# name would be a third copy of the same file.
+
+name: stt2lrc
+
+services:
+  stt2lrc:
+    build:
+      context: .
+      dockerfile: Containerfile.rust
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}
+    image: ${IMAGE:-stt2lrc:cpu}
+    container_name: stt2lrc
+    ports:
+      # Loopback only (ADR-025). Put a proxy with TLS and auth in front before
+      # you widen this; the app has no login.
+      - "127.0.0.1:${PORT:-8000}:8000"
+    volumes:
+      # The host's warm cache, read-only: the sidecar runs offline (ADR-023).
+      - ${HF_CACHE:-${HOME}/.cache/huggingface}:/models:ro
+      - stt2lrc-work:/work
+    environment:
+      # Pinned here because the page's Settings choice lives inside a container
+      # filesystem and a recreate forgets it (ADR-063).
+      STT2LRC_MODEL: ${STT2LRC_MODEL:-large-v3}
+    restart: unless-stopped
+    # Podman's OCI build can drop the image HEALTHCHECK, so it is repeated here.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  # Same name as the one `deploy/install.sh` creates, so switching between the
+  # script and compose keeps the same scratch directory.
+  stt2lrc-work:
+    name: stt2lrc-work

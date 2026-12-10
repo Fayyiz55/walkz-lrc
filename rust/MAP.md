@@ -204,7 +204,7 @@ building an out-of-tree binary against the crate — so wiring `align` does not 
 Python in the process, only the client for `to_romaji`.
 
 **Next** — done, and the app runs as a service. The cutover (`rust/cutover.sh`) and the
-Rust container image are built and verified (`Containerfile.rust` + `.containerignore` at
+Rust container image are built and verified (`Containerfile.rust` + `.dockerignore` at
 the repo root): 2.24 GB, healthy, both halves answering, a recorded `.lrc` reproduced
 byte for byte, and a full song transcribed end to end (ADR-023 has the cold-`/models`
 trap). The lift's substance is done by hand and recorded as ADR-022: the kill switch and

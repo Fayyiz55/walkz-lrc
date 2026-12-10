@@ -3301,3 +3301,74 @@ carries "in use". `PUT` is unchanged.
   did not ask for. The server owns the model (ADR-063), so the server answers.
 - *Show the raw NVML free figure.* It can say 4.5 GB free on a card that has
   3.35 GB left for a model, and mark `large-v3` fits where it cannot load.
+
+## ADR-066. The container is the server install, and GHCR carries both device tags
+
+- Date: 2026-12-11
+- Status: active
+
+### Context
+
+A server deployment had no one command. The README gave a build, a venv install
+and a `PORT=… stt2lrc` line, and the only service units were two hand-edited
+files for this machine. There was no compose file, no file Docker could read as
+an ignore list, and no way to get the image onto a server without a checkout and
+a toolchain. The binary is not self-contained: the page is on disk, the sidecar
+is a Python child, ffmpeg decodes, and the weights are about 3 GB. `cargo
+install` cannot express any of that, so the container has to be the distribution
+unit.
+
+The user chose: publish to GHCR, keep the loopback bind, build both CPU and CUDA
+tags, and take the weights from the host cache.
+
+### Decision
+
+**One image file, two tags.** `Containerfile.rust` gains
+`ARG TORCH_INDEX`, defaulting to the CPU wheel. The `:cuda` tag passes
+`https://download.pytorch.org/whl/cu124`; the pins are identical, so nothing else
+changes. `.github/workflows/image.yml` builds both on a `v*` tag or from the
+Actions tab and pushes `ghcr.io/fayyiz55/walkz-lrc:{cpu,cuda}`.
+
+**The runtime stage creates `rust/app`.** The binary resolves the page through
+`CARGO_MANIFEST_DIR/../../python/web/index.html`, and the kernel will not
+traverse `..` through a directory that does not exist. Without it `/api/health`
+stays green and `GET /` answers 500 — found when the first Docker build was
+opened in a browser rather than probed.
+
+**One ignore file.** `.containerignore` is renamed `.dockerignore`. Docker reads
+only that name; Podman reads `.dockerignore` when `.containerignore` is absent,
+so one file keeps the 15 GB context trap away from both engines.
+
+**`compose.yaml` is engine-neutral.** `docker compose up -d --build` and
+`podman compose up -d --build` run the same file. The healthcheck is repeated in
+the compose file because Podman's OCI build can drop the image's own. `work/` is
+a named volume, not a bind: rootful Docker would leave root-owned files.
+
+**`deploy/install.sh` is the one command.** It detects Podman or Docker, builds
+only when the image is missing (or `--build`), refuses a port that already
+answers, starts the container, polls `/api/health` and prints the URL. It mounts
+`${HF_CACHE:-$HOME/.cache/huggingface}` read-only at `/models`, exactly as the
+quadlet does, and never downloads weights. `STT2LRC_MODEL` is pinned in the
+command because the page's Settings choice lives inside the container and a
+recreate forgets it (ADR-063).
+
+**Loopback stays the default** (ADR-025). `--cuda` adds `--gpus all` (Docker) or
+`--device nvidia.com/gpu=all` (Podman). No `:latest` tag: it would have to mean
+one device or the other.
+
+### Rejected options
+
+- *`cargo install stt2lrc`.* The crate is `publish = false` with path
+  dependencies, and the binary still needs the page, the sidecar, ffmpeg and the
+  weights. A post-install hook does not exist to create any of them.
+- *Publishing the crates and installing the binary.* Same missing pieces, plus
+  nine crates to version and a Python runtime the user still installs by hand.
+- *A second `Dockerfile` at the root.* A third copy of the same build next to
+  `Containerfile.rust` and `python/Containerfile`; the compose file and the
+  script name the real one instead.
+- *Bind-mounting `work/`.* Under rootful Docker the exported `.lrc` files come
+  out root-owned and the host user cannot clean them up.
+- *Downloading the weights during install.* A silent 3 GB download on a deploy
+  path is the failure ADR-023 documented; the installer stops with the recipe.
+- *`podman generate systemd` for boot.* The quadlet in the repo is the tested
+  Podman service and stays; the script is for the first run, not for boot.

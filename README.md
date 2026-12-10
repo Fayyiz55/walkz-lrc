@@ -111,6 +111,10 @@ Deployment units are `rust/stt2lrc-host.service` (host, CUDA) and
 `rust/stt2lrc.container` (Podman quadlet, CPU). Read `rust/CONTAINER-RUST.md`
 before installing either. `sh rust/cutover.sh --yes` prints the cutover steps.
 
+For a server with Docker or Podman, `sh deploy/install.sh` builds the image and
+serves it on loopback; `DEPLOY.md` has the compose form, the GHCR pull one-liner
+and the model-cache step.
+
 ## Tests
 
 The gates are the reason this port can be trusted; they are also, for the most

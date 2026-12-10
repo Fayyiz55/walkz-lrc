@@ -5,9 +5,9 @@
 # does not carry `src/`: every HTTP route and every CLI mode is the binary itself,
 # and `/` is served from `web/` on disk. Nothing proxies to Python (ADR-021).
 #
-# Built for CPU by default. For a GPU machine, swap the CPU index line for a CUDA
-# torch wheel from https://download.pytorch.org/whl/cu124. The GPU variant is a
-# separate build with its own tag.
+# Built for CPU by default. For a GPU machine, pass
+# --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cu124; the GPU variant
+# is a separate tag built from the same file.
 
 FROM rust:1-bookworm AS build
 
@@ -56,10 +56,12 @@ WORKDIR /app
 # The venv is the sidecar's interpreter and nothing else: the binary spawns
 # `python -m stt2lrc_sidecar` with it. No fastapi, uvicorn or python-multipart —
 # those were the proxy's Python app, which the binary no longer starts.
+# The CPU wheel is the default; the CUDA tag passes the cu124 index instead.
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
 COPY rust/sidecar/requirements-cpu.txt /tmp/sidecar-requirements.txt
 RUN python -m venv /app/.venv \
  && /app/.venv/bin/pip install --no-cache-dir \
-        --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0" \
+        --index-url ${TORCH_INDEX} "torch==2.6.0" \
  && /app/.venv/bin/pip install --no-cache-dir -r /tmp/sidecar-requirements.txt
 
 COPY --from=build /app/rust/app/target/release/stt2lrc /usr/local/bin/stt2lrc
@@ -67,10 +69,11 @@ COPY --from=build /app/rust/app/target/release/stt2lrc /usr/local/bin/stt2lrc
 # Started as `python -m stt2lrc_sidecar` with cwd `rust/sidecar`, so the package
 # must sit there. The package alone, not the host's `.venv`.
 COPY rust/sidecar/stt2lrc_sidecar rust/sidecar/stt2lrc_sidecar
-# The binary bakes `/app/rust/sidecar-client/../..` in at build time and the
-# kernel has to traverse that path to reach the sidecar's cwd, so this directory
-# must exist even though nothing is copied into it.
-RUN mkdir -p rust/sidecar-client
+# The binary bakes `/app/rust/sidecar-client/../..` and
+# `/app/rust/app/../../python/web/index.html` in at build time, and the kernel
+# resolves `..` only through a directory that exists. Nothing is copied into
+# either; they exist so those two paths can be traversed.
+RUN mkdir -p rust/sidecar-client rust/app
 
 # The `/` route reads the page from disk; `CARGO_MANIFEST_DIR/../../python/web/index.html`
 # is `/app/python/web/index.html` (ADR-011: the page lives with the frozen reference).

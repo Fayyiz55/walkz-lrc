@@ -179,7 +179,7 @@ stack — only the sidecar's venv.
    What is left is only the human part — `install -m755 ... /usr/local/bin/stt2lrc`,
    and the image rebuild (done; see 3).
 3. **The Rust image — built and run, and now the way it runs.** `Containerfile.rust`
-   and `.containerignore` are at the repo root. Verified on this machine: 2.24 GB,
+   and `.dockerignore` are at the repo root. Verified on this machine: 2.24 GB,
    `Up (healthy)`, `/api/health` and `/` answer, a `--romaji` run reproduces the
    recorded `.lrc` byte for byte, and a full `samples/m2-ja` song transcribes end to
    end. It now runs as the quadlet `~/.config/containers/systemd/stt2lrc.container`
