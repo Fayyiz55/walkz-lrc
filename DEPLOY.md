@@ -17,12 +17,13 @@ Two tags are built from `Containerfile.rust`:
 sh deploy/install.sh                 # Podman if present, else Docker
 ENGINE=docker sh deploy/install.sh
 sh deploy/install.sh --cuda          # CUDA image + GPU device
-sh deploy/install.sh --build         # rebuild (upgrade)
+sh deploy/install.sh --build         # rebuild even when the image looks current
 ```
 
-It builds the image if it is missing, starts the container on
-`127.0.0.1:${PORT:-8000}`, waits for `/api/health`, and prints the URL. It
-replaces an existing container named `stt2lrc`; it refuses a port that is
+It builds the image if it is missing or older than the files it is built from
+(so a `git pull` followed by a plain run picks up a new page), starts the
+container on `127.0.0.1:${PORT:-8000}`, waits for `/api/health`, and prints the
+URL. It replaces an existing container named `stt2lrc`; it refuses a port that is
 already serving, so it will not shadow `stt2lrc-host.service`.
 
 Run it as yourself if you are in the `docker` group, or with `sudo`. With

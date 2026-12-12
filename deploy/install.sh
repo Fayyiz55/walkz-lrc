@@ -65,7 +65,30 @@ if curl -fsS --max-time 1 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; t
     exit 2
 fi
 
-if [ "$FORCE" -eq 1 ] || ! $ENGINE image inspect "$IMAGE" >/dev/null 2>&1; then
+# Rebuild when the image is missing, was asked for, or is older than the files
+# it is built from. Only the third case is new, and it is the one that bit: a
+# machine that installed once kept its old image forever, so pulling the repo
+# and re-running this script still served the page from the first install.
+NEEDS_BUILD=$FORCE
+if ! $ENGINE image inspect "$IMAGE" >/dev/null 2>&1; then
+    NEEDS_BUILD=1
+elif [ "$NEEDS_BUILD" -eq 0 ]; then
+    BUILT=$($ENGINE image inspect -f '{{.Created}}' "$IMAGE" 2>/dev/null || true)
+    BUILT_AT=$(date -d "$BUILT" +%s 2>/dev/null || true)
+    if [ -z "$BUILT_AT" ]; then
+        NEEDS_BUILD=1
+    elif [ -n "$(find "$REPO/Containerfile.rust" \
+                     "$REPO/python/web" \
+                     "$REPO/rust/sidecar" \
+                     "$REPO"/rust/*/Cargo.toml \
+                     "$REPO"/rust/*/src \
+                     -newermt "@$BUILT_AT" -print -quit 2>/dev/null)" ]; then
+        NEEDS_BUILD=1
+        echo "the checkout is newer than $IMAGE; rebuilding"
+    fi
+fi
+
+if [ "$NEEDS_BUILD" -eq 1 ]; then
     echo "building $IMAGE (first time: several minutes)"
     if [ "$ENGINE" = podman ]; then
         $ENGINE build --format docker -f Containerfile.rust \

@@ -353,6 +353,12 @@ These are the ones a resuming session would otherwise rediscover.
   push it. The page hides the controls the reference cannot honour: a 404 from
   `/api/settings` turns off the model switch and the vocal-separation box, which
   the frozen app has no route or form field for (ADR-011, worktree ADR-0014).
+- **`deploy/install.sh` rebuilds when the checkout is newer than the image.** It
+  used to build only when `stt2lrc:cpu` did not exist, so a machine that installed
+  once kept serving the page from that day even after pulling the repo; `--build`
+  existed, but nobody runs a flag they do not know. It now compares the newest
+  mtime of `Containerfile.rust`, `python/web`, `rust/sidecar` and
+  `rust/*/{Cargo.toml,src}` with the image's `Created`.
 - **`http-openapi-schema` is a body snapshot too, and it now describes the Rust
   app's form and routes, not the frozen reference's.** `units/openapi.rs` serves the
   FastAPI document plus `model` and `separated` (ADR-058/ADR-062) and the two
