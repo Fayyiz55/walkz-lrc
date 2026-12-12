@@ -345,6 +345,14 @@ These are the ones a resuming session would otherwise rediscover.
   page edit fails the HTTP gate until `rust/app-cases/http/http-index-html.body` is
   re-copied. `cmp python/web/index.html rust/app-cases/http/http-index-html.body`
   is the check.
+- **The page is also a file in the Python repository, and nothing copies it there.**
+  `walkz-lrc-python` was cut from the frozen tree, so its `web/index.html` stays
+  where the cut left it; a clone of that repository serves the old interface until
+  the app's page is copied over. After a page edit, copy
+  `python/web/index.html` into a worktree of `upstream/main` at `web/index.html` and
+  push it. The page hides the controls the reference cannot honour: a 404 from
+  `/api/settings` turns off the model switch and the vocal-separation box, which
+  the frozen app has no route or form field for (ADR-011, worktree ADR-0014).
 - **`http-openapi-schema` is a body snapshot too, and it now describes the Rust
   app's form and routes, not the frozen reference's.** `units/openapi.rs` serves the
   FastAPI document plus `model` and `separated` (ADR-058/ADR-062) and the two

@@ -25,6 +25,7 @@ rust/app-cases/.replay-config.toml
 
 # Agent tooling artifacts
 .openchamber/
+.claude/
 
 # The 32 MB reference song is only listened to by hand; the tests read its .lrc,
 # which stays tracked because it is the format contract's reference.

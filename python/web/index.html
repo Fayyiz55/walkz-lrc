@@ -54,10 +54,10 @@
        the body is light and the rim near-black; on cream the body is deep navy
        and the rim the paper, which reads as the letter being cut out of it. */
     --fx-word: #EDEBE2; --fx-word-rim: #161618;
-    /* The frame is the functional layer's frame, so it is a hairline now. A 3px
-       border and a 6px offset shadow describe a solid object, and a solid
-       object is the one thing glass may not be: the material has to read as a
-       surface suspended over the page, not as a block sitting on it. */
+    /* The pre-layer frame: a hairline, because a surface suspended over the page
+       is what the tokens describe. The bold layer near the end of this sheet
+       repaints the chrome as ink panels and its 3px frame wins where it lands;
+       this one is the material before that layer, and the sheet keeps it. */
     --bw: 1px; --r: 14px;
     --sh: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 30px rgba(0, 0, 0, .26);
     /* Glass. Only three regions take this — the sticky bar, the tools row and
@@ -174,6 +174,8 @@
      Width is 100% of <body>, not 100vw: viewport units include a classic
      scrollbar, which would push the page into horizontal scroll. The padding
      re-insets the tabs onto the same 860px column the panels use. */
+  /* The bold layer repaints this bar as an ink panel; the glass below is what a
+     browser paints before that layer applies. */
   .floats { position: sticky; top: 0; z-index: 30; width: 100%;
             margin-bottom: 22px;
             padding: 8px max(18px, calc((100% - 860px) / 2 + 18px));
@@ -417,9 +419,10 @@
      by the next render(). The grabber was decoration that lied. */
   td.txt textarea:focus { outline: 3px solid var(--accent-text); outline-offset: -3px; }
 
-  /* The sheet's foot is the other glass region: it holds the count and the one
-     primary action, and it sticks to the bottom so the download is reachable
-     without scrolling past the last row. */
+  /* The sheet's foot is the other glass region — the bold layer below repaints
+     it as an ink panel — and it holds the count and the one primary action. It
+     sticks to the bottom so the download is reachable without scrolling past the
+     last row. */
   .foot { position: sticky; bottom: 0; z-index: 20; display: flex; gap: 10px; align-items: center;
           margin: 18px -8px 0; padding: 12px 8px;
           border-top: var(--bw) solid var(--glass-edge); border-radius: 11px 11px 0 0;
@@ -488,7 +491,12 @@
   /* ── the bold ground ───────────────────────────────────────────────────────
      Manga panels: thick ink frames, hard offset shadows, halftone and speed
      lines. --pop is artwork only (shadows and marks), never text. Labels that
-     sit on a fill use --grad-bold, which holds white above 4.5:1 end to end. */
+     sit on a fill use --grad-bold, which holds white above 4.5:1 end to end.
+
+     Where these rules land they supersede the glass and hairline material in
+     the token block: the bar, the foot, the sheet and the controls are ink
+     panels here, and the token block describes what a browser gets before this
+     layer applies. */
   :root { --pop: #35B3C4; --ink-line: var(--line); --hard: var(--line);
           --grad-bold: linear-gradient(118deg, #24366E, #2B6C9E);
           --sh: 3px 3px 0 var(--hard); --r: 10px; }
@@ -727,7 +735,9 @@
 
   <main>
   <section class="panel on" id="p-transcribe">
-    <p class="sub">No lyrics yet? The song is transcribed and the lines are timed for you.</p>
+    <p class="sub">No lyrics yet? The song is transcribed and the lines are timed for you.
+       The options below are optional: a romaji line under each Japanese line, and a
+       vocal-separation pass that cleans the mix before it is transcribed.</p>
     <input type="file" id="file-t" accept=".mp3,.m4a,.mp4,.aac,.flac,.wav,.wv,.dsf,.dff,.ogg,.opus,.aiff,.aif,.wma,audio/*" hidden>
     <div class="drop" id="drop-t" tabindex="0" role="button" aria-label="Choose one audio file">
       <svg class="up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
@@ -860,7 +870,7 @@
       <button type="button" class="x" id="settings-close" aria-label="Close settings">×</button>
     </div>
     <div class="sheetbody">
-      <section class="group">
+      <section class="group" id="settings-model">
         <h3>Model</h3>
         <p>The checkpoint the server loads. One is loaded at a time; switching lets the
            current one go, so the next song pays for the load.</p>
@@ -1921,6 +1931,11 @@ resume();
   async function load() {
     try {
       const response = await fetch("/api/settings");
+      // The frozen Python app has no runtime model switch (the checkpoint is its
+      // CLI's), and its job form has no `separated` field, so it always runs the
+      // separator. Hide both controls rather than offer a choice it cannot honour.
+      // The Rust app always answers, so this only ever runs against the reference.
+      if (response.status === 404) { serverDefault(); return; }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       data = await response.json();
       // A fresh read is the truth, so it also retires the last refusal.
@@ -1930,6 +1945,15 @@ resume();
     } catch (error) {
       refusal.textContent = `Could not read the settings: ${error.message}`;
     }
+  }
+
+  let reference = false;
+  function serverDefault() {
+    if (reference) return;
+    reference = true;
+    $("settings-model").hidden = true;
+    $("separate-t").hidden = true;
+    $("model-now").textContent = "server default";
   }
 
   async function choose(model) {
@@ -2326,7 +2350,12 @@ class Base extends HTMLElement {
     // a component built from its <option>s waits until the parser has read them
     if (!this.ready && this.constructor.fromChildren && document.readyState === 'loading') { if (!this.waiting) { this.waiting = true; document.addEventListener('DOMContentLoaded', () => { this.waiting = false; if (this.isConnected) this.connectedCallback(); }, { once: true }); } return; }
     if (!this.ready) { this.ready = true; this.root.innerHTML = `<style>${BASE_CSS}${this.constructor.css || ''}</style>${this.render()}`; this.setup(); }
-    this.tickFn ||= (dt) => this.frame(dt); frames.add(this.tickFn); start();
+    // A component that animates only on an interaction opts out: it runs its own
+    // pump, as the tab pill does, rather than holding a frame for its whole life.
+    // Otherwise three checkboxes keep a rAF loop open on an idle page.
+    if (this.constructor.onDemand !== true) {
+      this.tickFn ||= (dt) => this.frame(dt); frames.add(this.tickFn); start();
+    }
   }
   disconnectedCallback() { frames.delete(this.tickFn); }
   $(s) { return this.root.querySelector(s); }
@@ -2361,6 +2390,9 @@ class SakugaCheckbox extends fx.Base {
   static delegates = true;
   static formAssociated = true;
   static observedAttributes = ['checked', 'disabled'];
+  // No frame for the page's whole life: the pop is pumped for the quarter second
+  // it runs, then the shared clock is released (see `pop`).
+  static onDemand = true;
   static css = `
     label { display: flex; align-items: center; gap: 12px; cursor: pointer; user-select: none; -webkit-user-select: none; }
     input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
@@ -2380,7 +2412,11 @@ class SakugaCheckbox extends fx.Base {
   setup() {
     const inp = this.inp = this.$('input'), box = this.box = this.$('.box'); this.s = new Spring(1, 600, 13); this.form();
     inp.addEventListener('change', () => {
-      this.form(); this.s.x = 0.68; const c = at(box);
+      this.form();
+      // Reduced motion skips the pop: the tick's own draw is enough, and a box
+      // that springs under `reduce` is the one thing this page asks not to do.
+      if (!fx.calm) { this.s.x = 0.68; this.s.v = 0; this.pop(); }
+      const c = at(box);
       if (!inp.checked) puff(c.x, c.y, { size: 4, n: 3, life: 0.3 });
       else {
         shards(c.x, c.y, { n: 4, speed: 80, size: 3.5, arc: 6.28, grav: 220 }); later(220, () => kira(c.x + 12, c.y - 12, { r: 5, life: 0.45 }));
@@ -2388,7 +2424,18 @@ class SakugaCheckbox extends fx.Base {
       this.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
-  frame(dt) { const y = this.s.step(dt); this.box.style.transform = Math.abs(y - 1) < 0.001 ? '' : `scale(${y}) rotate(${(1 - y) * 20}deg)`; }
+  // One spring, pumped on the shared clock and killed the moment it lands, like
+  // the tab pill. A checkbox that is not being pressed costs nothing.
+  pop() {
+    if (this.pumping || fx.calm) return;
+    this.pumping = true;
+    const pump = fx.persist((k, t, dt) => {
+      const y = this.s.step(dt);
+      const landed = fx.calm || (Math.abs(y - 1) < 0.001 && Math.abs(this.s.v) < 0.01);
+      this.box.style.transform = landed ? "" : `scale(${y}) rotate(${(1 - y) * 20}deg)`;
+      if (landed) { pump.dead = true; this.pumping = false; }
+    });
+  }
 }
 fx.define('sakuga-checkbox', SakugaCheckbox);
 }
