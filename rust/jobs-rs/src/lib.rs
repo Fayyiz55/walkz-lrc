@@ -706,7 +706,14 @@ pub trait Gpu: Send + Sync {
     /// `audio.decode`: to the one WAV format, returning the path written.
     fn decode(&self, source: &Path, target: &Path) -> Result<PathBuf, String>;
     /// `transcribe.detect_language`: the vote and its confidence.
-    fn detect_language(&self, stem: &Path) -> Result<(String, f64), String>;
+    ///
+    /// `model_id` travels per call for the same reason as
+    /// [`transcribe`](Self::transcribe): it is a property of the *job*. Detection
+    /// used to call the sidecar with no checkpoint and the sidecar fell back to
+    /// its own `MODEL_ID` (`large-v3`), so a CPU box that caches only `small` —
+    /// and runs with `HF_HUB_OFFLINE=1` — raised `LocalEntryNotFoundError` at
+    /// stage `detecting` and never transcribed.
+    fn detect_language(&self, stem: &Path, model_id: &str) -> Result<(String, f64), String>;
     /// `transcribe.transcribe`: the words, in order.
     ///
     /// `model` and `separated` travel per call rather than living on the backend,

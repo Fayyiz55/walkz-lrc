@@ -624,10 +624,17 @@ impl Sidecar {
     }
 
     /// `detect_language`: the vote, its confidence and the windows behind it.
-    pub fn detect_language(&self, stem: &Path) -> Result<DetectLanguage, SidecarError> {
+    ///
+    /// `model_id` names the checkpoint (ADR-062) and is sent explicitly, like
+    /// `transcribe`'s, so the child never silently substitutes its own default.
+    pub fn detect_language(
+        &self,
+        stem: &Path,
+        model_id: &str,
+    ) -> Result<DetectLanguage, SidecarError> {
         self.call(
             "detect_language",
-            serde_json::json!({"stem": stem}),
+            serde_json::json!({"stem": stem, "model_id": model_id}),
             TIMEOUT_DETECT,
         )
     }
