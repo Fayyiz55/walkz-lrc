@@ -3372,3 +3372,68 @@ one device or the other.
   path is the failure ADR-023 documented; the installer stops with the recipe.
 - *`podman generate systemd` for boot.* The quadlet in the repo is the tested
   Podman service and stays; the script is for the first run, not for boot.
+
+## ADR-067. Detection names the job's checkpoint, and a missing id is still the default
+
+- Date: 2026-12-13
+- Status: active
+
+### Context
+
+ADR-062 made the checkpoint a per-job choice: `setup` recommends `small` on a CPU
+box, and a job carries the model it was submitted with. `transcribe` took that id
+on every call. `detect_language` did not: it sent `{stem}` and `_detect` filled the
+gap with `_model()`'s default, `MODEL_ID` = `large-v3`.
+
+On a GPU box that is invisible, because the Hub downloads whatever is asked. On a
+CPU box it is fatal. The box caches only `small` and runs the sidecar with
+`HF_HUB_OFFLINE=1`, so `from_pretrained` for `large-v3` raises
+`LocalEntryNotFoundError` at stage `detecting` and no job ever reaches a note.
+Detection runs before transcription, so this stopped every song, on the one setup
+the ADR had just been written to serve.
+
+### Decision
+
+**Detection carries the checkpoint, like `transcribe`.** `Gpu::detect_language`
+takes `model_id`, and `rows_for` passes `job.model.id()`. Detection is a step of
+the job, so its model is the job's; the process default is never consulted while
+a job is running.
+
+**The id travels explicitly.** `sidecar_client::detect_language` sends
+`{"stem": ..., "model_id": ...}`, and `SidecarBackend` forwards it. The sidecar is
+stateless per request and cannot know the job.
+
+**A missing `model_id` on the wire is still `MODEL_ID`.** `op_detect_language`
+resolves `_model(args.get("model_id", MODEL_ID))`. The field is optional so an
+older client — or `python/src/stt2lrc/jobs.py`, which calls the reference
+`transcribe.detect_language(stem)` — keeps its old behaviour instead of raising
+`KeyError` on a field that has a defined default. Optional means "the default",
+not "the caller's problem".
+
+**Detection still aggregates in Python.** The windows, the vote and the tie-break
+stay in `_detect`; Rust only passes the id. Recomputing the aggregation in Rust
+would drift on dict-order-sensitive ties.
+
+**Both directions are pinned.** `test_detect_dispatch.py` asserts the requested id
+reaches `_model` and `_detect`, and that an absent one resolves to `MODEL_ID`.
+`detection_asks_for_the_jobs_checkpoint` runs a `Model::Small` job with language
+`auto` to `Stage::Done` and asserts the `Gpu` heard
+`Systran/faster-whisper-small` — not that the call merely happened.
+
+The wire format in `rust/research/sidecar-protocol.md` and the example in
+`rust/sidecar-client/README.md` described `{stem}` and are updated with this.
+
+### Rejected options
+
+- *Make `model_id` required.* It would reject an older client for omitting a
+  field that has a valid default, turning a compatible change into a `KeyError`.
+- *Have `_detect` keep its own fallback and leave Rust alone.* That is the defect:
+  the fallback answers with a checkpoint the job did not ask for.
+- *Send `large-v3` explicitly from the Rust client.* The same load, only louder,
+  and wrong for a job that asked for `small`.
+- *Default detection to `small` for everyone.* Wrong on a GPU box running
+  `large-v3`, and it overrides the model the user chose in Settings.
+- *Let the sidecar read the job.* It is a stateless request/response child; the
+  job lives in Rust, and giving the child a job handle is a second source of truth.
+- *Turn off `HF_HUB_OFFLINE` or fall back to a download.* The offline flag is the
+  user's choice on a metered or air-gapped box; silently downloading contradicts it.

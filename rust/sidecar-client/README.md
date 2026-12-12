@@ -26,8 +26,8 @@ The GPU ops are the long ones:
 
 ```rust
 let stem = sidecar.separate(&wav, &workdir, None)?;        // None: the sidecar's seed
-let vote = sidecar.detect_language(&stem.stem.into())?;
-let words = sidecar.transcribe(&stem.stem.into(), None)?;
+let vote = sidecar.detect_language(&stem.stem.into(), "Systran/faster-whisper-large-v3")?;
+let words = sidecar.transcribe(&stem.stem.into(), None, "Systran/faster-whisper-large-v3", true)?;
 ```
 
 `seed` is `Option<Option<i64>>` on purpose: `None` uses the sidecar's own default

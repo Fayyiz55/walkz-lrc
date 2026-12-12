@@ -841,8 +841,14 @@ def op_detect_language(args: dict) -> dict:
 
     The aggregation stays here: it is dict-order-sensitive on ties, and Rust
     recomputing it would drift from this.
+
+    The checkpoint comes from the caller, like `transcribe`'s. Falling back to
+    `_detect`'s own default would load `large-v3` on a CPU box that cached only
+    `small` and runs with ``HF_HUB_OFFLINE=1``: the Hub raises
+    ``LocalEntryNotFoundError`` and the job dies at stage ``detecting``.
+    A caller that sends no id still gets ``MODEL_ID``, never an exception.
     """
-    return _detect(args["stem"])
+    return _detect(args["stem"], _model(args.get("model_id", MODEL_ID)))
 
 
 def op_transcribe(args: dict) -> dict:

@@ -211,7 +211,7 @@ with `bytes`/`sha256` of the written file (a regression key once `seed` is set).
 `SeparationError("the separator produced no vocal stem")` when missing or `<2048` bytes (`:107-108`); the same type for a decode
 failure.
 
-**`detect_language`** — args `{stem: str}`. Result
+**`detect_language`** — args `{stem: str, model_id?: str="Systran/faster-whisper-large-v3"}`. Result
 `{language: str, confidence: float, sung_span: {first: float, last: float}, duration_s: float, profile_len: int, windows: [{start, end, language, probability}]}`,
 where `language`/`confidence` are exactly `:192`'s tuple. `windows` is diagnostic — Rust must not recompute the aggregation,
 which is dict-order-sensitive on ties. Errors: `SeparationError("could not read the vocal stem for language detection")`
@@ -378,7 +378,7 @@ separate        {source: str, workdir: str, seed?: int|null}
                  duration_s: float, bytes: int, sha256: str,
                  device: "cuda"|"cpu", elapsed_ms: int}
 
-detect_language {stem: str}
+detect_language {stem: str, model_id?: str="Systran/faster-whisper-large-v3"}
              -> {language: str, confidence: float,
                  sung_span: {first: float, last: float}, duration_s: float,
                  profile_len: int,

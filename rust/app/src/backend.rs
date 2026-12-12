@@ -114,8 +114,11 @@ impl Gpu for SidecarBackend {
             .map_err(|error| error.0)
     }
 
-    fn detect_language(&self, stem: &Path) -> Result<(String, f64), String> {
-        let reply: DetectLanguage = self.sidecar.detect_language(stem).map_err(Self::text)?;
+    fn detect_language(&self, stem: &Path, model_id: &str) -> Result<(String, f64), String> {
+        let reply: DetectLanguage = self
+            .sidecar
+            .detect_language(stem, model_id)
+            .map_err(Self::text)?;
         Ok((reply.language, reply.confidence))
     }
 
