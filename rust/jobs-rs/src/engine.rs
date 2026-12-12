@@ -699,7 +699,10 @@ impl<'a> Engine<'a> {
         if language.is_none() {
             job.stage = Stage::Detecting;
             self.publish(job);
-            let (detected, confidence) = self.gpu.detect_language(stem).map_err(JobError)?;
+            let (detected, confidence) = self
+                .gpu
+                .detect_language(stem, job.model.id())
+                .map_err(JobError)?;
             job.detected_language = detected.clone();
             job.language_probability = confidence;
             let chosen = if confidence >= CONFIDENCE_GATE {
@@ -1055,7 +1058,7 @@ mod tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("decode must not be reached".to_string())
         }
-        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+        fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
         fn transcribe(
@@ -1077,7 +1080,7 @@ mod tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             panic!("the decoder exploded");
         }
-        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+        fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
         fn transcribe(
@@ -1434,7 +1437,7 @@ mod separation_tests {
             std::fs::write(target, b"wav").expect("a decoded song");
             Ok(target.to_path_buf())
         }
-        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+        fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
             Ok(("ja".to_string(), 1.0))
         }
         fn transcribe(
@@ -1583,6 +1586,62 @@ mod separation_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// ADR-062, the detection half: the checkpoint the job asked for is the one
+    /// detection loads.
+    ///
+    /// Detection used to call the sidecar with no model, so `_detect` fell back to
+    /// `MODEL_ID` (`large-v3`). A GPU box hid it (it downloads what it needs); a
+    /// CPU box caches only `small` and runs with `HF_HUB_OFFLINE=1`, so the Hub
+    /// raised `LocalEntryNotFoundError` at stage `detecting` and nothing ever
+    /// transcribed. The model id is now the job's, like `transcribe`'s.
+    #[test]
+    fn detection_asks_for_the_jobs_checkpoint() {
+        struct Listening(std::sync::Mutex<Vec<String>>);
+        impl Gpu for Listening {
+            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+                std::fs::write(target, b"wav").expect("a decoded song");
+                Ok(target.to_path_buf())
+            }
+            fn detect_language(&self, _: &Path, model_id: &str) -> Result<(String, f64), String> {
+                self.0.lock().expect("lock").push(model_id.to_string());
+                Ok(("ja".to_string(), 1.0))
+            }
+            fn transcribe(
+                &self,
+                _: &Path,
+                _: Option<&str>,
+                _: &crate::Model,
+                _: bool,
+            ) -> Result<Vec<SpokenWord>, String> {
+                Ok(vec![SpokenWord {
+                    text: "あのね".to_string(),
+                    start: 1.0,
+                    end: 1.9,
+                    probability: 1.0,
+                    segment: 0,
+                }])
+            }
+        }
+
+        let dir = scratch("detect-model");
+        let text = Plain;
+        let listening = Listening(std::sync::Mutex::new(Vec::new()));
+        let mut engine = Engine::new(&dir, &listening, &text).expect("engine");
+        let mut job = job(false);
+        job.model = crate::Model::Small;
+        // `auto` (and the empty string) is the decision to detect; `None` means
+        // the same. The point is that the detect path runs at all.
+        job.language = Some("auto".to_string());
+        let id = engine.submit(job).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        let heard = listening.0.lock().expect("lock").clone();
+        assert_eq!(heard, vec!["Systran/faster-whisper-small".to_string()]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// `medium` measured slower than `large-v3` on CPU, so it must not carry the fast
     /// mode note, even though the flag accepts it and its rows are just as rough.
     #[test]
@@ -1620,7 +1679,7 @@ mod separation_tests {
                 std::fs::write(target, b"wav").expect("a decoded song");
                 Ok(target.to_path_buf())
             }
-            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
                 Ok(("ja".to_string(), 1.0))
             }
             fn transcribe(
@@ -1677,7 +1736,7 @@ mod separation_tests {
                 std::fs::write(target, vec![0u8; 4096]).expect("a decoded song");
                 Ok(target.to_path_buf())
             }
-            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
                 Ok(("ja".to_string(), 1.0))
             }
             fn transcribe(
@@ -1851,7 +1910,7 @@ mod lookup_tests {
         fn decode(&self, _: &Path, _: &Path) -> Result<PathBuf, String> {
             Err("decode must not be reached".to_string())
         }
-        fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+        fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
             Err("detect_language must not be reached".to_string())
         }
         fn transcribe(
@@ -2004,7 +2063,7 @@ mod lookup_tests {
                 std::fs::write(target, b"wav").expect("a stem");
                 Ok(target.to_path_buf())
             }
-            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
                 Ok(("ja".to_string(), 1.0))
             }
             fn transcribe(
@@ -2065,7 +2124,7 @@ mod lookup_tests {
                 std::fs::write(target, b"wav").expect("a stem");
                 Ok(target.to_path_buf())
             }
-            fn detect_language(&self, _: &Path) -> Result<(String, f64), String> {
+            fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
                 Ok(("en".to_string(), 1.0))
             }
             fn transcribe(
