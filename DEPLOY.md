@@ -42,8 +42,8 @@ The port, image, model and cache path are `${PORT}`, `${IMAGE}`,
 ## Pull from GHCR
 
 `.github/workflows/image.yml` publishes both tags on a `v*` tag or from the
-Actions tab. `v0.1.0` published `:cpu` and `:cuda`, and the package is public,
-so no login is needed:
+Actions tab, so the image a `pull` gets is the page at that tag. The package is
+public, so no login is needed:
 
 ```sh
 docker run -d --name stt2lrc --restart unless-stopped \
