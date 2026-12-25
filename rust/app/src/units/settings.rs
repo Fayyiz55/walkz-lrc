@@ -59,9 +59,9 @@ pub struct Probe<'a> {
 /// reads `null` cannot tell "there is no VRAM" from "the probe failed".
 pub fn snapshot(probe: &Probe) -> String {
     let device = probe.ready.map(|ready| ready.device.as_str());
-    // Free memory is only a fit's input on the card the ASR actually uses. A ROCm
-    // or Metal card accelerates the separator and still runs Whisper on CPU
-    // (ADR-058), so its VRAM must not mark a row.
+    // Free memory is only a fit's input on a card with memory of its own that the
+    // ASR uses. ROCm still runs Whisper on CPU (ADR-058), and Metal shares the
+    // system's RAM (ADR-068), so neither may mark a row.
     let free = probe
         .ready
         .and_then(|ready| ready.vram_free_gb)

@@ -19,6 +19,9 @@
 torch==2.6.0
 demucs==4.1.0
 faster-whisper==1.2.1
+# The first pin of faster-whisper's engine, on macOS only: its Metal backend is
+# experimental and is what Whisper runs on there (ADR-068).
+ctranslate2==4.9.5; sys_platform == "darwin"
 # `av` 19 removed the `metadata_errors` kwarg faster-whisper 1.2.1 passes.
 av==18.1.0
 numpy==2.5.4

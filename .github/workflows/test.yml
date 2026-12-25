@@ -1,0 +1,43 @@
+# The same `rust/test.sh` a person runs, on both platforms the README supports.
+# No model weights are downloaded: nothing here transcribes.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            torch: --index-url https://download.pytorch.org/whl/cpu
+          - os: macos-latest
+            torch: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew install ffmpeg
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+      - name: Build the sidecar venv
+        run: |
+          python -m venv rust/sidecar/.venv
+          rust/sidecar/.venv/bin/pip install torch==2.6.0 ${{ matrix.torch }}
+          rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements-cpu.txt pytest
+      - run: sh rust/test.sh

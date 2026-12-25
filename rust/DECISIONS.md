@@ -3437,3 +3437,60 @@ The wire format in `rust/research/sidecar-protocol.md` and the example in
   job lives in Rust, and giving the child a job handle is a second source of truth.
 - *Turn off `HF_HUB_OFFLINE` or fall back to a download.* The offline flag is the
   user's choice on a metered or air-gapped box; silently downloading contradicts it.
+
+## ADR-068. Whisper runs on Metal when CTranslate2 offers it
+
+- Date: 2026-12-25
+- Status: active; supersedes ADR-058's and ADR-062's "Whisper has no Metal backend"
+
+### Context
+
+ADR-058 kept Whisper on the CPU of a Mac because CTranslate2 shipped CUDA and CPU
+only. CTranslate2 4.9.5, which `faster-whisper==1.2.1` installs today, has a Metal
+backend that it marks experimental.
+
+This was the first run on a Mac: M4 (4 performance + 6 efficiency cores), 16 GB,
+macOS 27. The ASR was measured alone on the vocal stem of one 198 s Japanese song.
+
+| Whisper only | 30 s excerpt, CPU int8 | 30 s excerpt, Metal fp16 | Whole song, Metal |
+| --- | --- | --- | --- |
+| `small` | 6-7 s on 4 threads, 10-11 s on 10 | 2.5 s | 30 s |
+| `large-v3` | 30 s on 6 threads | 12 s | 51 s |
+
+On the excerpt the Metal and CPU text matched at 1.000 for `large-v3` and 0.984 for
+`small`. Word starts differed by 0 ms at the median and 20 ms at p95.
+
+### Decision
+
+**CTranslate2 is asked, not torch.** `probe.metal_asr()` checks that it lists fp16 for
+`mps`. The probe and the loader share that answer, so the panel and the job agree.
+
+**A failed load is a CPU run.** The error goes to stderr. `STT2LRC_ASR=cpu` skips
+every GPU backend for Whisper, for a failure that only shows up while decoding.
+
+**`ctranslate2` is pinned on macOS only.** The backend is experimental, so a new
+version should arrive on purpose. Linux keeps resolving it as before.
+
+**A CPU run on Apple silicon uses the performance cores.** CTranslate2 splits work
+evenly, so ten threads wait for the efficiency cores. Four beat ten in every run.
+
+**`setup` still recommends `small` on a Mac** and says what `large-v3` costs. `mps`
+does not say how much memory is free, and an 8 GB Mac was not measured.
+
+### Consequences
+
+**Whisper is seeded too.** Two runs of the same stem gave different files, on CPU as
+well as Metal. Whisper retries an unsure window by sampling, and CTranslate2 seeds that
+from the clock. `transcribe` now sets the seed on every call, as ADR-013 does for
+Demucs. This changes nothing for a song that never needs a retry.
+
+Scored against the lyrics embedded in that song, the whole `.lrc` matched 0.919-0.924
+of the characters on Metal and 0.915-0.916 on CPU.
+
+Metal and CPU are separate output domains, as ADR-027 found for CUDA: the text may
+differ slightly. The recorded cases do not transcribe, so none of them moved.
+
+### Rejected options
+
+- *Compare version numbers.* A build can lack the backend at any version.
+- *int8 on Metal.* CTranslate2 resolves it to fp16 itself and says int8 is slower.

@@ -74,7 +74,11 @@ if ! $ENGINE image inspect "$IMAGE" >/dev/null 2>&1; then
     NEEDS_BUILD=1
 elif [ "$NEEDS_BUILD" -eq 0 ]; then
     BUILT=$($ENGINE image inspect -f '{{.Created}}' "$IMAGE" 2>/dev/null || true)
-    BUILT_AT=$(date -d "$BUILT" +%s 2>/dev/null || true)
+    # GNU date, then BSD date (macOS), which wants the format spelled out. The
+    # first 19 characters are the UTC date and time in both engines' output.
+    BUILT_AT=$(date -d "$BUILT" +%s 2>/dev/null ||
+        date -j -u -f '%Y-%m-%dT%H:%M:%S' \
+            "$(printf '%.19s' "$BUILT" | tr ' ' T)" +%s 2>/dev/null || true)
     if [ -z "$BUILT_AT" ]; then
         NEEDS_BUILD=1
     elif [ -n "$(find "$REPO/Containerfile.rust" \

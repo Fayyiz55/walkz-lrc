@@ -131,9 +131,6 @@ fn stage_span(rest: &[char]) -> Option<usize> {
 #[test]
 fn recorded_cases() {
     let cases = repo().join("rust/app-cases");
-    let mut failures = Vec::new();
-    let mut total = 0;
-
     let mut paths: Vec<PathBuf> = std::fs::read_dir(&cases)
         .expect("the cases directory")
         .flatten()
@@ -142,84 +139,35 @@ fn recorded_cases() {
         .collect();
     paths.sort();
 
-    for path in paths {
-        total += 1;
-        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
-        let text = std::fs::read_to_string(&path).expect("the case file");
-        let args = parse_args(&text);
-        let expected_code: i32 = text
-            .lines()
-            .find_map(|line| line.strip_prefix("status.code = "))
-            .and_then(|value| value.trim().parse().ok())
-            .unwrap_or(0);
+    let total = paths.len();
 
-        // `fs.base` names the input directory the run may write to; without it the
-        // run starts in an empty sandbox.
-        let base = text
-            .lines()
-            .find_map(|line| line.strip_prefix("fs.base = "))
-            .map(|value| value.trim().trim_matches('"').to_string());
-
-        let scratch = std::env::temp_dir().join(format!("stt2lrc-case-{name}"));
-        let _ = std::fs::remove_dir_all(&scratch);
-        std::fs::create_dir_all(&scratch).expect("the sandbox");
-        if let Some(base) = &base {
-            copy_tree(&cases.join(base), &scratch);
-        }
-
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_stt2lrc"))
-            .args(&args)
-            .current_dir(&scratch)
-            .output()
-            .expect("running the binary");
-
-        let code = output.status.code().unwrap_or(-1);
-        let stderr = normalize_stderr(&String::from_utf8_lossy(&output.stderr));
-        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-        // The recorded file holds the original's own frames; the replay normalizes
-        // both sides, so this does too.
-        let recorded_err = normalize_stderr(
-            &std::fs::read_to_string(path.with_extension("stderr")).unwrap_or_default(),
-        );
-        let recorded_out =
-            std::fs::read_to_string(path.with_extension("stdout")).unwrap_or_default();
-
-        if code != expected_code {
-            failures.push(format!("{name}: exit {code}, expected {expected_code}"));
-        }
-        if !text_matches(&recorded_err, &stderr) {
-            failures.push(format!(
-                "{name}: stderr differs\n  want: {:?}\n  got:  {:?}",
-                trim_trailing(&recorded_err),
-                trim_trailing(&stderr)
-            ));
-        }
-        if !text_matches(&recorded_out, &stdout) {
-            failures.push(format!("{name}: stdout differs"));
-        }
-        // A recorded `.out` directory is the file set the run wrote: compare each.
-        let out_dir = path.with_extension("out");
-        if out_dir.is_dir() {
-            for entry in std::fs::read_dir(&out_dir).expect("the out dir").flatten() {
-                let file = entry.path();
-                let want = std::fs::read(&file).expect("the recorded file");
-                let got_path = scratch.join(file.file_name().unwrap());
-                match std::fs::read(&got_path) {
-                    Ok(got) if got == want => {}
-                    Ok(_) => failures.push(format!(
-                        "{name}: {} differs from the recording",
-                        file.file_name().unwrap().to_string_lossy()
-                    )),
-                    Err(_) => failures.push(format!(
-                        "{name}: did not write {}",
-                        file.file_name().unwrap().to_string_lossy()
-                    )),
-                }
-            }
-        }
-
-        let _ = std::fs::remove_dir_all(&scratch);
-    }
+    // Each case is its own process in its own directory, so they run side by side;
+    // one at a time took over six minutes on an M4. Half the cores, because a romaji
+    // case is two processes: the binary and its sidecar.
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |cores| cores.get() / 2)
+        .clamp(1, 6);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut failures = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        let Some(path) = paths.get(at) else {
+                            return failures;
+                        };
+                        failures.extend(run_case(&cases, path));
+                    }
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().expect("a worker"))
+            .collect()
+    });
 
     assert!(
         failures.is_empty(),
@@ -227,6 +175,86 @@ fn recorded_cases() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// Run one recorded case and describe every way it differs from the recording.
+fn run_case(cases: &Path, path: &Path) -> Vec<String> {
+    let mut failures = Vec::new();
+    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(path).expect("the case file");
+    let args = parse_args(&text);
+    let expected_code: i32 = text
+        .lines()
+        .find_map(|line| line.strip_prefix("status.code = "))
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or(0);
+
+    // `fs.base` names the input directory the run may write to; without it the
+    // run starts in an empty sandbox.
+    let base = text
+        .lines()
+        .find_map(|line| line.strip_prefix("fs.base = "))
+        .map(|value| value.trim().trim_matches('"').to_string());
+
+    let scratch = std::env::temp_dir().join(format!("stt2lrc-case-{name}"));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).expect("the sandbox");
+    if let Some(base) = &base {
+        copy_tree(&cases.join(base), &scratch);
+    }
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_stt2lrc"))
+        .args(&args)
+        .current_dir(&scratch)
+        .output()
+        .expect("running the binary");
+
+    let code = output.status.code().unwrap_or(-1);
+    let stderr = normalize_stderr(&String::from_utf8_lossy(&output.stderr));
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    // The recorded file holds the original's own frames; the replay normalizes
+    // both sides, so this does too.
+    let recorded_err = normalize_stderr(
+        &std::fs::read_to_string(path.with_extension("stderr")).unwrap_or_default(),
+    );
+    let recorded_out = std::fs::read_to_string(path.with_extension("stdout")).unwrap_or_default();
+
+    if code != expected_code {
+        failures.push(format!("{name}: exit {code}, expected {expected_code}"));
+    }
+    if !text_matches(&recorded_err, &stderr) {
+        failures.push(format!(
+            "{name}: stderr differs\n  want: {:?}\n  got:  {:?}",
+            trim_trailing(&recorded_err),
+            trim_trailing(&stderr)
+        ));
+    }
+    if !text_matches(&recorded_out, &stdout) {
+        failures.push(format!("{name}: stdout differs"));
+    }
+    // A recorded `.out` directory is the file set the run wrote: compare each.
+    let out_dir = path.with_extension("out");
+    if out_dir.is_dir() {
+        for entry in std::fs::read_dir(&out_dir).expect("the out dir").flatten() {
+            let file = entry.path();
+            let want = std::fs::read(&file).expect("the recorded file");
+            let got_path = scratch.join(file.file_name().unwrap());
+            match std::fs::read(&got_path) {
+                Ok(got) if got == want => {}
+                Ok(_) => failures.push(format!(
+                    "{name}: {} differs from the recording",
+                    file.file_name().unwrap().to_string_lossy()
+                )),
+                Err(_) => failures.push(format!(
+                    "{name}: did not write {}",
+                    file.file_name().unwrap().to_string_lossy()
+                )),
+            }
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&scratch);
+    failures
 }
 
 /// The `args = [...]` array from a case file.
