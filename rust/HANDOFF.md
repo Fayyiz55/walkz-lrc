@@ -124,7 +124,7 @@ The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 | Fact | Value |
 | --- | --- |
 | Slim venv | 5.4 GB against the dev environment's 7.6 GB |
-| Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
+| Parity | `separate`, `transcribe` byte-identical to the dev venv when recorded; `detect_language` departs on purpose (ADR-069) |
 | Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
 | Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
 | Protocol tests | 79: framing, stdout guard, error types, daemon, heartbeat, busy, devices, gaps, dispatch, text ops, romaji-copy drift |

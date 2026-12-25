@@ -3494,3 +3494,33 @@ differ slightly. The recorded cases do not transcribe, so none of them moved.
 
 - *Compare version numbers.* A build can lack the backend at any version.
 - *int8 on Metal.* CTranslate2 resolves it to fp16 itself and says int8 is slower.
+
+## ADR-069. Detection hears the song at 16 kHz and answers Japanese or English
+
+- Date: 2026-12-25
+- Status: active; closes trap 1 of `research/sidecar-protocol.md`
+
+### Context
+
+The original app hands 44.1 kHz samples to a classifier that assumes 16 kHz, so Whisper
+heard the vocal 2.756x slower and lower. The port reproduced that for parity. It also let
+any of Whisper's languages win, though the app only offers Japanese and English. A
+Japanese song came back as Latin at 42-47%. The 0.8 gate then fell back to `ja`, which was
+right by luck: an English song under the gate would have been transcribed as Japanese.
+
+### Decision
+
+**The stem is decoded at 16 kHz** by `decode_audio`, which `transcribe` already uses.
+
+**Only `ja` and `en` can win.** Each window adds the probability Whisper gave each one.
+The confidence is the winner's share of the total, so the gate now asks "Japanese or
+English?". A window that sounds like neither adds almost nothing.
+
+The same song now reads `ja` at 0.994 with `small` and 0.995 with `large-v3`.
+
+### Consequences
+
+A song that was misdetected with `auto` can get a different `.lrc`. A song in a third
+language is treated as whichever of the two it is closer to, where the original could
+have transcribed it in its own language. `python/` keeps the old behaviour as the
+reference, so `test_parity.py` no longer compares detection with it.

@@ -5,15 +5,11 @@ function bodies and nothing else changed. Every trap listed in
 `rust/research/sidecar-protocol.md` §8 is live here, so the shape of the code is
 deliberate even where it looks odd:
 
-* `detect_language` is fed 44.1 kHz samples and faster-whisper hears them as
-  16 kHz (trap 1). That is a bug, and it is *reproduced*, because "fixing" it
-  changes the vote, the gate, and the language forced into Whisper — a different
-  `.lrc` for the same song.
+* `detect_language` resamples to 16 kHz and chooses between Japanese and English
+  only. The original did neither (trap 1); this is the one place the move departs
+  from it on purpose (ADR-069).
 * The five windows come from a per-second energy profile read from channel 0
   (traps 2, 4). One second of drift re-slices all five.
-* The vote sums each language's probabilities and averages only the winner's
-  (trap 3); a tie goes to the first-inserted key, which is what `max` on a dict
-  does.
 * `transcribe` must consume the generator it gets (trap 5). Returning `info`
   alone reports zero words with `ok: true`, and the app tells the user the song
   is instrumental.
@@ -55,6 +51,12 @@ __all__ = [
 
 MODEL_ID = "Systran/faster-whisper-large-v3"
 CONFIDENCE_GATE = 0.8
+
+# What detection may answer, and what the app offers. Japanese first: it wins ties.
+LANGUAGES = ("ja", "en")
+
+# The only rate Whisper's feature extractor understands.
+_WHISPER_RATE = 16_000
 
 # The sample rate everything downstream reads. Duplicated from `audio.py` rather
 # than imported, so this package needs nothing from the app (it is installed into
@@ -219,32 +221,44 @@ def _detect(stem: str | Path, model=None) -> dict:
     Everything the protocol reports comes from here, so the reply's `language`/
     `confidence` cannot drift from what `detect_language` returns.
     """
+    from faster_whisper.audio import decode_audio
+
     model = model or _model()
     profile, duration = _energy_profile(stem)
     first, last = _sung_span(profile, duration)
 
-    totals: dict[str, list[float]] = {}
+    # 16 kHz, through the same decoder `transcribe` uses: an array handed to
+    # `model.detect_language` is assumed to be 16 kHz and is never resampled.
+    audio = decode_audio(str(stem), sampling_rate=_WHISPER_RATE)
+    totals = dict.fromkeys(LANGUAGES, 0.0)
     detail: list[dict] = []
     for lo, hi in _windows(first, last):
-        samples, _ = _read_mono(stem, lo, hi)
+        samples = audio[int(lo * _WHISPER_RATE) : int(hi * _WHISPER_RATE)]
         if not samples.size:
             continue
-        # No resampling: `detect_language` truncates to 30 s at 16 kHz, so it hears
-        # the first 10.884 s at 2.756x pitch (trap 1). Reproduced on purpose.
-        language, probability, _ = model.detect_language(audio=samples, vad_filter=False)
-        totals.setdefault(language, []).append(probability)
+        _, _, scores = model.detect_language(audio=samples, vad_filter=False)
+        shares = {code: dict(scores).get(code, 0.0) for code in LANGUAGES}
+        for code, share in shares.items():
+            totals[code] += share
+        language = max(shares, key=shares.__getitem__)
         detail.append(
-            {"start": lo, "end": hi, "language": language, "probability": probability}
+            {
+                "start": lo,
+                "end": hi,
+                "language": language,
+                "probability": shares[language],
+            }
         )
 
-    if not totals:
+    if not detail:
         raise SeparationError("could not read the vocal stem for language detection")
 
-    # `max` on a dict: highest summed weight, ties to the first inserted key.
-    winner = max(totals, key=lambda code: sum(totals[code]))
+    # Ties go to the first of `LANGUAGES`, which is also the caller's fallback.
+    winner = max(totals, key=totals.__getitem__)
+    weight = sum(totals.values())
     return {
         "language": winner,
-        "confidence": sum(totals[winner]) / len(totals[winner]),
+        "confidence": totals[winner] / weight if weight else 0.0,
         "sung_span": {"first": first, "last": last},
         "duration_s": duration,
         "profile_len": len(profile),
@@ -261,10 +275,10 @@ def detect_language(stem: str | Path, model=None) -> tuple[str, float]:
     87% from 20-50 s. ``detect_language`` is the dedicated 30 s classifier and is
     far steadier than reading whatever language ``transcribe`` happened to pick.
 
-    Each window votes once, weighted by its own probability, so a couple of
-    confused windows cannot outvote a clear majority. The returned confidence is
-    the winner's mean probability over the windows it won -- honest enough that
-    the caller's gate still fires on genuinely mixed or ambiguous audio.
+    Only `LANGUAGES` can win (ADR-069). Every window adds the probability Whisper
+    gave each of them, so a window that sounds like neither barely counts. The
+    confidence is the winner's share of that total: near 0.5 means "could be
+    either", which is what the caller's gate is for.
     """
     result = _detect(stem, model)
     return result["language"], result["confidence"]
