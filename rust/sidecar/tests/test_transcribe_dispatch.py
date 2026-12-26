@@ -146,8 +146,9 @@ def test_a_missing_model_id_uses_the_pinned_default(monkeypatch) -> None:
     assert seen["model_id"] == ops.MODEL_ID
 
 
-def test_whisper_is_never_given_mps(monkeypatch) -> None:
-    """CTranslate2 ships CUDA and CPU only: a Metal device must not be passed through."""
+def test_torch_seeing_metal_does_not_put_whisper_there(monkeypatch) -> None:
+    """torch's Metal is the separator's. CTranslate2 answers for Whisper (ADR-068)."""
+    monkeypatch.setattr(ops.probe, "metal_asr", lambda: False)
     built: list[dict] = []
 
     class FakeWhisper:
@@ -198,6 +199,7 @@ def test_a_cpu_run_asks_for_every_core(monkeypatch) -> None:
     sentence.
     """
     monkeypatch.setattr(ops, "_cpu_threads", lambda: 12)
+    monkeypatch.setattr(ops.probe, "metal_asr", lambda: False)
     built: list[dict] = []
 
     class FakeWhisper:
@@ -233,14 +235,71 @@ def test_the_thread_count_comes_from_the_affinity_mask(monkeypatch) -> None:
     monkeypatch.setattr(ops.os, "sched_getaffinity", lambda _pid: {0, 1, 2}, raising=False)
     assert ops._cpu_threads() == 3
 
-    # And a platform without `sched_getaffinity` (macOS) still answers.
+    # Apple silicon has no affinity mask: its performance cores are the count.
     monkeypatch.delattr(ops.os, "sched_getaffinity", raising=False)
+    monkeypatch.setattr(ops, "_performance_cores", lambda: 4)
+    assert ops._cpu_threads() == 4
+
+    # And a platform with neither still answers.
+    monkeypatch.setattr(ops, "_performance_cores", lambda: None)
     monkeypatch.setattr(ops.os, "cpu_count", lambda: 8, raising=False)
     assert ops._cpu_threads() == 8
 
     # CTranslate2 rejects 0, so an unreadable count is still at least one thread.
     monkeypatch.setattr(ops.os, "cpu_count", lambda: None, raising=False)
     assert ops._cpu_threads() == 1
+
+
+@pytest.mark.parametrize("broken, device", [(False, "mps"), (True, "cpu")])
+def test_whisper_uses_metal_and_falls_back(monkeypatch, broken, device) -> None:
+    """ADR-068: Metal when CTranslate2 has it, and a failed load is a CPU run."""
+
+    class FakeWhisper:
+        def __init__(self, model_id, **kwargs):
+            if broken and kwargs["device"] == "mps":
+                raise RuntimeError("no Metal device")
+            self.kwargs = kwargs
+
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: False)
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(
+        sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=FakeWhisper)
+    )
+    monkeypatch.setattr(ops.probe, "metal_asr", lambda: True)
+
+    built = ops._model("Systran/faster-whisper-small").kwargs
+
+    assert built["device"] == device
+    assert built["compute_type"] == ("float16" if device == "mps" else "int8")
+
+
+def test_every_transcription_is_seeded_before_it_decodes(monkeypatch) -> None:
+    """Whisper's retries sample; unseeded, one stem gives two different files."""
+    calls: list = []
+
+    class Model:
+        def transcribe(self, *_args, **_kwargs):
+            calls.append("decode")
+            return iter(()), types.SimpleNamespace(language="ja", language_probability=1.0)
+
+    monkeypatch.setitem(
+        sys.modules, "ctranslate2", types.SimpleNamespace(set_random_seed=calls.append)
+    )
+    monkeypatch.setattr(ops, "_model", lambda _model_id: Model())
+
+    ops.transcribe("/tmp/song.wav", language="ja")
+    ops.transcribe("/tmp/song.wav", language="ja")
+
+    assert calls == [ops.DEFAULT_SEED, "decode"] * 2
+
+
+def test_each_checkpoint_is_sized_as_itself() -> None:
+    assert ops._fp16_gb("Systran/faster-whisper-small") == 0.60
+    assert ops._fp16_gb("Systran/faster-whisper-medium") == 1.88
+    assert ops._fp16_gb(ops.MODEL_ID) == 3.79
+    assert ops._fp16_gb("someone/else") == 3.79, "unknown is sized cautiously"
 
 
 # ── precision: chosen from what is free, never from what the card has ───────

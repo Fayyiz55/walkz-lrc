@@ -29,7 +29,7 @@ rust/sidecar/.venv/bin/pip install torch --index-url https://download.pytorch.or
 rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements.txt
 ```
 
-On a machine with no NVIDIA card, use the CPU wheel and the CPU pins instead. The
+On Linux with no NVIDIA card, use the CPU wheel and the CPU pins instead. The
 first install is what selects the build, so do not skip it:
 
 ```bash
@@ -38,9 +38,42 @@ rust/sidecar/.venv/bin/pip install torch==2.6.0 --index-url https://download.pyt
 rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements-cpu.txt
 ```
 
-That venv also works on Apple silicon, where PyPI's default torch already carries
-Metal. The separator will use it (`mps`); Whisper will not, because CTranslate2 has
-no Metal backend, so the ASR runs on CPU there (ADR-058).
+### macOS (Apple silicon)
+
+```bash
+brew install ffmpeg rustup python@3.12
+export PATH="$(brew --prefix rustup)/bin:$PATH"
+rustup default stable
+cargo build --release --manifest-path rust/app/Cargo.toml
+python3.12 -m venv rust/sidecar/.venv
+rust/sidecar/.venv/bin/pip install -r rust/sidecar/requirements-cpu.txt
+```
+
+Both stages use the GPU through Metal (`mps`). Whisper's Metal backend is marked
+experimental by CTranslate2, so a load that fails falls back to the CPU, and
+`STT2LRC_ASR=cpu` keeps Whisper off the GPU altogether (ADR-068). Whisper alone, on
+an M4 with 16 GB and a 198 s song, took 30 s with `small` and 51 s with `large-v3`.
+There are no Intel Mac wheels for this torch, so Intel Macs are not supported.
+
+Two things only a Mac needs:
+
+- Git on macOS rewrites accented file names, and 10 recorded cases depend on theirs.
+  If a fresh clone shows `é` files as untracked, run
+  `git config core.precomposeunicode false` in it.
+- If the checkout is in iCloud or OneDrive, keep the big folders out of it: set
+  `CARGO_TARGET_DIR` for the build, and `STT2LRC_SIDECAR_PYTHON` to the `python` of a
+  venv made somewhere else.
+
+### Model weights
+
+The app never downloads weights by itself. Fetch them once, on any platform:
+
+```bash
+rust/sidecar/.venv/bin/python -c "from faster_whisper.utils import download_model; download_model('small'); from demucs.pretrained import get_model; get_model('htdemucs')"
+```
+
+Use `large-v3` in place of `small` for the best lines. It is a 3 GB download, and it
+is what the CLI uses until `stt2lrc setup` or `--model` says otherwise.
 
 ## Use
 
@@ -116,6 +149,18 @@ serves it on loopback; `DEPLOY.md` has the compose form, the GHCR pull one-liner
 and the model-cache step.
 
 ## Tests
+
+One command runs everything that needs no extra tool, on Linux and macOS. The venv
+needs `pytest` (`rust/sidecar/.venv/bin/pip install pytest`):
+
+```bash
+sh rust/test.sh              # app, crates, sidecar, 253 CLI and 295 HTTP cases
+sh rust/test.sh song.m4a     # the same, then a real transcription
+```
+
+GitHub Actions runs it on both systems for every push to `main` and every pull
+request. The table below is the full set; the replays marked `replay.sh` also need
+the `rust-anything` tool.
 
 The gates are the reason this port can be trusted; they are also, for the most
 part, Python-shaped, which is what `python/` is still here for.

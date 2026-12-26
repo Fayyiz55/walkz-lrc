@@ -34,6 +34,9 @@ python/samples/**/*.mp3
 python/samples/**/*.flac
 python/samples/**/*.wav
 
+# Songs dropped in to try the app on. They are other people's recordings.
+song-file-to-test/
+
 # A stray duplicate of samples/m2-ja (same .lrc by md5, same 32 MB song) under a
 # directory name with a literal tab in it. Left on disk, not worth tracking.
 sample example/

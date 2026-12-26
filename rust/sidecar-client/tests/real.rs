@@ -112,7 +112,7 @@ fn a_stopped_child_is_replaced_transparently() {
 #[test]
 fn a_missing_venv_names_the_file_and_the_fix() {
     let config = Config {
-        program: Path::new("/home/faiz/project/stt-to-lrc/rust/sidecar/.venv/bin/nope")
+        program: Path::new("/no/such/venv/bin/python")
             .to_path_buf(),
         ..Config::default()
     };

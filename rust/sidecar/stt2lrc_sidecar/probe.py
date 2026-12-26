@@ -15,9 +15,9 @@ taken in the honest order:
   the figure honest on a build where the import does allocate.
 
 The device answered here is the *ASR's*: `cuda` when CTranslate2 can see an
-NVIDIA device, otherwise `cpu`. `ops._device()` also names `rocm` and `mps`, but
-those accelerate the separator and still run Whisper on CPU (ADR-058), so a fit
-computed from them would be a lie. `stt2lrc setup` keeps the real handshake for
+NVIDIA device, `mps` when it can use Metal (ADR-068), otherwise `cpu`.
+`ops._device()` also names `rocm`, but that accelerates the separator and still
+runs Whisper on CPU (ADR-058), so a fit computed from it would be a lie. `stt2lrc setup` keeps the real handshake for
 that reason.
 """
 
@@ -48,7 +48,10 @@ class _Memory(ctypes.Structure):
 
 
 def ram_gb() -> float | None:
-    """Total physical RAM in GiB from `/proc/meminfo`, or `None` off Linux.
+    """Total physical RAM in GiB, or `None` when the platform will not say.
+
+    `/proc/meminfo` on Linux, `sysconf` elsewhere: macOS has no `/proc`, and
+    answering `None` there made `setup` print "unknown" on every Mac.
 
     Shared with the daemon's handshake so the two answers cannot drift: `setup`
     keys its recommendation on this number, and "probe says 16 GB, handshake says
@@ -60,8 +63,12 @@ def ram_gb() -> float | None:
                 if line.startswith("MemTotal:"):
                     return round(int(line.split()[1]) / (1024**2), 2)
     except OSError:
+        pass
+    try:
+        total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, OSError, ValueError):  # no sysconf, or no such name
         return None
-    return None
+    return round(total / (1024**3), 2) if total > 0 else None
 
 
 def nvml_facts() -> dict:
@@ -108,19 +115,44 @@ def nvml_facts() -> dict:
                 pass
 
 
+def asr_forced_to_cpu() -> bool:
+    """`STT2LRC_ASR=cpu`: the way out when a GPU backend misbehaves."""
+    return os.environ.get("STT2LRC_ASR", "").strip().lower() == "cpu"
+
+
+def metal_asr() -> bool:
+    """Whether Whisper can run on Metal here (ADR-068).
+
+    CTranslate2 is asked rather than its version compared: a build without the
+    backend raises on the device name, and that is simply "no".
+    """
+    if sys.platform != "darwin" or asr_forced_to_cpu():
+        return False
+    try:
+        import ctranslate2
+
+        return "float16" in ctranslate2.get_supported_compute_types("mps")
+    except Exception:  # noqa: BLE001 — no backend, or no CTranslate2
+        return False
+
+
 def asr_device() -> str:
-    """`cuda` when CTranslate2 can see an NVIDIA device, else `cpu`.
+    """`cuda` when CTranslate2 can see an NVIDIA device, `mps` on Metal, else `cpu`.
 
     CTranslate2, not torch, because it is what runs Whisper. A CUDA torch build
     with a CPU-only CTranslate2 would otherwise announce a card the ASR cannot
     reach.
     """
+    if asr_forced_to_cpu():
+        return "cpu"
     try:
         import ctranslate2
 
-        return "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "cuda"
     except Exception:  # noqa: BLE001 — no CTranslate2 means no GPU ASR
         return "cpu"
+    return "mps" if metal_asr() else "cpu"
 
 
 def facts() -> dict:

@@ -306,6 +306,9 @@ runtime (`nvidia/cuda:12.4-cudnn9-runtime`) instead of the pip wheels removes an
 
 ## 8. Semantic traps
 
+> **Trap 1 is closed.** ADR-069 resamples and limits detection to Japanese and English. The
+> text below and in section 3 describes the original Python app, which still behaves this way.
+
 1. **Detection is fed 44.1 kHz samples as 16 kHz** (`transcribe.py:245-260`;
    `faster_whisper/transcribe.py:1808-1811`): 10.884 s heard at 2.756× pitch, measured `('jw',0.587)` vs `('ja',0.990)` resampled.
    **"Fixing" it changes the vote, the gate and the forced language — a different `.lrc`.**

@@ -76,8 +76,8 @@ refusal. A romaji-only job is exempt, and the CLI keeps `large-v3`.
 The sidecar's device ladder now reports `cuda`/`rocm`/`mps`/`cpu`. HIP decides
 whether the card rung is named `rocm` or `cuda`, because ROCm's torch answers
 `torch.cuda.is_available()` too — asking CUDA first would name every AMD machine
-`cuda`. Whisper is never given `mps` (CTranslate2 has no Metal backend); the
-separator may use it.
+`cuda`. Whisper gets `mps` only when CTranslate2 itself reports a Metal backend, and
+falls back to the CPU when the load fails (ADR-068); the separator uses torch's.
 
 **A transcribe job asks LRCLIB first** (ADR-044). The server looks the song up by its
 own tags before decoding: a timed community copy skips the GPU entirely (romaji is
@@ -124,7 +124,7 @@ The ML sidecar (`rust/sidecar`) is a *move* of `transcribe.py`, not a rewrite:
 | Fact | Value |
 | --- | --- |
 | Slim venv | 5.4 GB against the dev environment's 7.6 GB |
-| Parity | `separate`, `detect_language`, `transcribe` byte-identical to the dev venv |
+| Parity | `separate`, `transcribe` byte-identical to the dev venv when recorded; `detect_language` departs on purpose (ADR-069) |
 | Seeded stem | `cbbabd04…` for `clip25.mp3` on both venvs, and on every rerun |
 | Offline | all three ops run under `HF_HUB_OFFLINE=1`, cold start 1.5 s |
 | Protocol tests | 79: framing, stdout guard, error types, daemon, heartbeat, busy, devices, gaps, dispatch, text ops, romaji-copy drift |

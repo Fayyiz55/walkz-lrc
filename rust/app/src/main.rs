@@ -175,7 +175,11 @@ async fn main() {
     };
     let listener = tokio::net::TcpListener::bind(address)
         .await
-        .unwrap_or_else(|error| panic!("binding {address}: {error}"));
+        .unwrap_or_else(|error| {
+            // The usual cause is a second copy, which is not worth a backtrace.
+            eprintln!("error: cannot listen on {address}: {error} (set PORT to use another port)");
+            std::process::exit(2);
+        });
     let listener = listener.tap_io(|tcp| {
         let _ = tcp.set_nodelay(true);
     });

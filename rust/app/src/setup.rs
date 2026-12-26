@@ -11,7 +11,7 @@
 //! yet: telling it "cannot detect, giving up" would leave the reach story starting
 //! at a wall. The sidecar facts are used when the handshake answers and skipped
 //! when it does not, and the CPU recommendation is built from `available_parallelism`
-//! and `/proc/meminfo`, which need nothing installed.
+//! and the OS's own memory figure, which need nothing installed.
 
 use std::path::Path;
 
@@ -46,22 +46,42 @@ fn facts(backend: &SidecarBackend) -> Facts {
     }
 }
 
-/// `MemTotal` from `/proc/meminfo`, in GB. `None` away from Linux, which is honest:
-/// the thresholds below are Linux's for now (ADR-062).
+/// Physical RAM in GiB: `/proc/meminfo` on Linux, `sysctl hw.memsize` on macOS,
+/// `None` where neither answers.
 fn total_ram_gb() -> Option<f64> {
-    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    if cfg!(target_os = "macos") {
+        // A child process rather than `sysctlbyname`: this crate forbids `unsafe`,
+        // and `setup` runs once. The absolute path keeps it working when `PATH`
+        // has no `/usr/sbin`, as in a launchd job.
+        let output = std::process::Command::new("/usr/sbin/sysctl")
+            .args(["-n", "hw.memsize"])
+            .output()
+            .ok()?;
+        return memsize_gb(&String::from_utf8_lossy(&output.stdout));
+    }
+    meminfo_gb(&std::fs::read_to_string("/proc/meminfo").ok()?)
+}
+
+/// `MemTotal:  16384000 kB` → GiB.
+fn meminfo_gb(text: &str) -> Option<f64> {
     let line = text.lines().find(|line| line.starts_with("MemTotal:"))?;
     let kib: f64 = line.split_whitespace().nth(1)?.parse().ok()?;
     Some(kib / 1_048_576.0)
 }
 
+/// `sysctl -n hw.memsize` prints bytes → GiB.
+fn memsize_gb(text: &str) -> Option<f64> {
+    let bytes: f64 = text.trim().parse().ok()?;
+    Some(bytes / 1_073_741_824.0)
+}
+
 /// The recommendation, in the table's order. `device` is `None` when the sidecar
 /// could not be asked, and then only the CPU rows can apply.
 ///
-/// **Only a CUDA card changes the checkpoint.** Every other provider accelerates the
-/// *separator* and nothing else, because Whisper is CTranslate2 and CTranslate2 has
-/// no Metal, ROCm or DirectML backend (ADR-058). A CoreML or ROCm machine therefore
-/// runs the ASR on CPU, and gets the CPU answer.
+/// **Only a CUDA card changes the checkpoint.** ROCm accelerates the *separator* and
+/// nothing else (ADR-058), so it gets the CPU answer. Metal runs both stages
+/// (ADR-068), but `mps` in the handshake does not say how much memory the Mac has
+/// to share, so it is offered `small` and told what `large-v3` costs.
 fn recommend(facts: &Facts) -> Model {
     recommended(facts.device.as_deref())
 }
@@ -88,6 +108,10 @@ pub fn recommended(device: Option<&str>) -> Model {
 fn advice(facts: &Facts) -> String {
     match facts.device.as_deref() {
         Some("cuda") => "a CUDA card runs large-v3 at full precision; nothing to trade".to_string(),
+        Some("mps") => "Metal runs the separator and Whisper (ADR-068). On an M4 a 198 s \
+             song took Whisper 30 s with small and 51 s with large-v3, so try large-v3 \
+             if this Mac has 16 GB or more"
+            .to_string(),
         Some(other) if other != "cpu" => format!(
             "{other} accelerates the separator, but Whisper has no {other} backend \
              (ADR-058), so the ASR still runs on CPU and takes the CPU setting"
@@ -169,7 +193,7 @@ pub fn run() -> i32 {
         facts
             .ram_gb
             .map(|gb| format!("{gb:.1} GB"))
-            .unwrap_or_else(|| "unknown (not Linux?)".to_string())
+            .unwrap_or_else(|| "unknown".to_string())
     );
     println!(
         "  sidecar      {}",
@@ -182,7 +206,8 @@ pub fn run() -> i32 {
     println!();
     println!("  detected                 offer");
     println!("  CUDA                     large-v3, fp16");
-    println!("  ROCm / Metal (mps)       small, int8 — these separate the stem, Whisper cannot");
+    println!("  Metal (mps)              small, fp16 — or large-v3 with 16 GB+");
+    println!("  ROCm                     small, int8 — separates the stem, Whisper cannot");
     println!("  CPU, {ENOUGH_CORES}+ cores, {ENOUGH_RAM_GB:.0} GB+    small, int8, all cores");
     println!("  CPU, below that          small, int8, fewer threads");
     println!();
@@ -366,6 +391,23 @@ mod tests {
     }
 
     #[test]
+    fn ram_is_read_from_either_platform_format() {
+        let linux = "MemFree:  1 kB\nMemTotal:       16777216 kB\n";
+        assert_eq!(meminfo_gb(linux), Some(16.0));
+        assert_eq!(memsize_gb("17179869184\n"), Some(16.0));
+        assert_eq!(meminfo_gb(""), None);
+        assert_eq!(memsize_gb(""), None);
+    }
+
+    /// `setup` printed "unknown" on every Mac, because only `/proc` was read.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn this_machine_reports_its_ram() {
+        let gb = total_ram_gb().expect("Linux and macOS both answer");
+        assert!(gb > 0.1, "{gb}");
+    }
+
+    #[test]
     fn a_cuda_card_keeps_the_pinned_model() {
         assert_eq!(
             recommend(&facts_with(Some("cuda"), 4, Some(8.0))),
@@ -397,11 +439,10 @@ mod tests {
 
     #[test]
     fn a_non_cuda_provider_still_gets_the_cpu_checkpoint() {
-        // ADR-058: the separator may use CoreML, but Whisper is CTranslate2 and has
-        // no Metal backend, so `--model` only ever changes a CPU run here. ADR-062's
+        // ADR-058: ROCm runs the separator only, so Whisper is on CPU. ADR-062's
         // measurement then rules out `medium` on CPU (365.3 s against 192.8 s for
         // the larger `large-v3`), so the row is `small`.
-        let facts = facts_with(Some("mps"), 10, Some(32.0));
+        let facts = facts_with(Some("rocm"), 10, Some(32.0));
         assert_eq!(recommend(&facts), Model::Small);
         assert!(
             advice(&facts).contains("still runs on CPU"),
@@ -410,8 +451,19 @@ mod tests {
         );
     }
 
+    /// ADR-068: Whisper has a Metal backend now, so the CPU sentence is wrong there.
+    #[test]
+    fn metal_advice_does_not_claim_whisper_is_on_cpu() {
+        let words = advice(&facts_with(Some("mps"), 10, Some(16.0)));
+        assert!(
+            words.contains("Metal runs the separator and Whisper"),
+            "{words}"
+        );
+        assert!(!words.contains("CPU"), "{words}");
+    }
+
     /// The whole rule in one place: `cuda` is the only provider that changes the
-    /// checkpoint, because it is the only one Whisper can run on (ADR-058).
+    /// checkpoint that is recommended (ADR-058, ADR-068).
     #[test]
     fn only_cuda_changes_the_checkpoint() {
         // The names `_device()` can actually answer (ADR-058). `coreml`/`directml`
@@ -421,7 +473,7 @@ mod tests {
             assert_eq!(
                 recommend(&facts_with(Some(device), 16, Some(32.0))),
                 Model::Small,
-                "{device} runs Whisper on CPU, so it takes the CPU row"
+                "{device} is not a CUDA card"
             );
         }
         assert_eq!(

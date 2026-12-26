@@ -4,10 +4,9 @@ The sidecar is a *move*, not a rewrite, so the bar is that it produces the same
 numbers as the module it came from. Three tests, the three things
 `rust/research/sidecar-protocol.md` says are not implied by the signatures:
 
-1. **Trap 1 pinned.** Detection is fed 44.1 kHz samples and faster-whisper hears
-   them as 16 kHz. The test asserts the *unresampled* answer: if someone
-   "fixes" the sample rate, the language, the confidence and the gate all change,
-   and this test is what notices.
+1. **Detection departs on purpose.** The app classifies 44.1 kHz samples as
+   16 kHz; the sidecar resamples and answers only Japanese or English (ADR-069).
+   The test asserts the sidecar's own answer, not the app's.
 2. **A seeded golden run.** Trap 6 makes an unseeded comparison unrunnable, so the
    whole word stream is compared with the seed set.
 3. **The lazy generator.** Returning `info` without consuming `segments` yields
@@ -121,20 +120,11 @@ def test_the_windows_match(app, sidecar, stem):
     assert sidecar._windows(first, last) == want
 
 
-def test_detection_pins_the_unresampled_answer(app, sidecar, stem):
-    """Trap 1: the vote is over 44.1 kHz samples read as 16 kHz.
-
-    The interesting assertion is not that the two implementations agree — both
-    would agree if both resampled — but that the *numbers* are the ones the app
-    produces today. Resampling changes them (measured: `('jw', 0.587)` vs
-    `('ja', 0.990)`), so this is the test that notices a "fix".
-    """
-    want = app.detect_language(stem)
-    got = sidecar.detect_language(stem)
-    assert got == want, (
-        "language detection diverged from the app; if the sample-rate handling "
-        "changed, the vote and the confidence gate change with it (trap 1)"
-    )
+def test_detection_answers_one_of_the_two_languages(sidecar, stem):
+    """Not a parity check: ADR-069 left the app's answer behind."""
+    language, confidence = sidecar.detect_language(stem)
+    assert language in sidecar.LANGUAGES
+    assert 0.5 <= confidence <= 1.0
 
 
 def as_tuples(words):

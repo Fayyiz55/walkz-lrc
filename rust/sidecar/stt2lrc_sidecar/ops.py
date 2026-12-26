@@ -5,15 +5,11 @@ function bodies and nothing else changed. Every trap listed in
 `rust/research/sidecar-protocol.md` §8 is live here, so the shape of the code is
 deliberate even where it looks odd:
 
-* `detect_language` is fed 44.1 kHz samples and faster-whisper hears them as
-  16 kHz (trap 1). That is a bug, and it is *reproduced*, because "fixing" it
-  changes the vote, the gate, and the language forced into Whisper — a different
-  `.lrc` for the same song.
+* `detect_language` resamples to 16 kHz and chooses between Japanese and English
+  only. The original did neither (trap 1); this is the one place the move departs
+  from it on purpose (ADR-069).
 * The five windows come from a per-second energy profile read from channel 0
   (traps 2, 4). One second of drift re-slices all five.
-* The vote sums each language's probabilities and averages only the winner's
-  (trap 3); a tie goes to the first-inserted key, which is what `max` on a dict
-  does.
 * `transcribe` must consume the generator it gets (trap 5). Returning `info`
   alone reports zero words with `ok: true`, and the app tells the user the song
   is instrumental.
@@ -28,10 +24,14 @@ import hashlib
 import os
 import random
 import re
+import subprocess
+import sys
 import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import probe
 
 __all__ = [
     "Word",
@@ -51,6 +51,12 @@ __all__ = [
 
 MODEL_ID = "Systran/faster-whisper-large-v3"
 CONFIDENCE_GATE = 0.8
+
+# What detection may answer, and what the app offers. Japanese first: it wins ties.
+LANGUAGES = ("ja", "en")
+
+# The only rate Whisper's feature extractor understands.
+_WHISPER_RATE = 16_000
 
 # The sample rate everything downstream reads. Duplicated from `audio.py` rather
 # than imported, so this package needs nothing from the app (it is installed into
@@ -215,32 +221,44 @@ def _detect(stem: str | Path, model=None) -> dict:
     Everything the protocol reports comes from here, so the reply's `language`/
     `confidence` cannot drift from what `detect_language` returns.
     """
+    from faster_whisper.audio import decode_audio
+
     model = model or _model()
     profile, duration = _energy_profile(stem)
     first, last = _sung_span(profile, duration)
 
-    totals: dict[str, list[float]] = {}
+    # 16 kHz, through the same decoder `transcribe` uses: an array handed to
+    # `model.detect_language` is assumed to be 16 kHz and is never resampled.
+    audio = decode_audio(str(stem), sampling_rate=_WHISPER_RATE)
+    totals = dict.fromkeys(LANGUAGES, 0.0)
     detail: list[dict] = []
     for lo, hi in _windows(first, last):
-        samples, _ = _read_mono(stem, lo, hi)
+        samples = audio[int(lo * _WHISPER_RATE) : int(hi * _WHISPER_RATE)]
         if not samples.size:
             continue
-        # No resampling: `detect_language` truncates to 30 s at 16 kHz, so it hears
-        # the first 10.884 s at 2.756x pitch (trap 1). Reproduced on purpose.
-        language, probability, _ = model.detect_language(audio=samples, vad_filter=False)
-        totals.setdefault(language, []).append(probability)
+        _, _, scores = model.detect_language(audio=samples, vad_filter=False)
+        shares = {code: dict(scores).get(code, 0.0) for code in LANGUAGES}
+        for code, share in shares.items():
+            totals[code] += share
+        language = max(shares, key=shares.__getitem__)
         detail.append(
-            {"start": lo, "end": hi, "language": language, "probability": probability}
+            {
+                "start": lo,
+                "end": hi,
+                "language": language,
+                "probability": shares[language],
+            }
         )
 
-    if not totals:
+    if not detail:
         raise SeparationError("could not read the vocal stem for language detection")
 
-    # `max` on a dict: highest summed weight, ties to the first inserted key.
-    winner = max(totals, key=lambda code: sum(totals[code]))
+    # Ties go to the first of `LANGUAGES`, which is also the caller's fallback.
+    winner = max(totals, key=totals.__getitem__)
+    weight = sum(totals.values())
     return {
         "language": winner,
-        "confidence": sum(totals[winner]) / len(totals[winner]),
+        "confidence": totals[winner] / weight if weight else 0.0,
         "sung_span": {"first": first, "last": last},
         "duration_s": duration,
         "profile_len": len(profile),
@@ -257,10 +275,10 @@ def detect_language(stem: str | Path, model=None) -> tuple[str, float]:
     87% from 20-50 s. ``detect_language`` is the dedicated 30 s classifier and is
     far steadier than reading whatever language ``transcribe`` happened to pick.
 
-    Each window votes once, weighted by its own probability, so a couple of
-    confused windows cannot outvote a clear majority. The returned confidence is
-    the winner's mean probability over the windows it won -- honest enough that
-    the caller's gate still fires on genuinely mixed or ambiguous audio.
+    Only `LANGUAGES` can win (ADR-069). Every window adds the probability Whisper
+    gave each of them, so a window that sounds like neither barely counts. The
+    confidence is the winner's share of that total: near 0.5 means "could be
+    either", which is what the caller's gate is for.
     """
     result = _detect(stem, model)
     return result["language"], result["confidence"]
@@ -274,7 +292,14 @@ def transcribe(
     beam_size: int = 5,
 ) -> Transcript:
     """Word-timestamped transcription. ``language=None`` lets Whisper decide."""
+    import ctranslate2
+
     model = _model(model_id)
+    # Whisper retries a window it is unsure of by *sampling*, and CTranslate2 seeds
+    # that from the clock: the same stem gave a different `.lrc` from run to run, on
+    # CPU and Metal alike. ADR-013 seeds Demucs for the same reason. Per call, so a
+    # warm process and a fresh one agree.
+    ctranslate2.set_random_seed(DEFAULT_SEED)
     segments, info = model.transcribe(
         str(stem),
         language=language,
@@ -672,8 +697,8 @@ def _separator_device() -> str:
     """The separator's device: `cuda`, else `mps`, else `cpu`.
 
     Deliberately *not* the same answer as `_device()`. demucs is plain torch, so
-    Metal runs it; Whisper is CTranslate2, which has no Metal backend, so the ASR
-    stays on CPU on the same machine. ROCm needs no branch: its torch answers
+    Metal runs it whenever torch says so; Whisper is CTranslate2, which answers for
+    its own Metal backend (`probe.metal_asr`, ADR-068). ROCm needs no branch: its torch answers
     `torch.cuda.is_available()`, so it lands in `cuda` here.
     """
     try:
@@ -687,8 +712,30 @@ def _separator_device() -> str:
     return "cpu"
 
 
+def _performance_cores() -> int | None:
+    """The performance-core count on Apple silicon, `None` anywhere else.
+
+    macOS has no affinity mask, and `os.cpu_count()` includes the efficiency
+    cores. CTranslate2 splits work evenly, so every step then waits for the slow
+    ones: on an M4 (4+6) a 30 s excerpt took 10-11 s on ten threads and 7 s on
+    four (ADR-068).
+    """
+    if sys.platform != "darwin":
+        return None
+    try:
+        done = subprocess.run(
+            ["/usr/sbin/sysctl", "-n", "hw.perflevel0.physicalcpu"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        return int(done.stdout) or None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None  # an Intel Mac has no performance levels
+
+
 def _cpu_threads() -> int:
-    """The thread count for a CPU Whisper run: every core this process may use.
+    """The thread count for a CPU Whisper run: every *fast* core we may use.
 
     `intra_threads=0` does not mean "all cores". CTranslate2 resolves 0 to
     `OMP_NUM_THREADS` and, absent that, to a hard default of **4** — verified
@@ -702,7 +749,7 @@ def _cpu_threads() -> int:
     try:
         count = len(os.sched_getaffinity(0))
     except (AttributeError, OSError):
-        count = os.cpu_count() or 1
+        count = _performance_cores() or os.cpu_count() or 1
     return max(1, count)
 
 
@@ -717,14 +764,27 @@ _FP16_GB: dict[str, float] = {"large-v3": 3.79, "medium": 1.88, "small": 0.60}
 VRAM_RESERVE_GB = 0.5
 
 
+def _fp16_gb(model_id: str) -> float:
+    """The fp16 size of a checkpoint id, or `large-v3`'s when it is unknown.
+
+    The ids are `Systran/faster-whisper-<name>`, so the prefix has to go before
+    the lookup; without that every checkpoint was sized as `large-v3`.
+    """
+    name = model_id.rsplit("/", 1)[-1].removeprefix("faster-whisper-")
+    return _FP16_GB.get(name, _FP16_GB["large-v3"])
+
+
 def _compute_type(device: str, free_gb: float | None, need_fp16_gb: float) -> str:
     """The compute type the card can actually hold, and int8 when in doubt.
 
     fp16 needs `need_fp16_gb` plus the reserve free *now*: a total-VRAM answer says
     `large-v3` (3.79 GB) fits every 8 GB card, including one already holding 7 GB.
     No free figure is not a yes — an older torch that cannot answer gets int8.
-    Anything that is not CUDA gets int8, because CTranslate2 has no fp16 CPU path.
+    Metal is always fp16: CTranslate2 resolves int8 to it there anyway. Anything
+    else gets int8, because CTranslate2 has no fp16 CPU path.
     """
+    if device == "mps":
+        return "float16"
     if device != "cuda":
         return "int8"
     if free_gb is not None and need_fp16_gb + VRAM_RESERVE_GB <= free_gb:
@@ -743,21 +803,32 @@ def _model(model_id: str = MODEL_ID):
         import torch
         from faster_whisper import WhisperModel
 
-        # Only CUDA gets fp16, and only `cuda`/`cpu` are ever passed: CTranslate2
-        # ships CUDA and CPU backends and nothing else, so `mps` would be rejected
-        # outright (ADR-058). The separator may use Metal; Whisper may not.
-        device = "cuda" if _torch_flag(torch.cuda.is_available) else "cpu"
-        free_gb = _vram_free_gb() if device == "cuda" else None
-        _MODELS[model_id] = WhisperModel(
-            model_id,
-            device=device,
-            compute_type=_compute_type(
-                device, free_gb, _FP16_GB.get(model_id.rsplit("/", 1)[-1], 3.79)
-            ),
-            # Ignored on the card, and the whole difference between ADR-062's
-            # promise and four threads on a laptop when it is not.
-            cpu_threads=0 if device == "cuda" else _cpu_threads(),
-        )
+        def load(device: str):
+            free_gb = _vram_free_gb() if device == "cuda" else None
+            return WhisperModel(
+                model_id,
+                device=device,
+                compute_type=_compute_type(device, free_gb, _fp16_gb(model_id)),
+                # Ignored on the card, and the whole difference between ADR-062's
+                # promise and four threads on a laptop when it is not.
+                cpu_threads=0 if device == "cuda" else _cpu_threads(),
+            )
+
+        # torch's `mps` answer is not consulted: it speaks for the separator, and
+        # only CTranslate2 knows whether *it* has a Metal backend (ADR-068).
+        if not probe.asr_forced_to_cpu() and _torch_flag(torch.cuda.is_available):
+            _MODELS[model_id] = load("cuda")
+        elif probe.metal_asr():
+            try:
+                _MODELS[model_id] = load("mps")
+            except Exception as error:  # noqa: BLE001 — the backend is experimental
+                print(
+                    f"Whisper could not load on Metal, using the CPU: {error}",
+                    file=sys.stderr,
+                )
+                _MODELS[model_id] = load("cpu")
+        else:
+            _MODELS[model_id] = load("cpu")
     return _MODELS[model_id]
 
 
