@@ -3524,3 +3524,26 @@ A song that was misdetected with `auto` can get a different `.lrc`. A song in a 
 language is treated as whichever of the two it is closer to, where the original could
 have transcribed it in its own language. `python/` keeps the old behaviour as the
 reference, so `test_parity.py` no longer compares detection with it.
+
+## ADR-070. Looked-up lyrics that do not fit fall back to the transcription
+
+- Date: 2026-12-28
+- Status: active; amends ADR-044
+
+### Context
+
+ADR-044 says nothing about the lookup may fail a job, but a wrong match did. An untagged
+`lily.mp3` of 236.8 s matched "Lily (Lily Remix)" at 235.0 s, inside the 2 s window. Its
+plain lyrics went to the align pipeline, which failed with "only 8% of the uploaded lyrics
+were found" on a job that had uploaded none.
+
+### Decision
+
+When looked-up plain lyrics cannot be aligned, the job drops them and builds its lines from
+the words Whisper already produced, as a miss would have. The note says so. It costs no
+second GPU run. A lyric file from the user still fails with `NoMatchError`.
+
+### Consequences
+
+A wrong `syncedLyrics` match is still accepted: it never reaches the GPU, so there is
+nothing to compare it with.
