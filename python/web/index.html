@@ -329,7 +329,6 @@
   /* ── result sheet ──────────────────────────────────────────────────────── */
   .work { display: none; margin-top: 24px; }
   .work.on { display: block; }
-  audio { width: 100%; height: 40px; margin-bottom: 13px; }
   /* Two clusters instead of one run of eleven buttons: the nudges are one job,
      the row operations another. group borders do the separating, so no spacer
      is left to push a stray button across a wrapped line.
@@ -477,12 +476,11 @@
   /* The player and the row tools follow you down a long sheet. */
   .deck { position: sticky; top: var(--bar-h, 62px); z-index: 25; margin: 0 -8px 10px; padding: 10px 8px 8px;
           background: var(--canvas); border-bottom: var(--bw) solid var(--line-soft); }
-  .deck audio { margin-bottom: 9px; }
   .deck .tools { margin: 0; }
   .keys { margin: 8px 0 0; color: var(--dim); font-size: 11.5px; }
   kbd { display: inline-block; min-width: 18px; margin-right: 2px; padding: 1px 5px; text-align: center;
         font: 700 10.5px/1.5 var(--mono); border: var(--bw) solid var(--line-soft); border-radius: 5px; }
-  #player[hidden] ~ .keys { display: none; }
+  #player[hidden] ~ .keys, #player[hidden] ~ .transport { display: none; }
   @media (pointer: coarse) { .keys { display: none; } }
   /* On a short screen the deck would be most of it. */
   @media (max-height: 560px) { .deck { position: static; } }
@@ -551,6 +549,39 @@
   .bar i { background-image: repeating-linear-gradient(118deg, transparent 0 9px, rgba(255, 255, 255, .22) 9px 17px), var(--grad-bold); }
 
   .deck { border-bottom: 3px solid var(--ink-line); }
+
+  /* The player: Sakuga's slider and button in the page's own ink. The range input
+     is the real control and lies unseen over the drawn track, so the keyboard and
+     a screen reader get the native one. --v is how far along it is, 0 to 1. */
+  .transport { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 10px 14px;
+               border: 3px solid var(--ink-line); border-radius: 12px; background: var(--surface);
+               box-shadow: 5px 5px 0 var(--pop); }
+  .transport > button { appearance: none; flex: none; min-block-size: 36px; padding: 0 12px; cursor: pointer;
+                        font: inherit; font-size: 13px; font-weight: 800; line-height: 1; color: var(--text); background: var(--surface);
+                        border: 2px solid var(--ink-line); border-radius: 9px; }
+  .transport > button:hover { background: var(--surface-2); }
+  .transport > button:focus-visible, .slide:has(input:focus-visible) { outline: 2.5px solid var(--accent-text); outline-offset: 3px; }
+  #sound[aria-pressed="true"] { background: var(--grad-bold); color: #fff; }
+  #rate { min-inline-size: 58px; font-variant-numeric: tabular-nums; }
+  .transport > #play { display: grid; place-items: center; inline-size: 48px; block-size: 48px; padding: 0;
+                       border-width: 3px; border-radius: 50%; background: var(--grad-bold); box-shadow: 3px 3px 0 var(--pop); }
+  #play svg { inline-size: 24px; block-size: 24px; fill: #fff; stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; }
+  #play .bars { stroke-width: 5; stroke-linecap: round; }
+  #play:not(.on) .bars, #play.on .tri { display: none; }
+  .clock { flex: none; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .clock b { color: var(--text); font-size: 17px; font-weight: 900; font-style: italic; }
+  .slide { --v: 0; --th: 28px; position: relative; flex: 1; min-inline-size: 70px; block-size: 36px; border-radius: 9px; }
+  .slide i { position: absolute; inset: 10px 0; overflow: hidden; border: 3px solid var(--ink-line); border-radius: 8px; background: var(--canvas); }
+  .slide i::before { content: ""; position: absolute; inset: 0 auto 0 0;
+                     inline-size: calc(var(--v) * (100% - var(--th)) + var(--th) / 2);
+                     background: repeating-linear-gradient(118deg, transparent 0 9px, rgba(255, 255, 255, .22) 9px 17px), var(--grad-bold); }
+  .slide u { position: absolute; top: 4px; left: calc(var(--v) * (100% - var(--th))); inline-size: var(--th); block-size: var(--th);
+             border: 3px solid var(--ink-line); border-radius: 50%; background: #fff; box-shadow: inset -4px -4px 0 var(--pop); }
+  .slide input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .slide:has(input:disabled) { opacity: .5; }
+  .slide.vol { flex: 0 1 96px; }
+  #sound[aria-pressed="false"] ~ .vol { display: none; }
+  .now { scrollbar-color: var(--ink-line) transparent; }
   .tgroup > button { font-weight: 800; }
   th { color: var(--text); padding-block: 6px 9px; border-bottom: 3px solid var(--ink-line); }
   tr.sel td.time { box-shadow: inset 7px 0 0 var(--pop); }
@@ -681,6 +712,15 @@
     .row.options { gap: 6px 18px; }
     /* One swipeable strip, so the deck stays short on a phone. */
     .deck .tools { flex-wrap: nowrap; overflow-x: auto; }
+    /* The track takes a line of its own: it is the part a thumb has to hit. */
+    .transport { flex-wrap: wrap; gap: 8px 10px; padding: 10px; }
+    .transport > button { min-block-size: 44px; }
+    .transport .clock { margin-inline-end: auto; }
+    #seekbox { order: 1; flex: 1 0 100%; block-size: 44px; }
+    #seekbox i { inset-block: 14px; }
+    #seekbox u { top: 8px; }
+    /* A phone has its own volume keys, and a second track reads as a second seek. */
+    .transport .vol { display: none; }
     .deck .tgroup, .deck .tgroup > button, .deck #toggle-preview { flex: none; flex-wrap: nowrap; }
     sakuga-checkbox::part(label) { min-height: 44px; }
     #theme, #settings { padding: 0 12px; }
@@ -760,11 +800,20 @@
 
     <section class="work" id="work">
       <div class="deck">
-      <audio id="player" controls preload="metadata" muted></audio>
+      <audio id="player" preload="metadata" muted></audio>
+      <div class="transport" role="group" aria-label="Player">
+        <button type="button" id="play" aria-label="Play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="tri" d="M8 5l11 7-11 7z"/><path class="bars" d="M8 5v14M16 5v14"/></svg>
+        </button>
+        <span class="clock"><b id="at">0:00</b> / <span id="length">0:00</span></span>
+        <span class="slide" id="seekbox"><i></i><u></u><input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="Seek" disabled></span>
+        <button type="button" id="rate" aria-label="Speed: 1×" title="Slow the song down to place a line">1×</button>
+        <button type="button" id="sound" aria-pressed="false" title="Turn the speaker on for checking a line">Sound: off</button>
+        <span class="slide vol"><i></i><u></u><input type="range" id="volume" min="0" max="1" step="0.05" value="1" aria-label="Volume"></span>
+      </div>
       <div class="tools">
         <div class="tgroup" role="group" aria-label="Jump and nudge">
           <button id="play-sel">Play selected</button>
-          <button id="sound" aria-pressed="false" title="Turn the speaker on for checking a line">Sound: off</button>
           <button id="nudge-left">−50 ms</button>
           <button id="nudge-left10">−10 ms</button>
           <button id="nudge-right10">+10 ms</button>
@@ -1795,6 +1844,55 @@ $("del").onclick = () => {
   apply(entries);
 };
 // pairs:end
+
+// ── the player's own controls ───────────────────────────────────────────────
+// `<audio>` still does the work and is still what everything else here talks to;
+// these only read it and set it, so any other seek or pause shows up by itself.
+const mmss = (time) => {
+  const whole = Math.floor(time || 0);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};
+function paintPlayer() {
+  const player = $("player"), seek = $("seek");
+  const length = Number.isFinite(player.duration) ? player.duration : 0;
+  const at = Math.min(player.currentTime, length);
+  seek.disabled = !length;
+  seek.max = length || 1;
+  seek.value = at;
+  seek.setAttribute("aria-valuetext", `${mmss(at)} of ${mmss(length)}`);
+  $("seekbox").style.setProperty("--v", length ? at / length : 0);
+  $("at").textContent = mmss(at);
+  $("length").textContent = mmss(length);
+  $("play").classList.toggle("on", !player.paused);
+  $("play").setAttribute("aria-label", player.paused ? "Play" : "Pause");
+}
+for (const name of ["loadedmetadata", "durationchange", "emptied", "timeupdate", "seeking", "play", "pause", "ended"]) {
+  $("player").addEventListener(name, paintPlayer);
+}
+const togglePlay = () => {
+  const player = $("player");
+  if (player.paused) player.play()?.catch(() => {});
+  else player.pause();
+};
+$("play").onclick = togglePlay;
+$("seek").oninput = () => { $("player").currentTime = Number($("seek").value); };
+// A slider has no use for Space, and it holds the focus after a drag.
+$("seek").onkeydown = (event) => {
+  if (event.key === " ") { event.preventDefault(); togglePlay(); }
+};
+$("volume").oninput = () => {
+  $("player").volume = Number($("volume").value);
+  $("volume").parentElement.style.setProperty("--v", $("volume").value);
+};
+$("volume").parentElement.style.setProperty("--v", 1);
+$("rate").onclick = () => {
+  const rates = [1, 0.75, 0.5];
+  const next = rates[(rates.indexOf($("player").playbackRate) + 1) % rates.length];
+  // Loading another song resets the rate to the default one, so both are set.
+  $("player").defaultPlaybackRate = $("player").playbackRate = next;
+  $("rate").textContent = `${next}×`;
+  $("rate").setAttribute("aria-label", `Speed: ${next}×`);
+};
 $("add").onclick = () => {
   const at = $("player").currentTime;
   let index = state.rows.findIndex((row) => row.start > at);
@@ -2585,11 +2683,58 @@ component(window.SakugaFX);
   // Standalone controls squash and overshoot. The segmented row buttons are left
   // to their CSS flash: they sit in a clipping plate, where a scale would open
   // gaps between neighbours, and they are pressed constantly.
-  for (const el of document.querySelectorAll(".go, #theme, #settings, #toggle-preview")) {
+  for (const el of document.querySelectorAll(".go, #theme, #settings, #toggle-preview, #play")) {
     const sq = squashy(el);
     springs.push({ step(dt) { sq.step(dt); return el.style.transform === ""; } });
     el.addEventListener("pointerdown", wake);
   }
+
+  // ── the player ────────────────────────────────────────────────────────────
+  // From the set's slider: the thumb chases the playhead on a spring, smears with
+  // its own speed and kicks up cloud when it is thrown. Only a seek does this;
+  // playing on moves it a few pixels a second and stays plain. The spring holds
+  // the thumb's lag behind the real position, which the page has already painted.
+  const player = $("player"), thumb = $("seekbox").querySelector("u");
+  const lag = new Spring(0, 420, 30);
+  let was = 0, owed = 0;
+  const along = () => (player.duration > 0 ? player.currentTime / player.duration : 0);
+  player.addEventListener("timeupdate", () => { was = along(); });
+  player.addEventListener("emptied", () => { was = 0; });
+  player.addEventListener("seeking", () => {
+    const to = along();
+    if (!fx.calm) { lag.x += was - to; wake(); }
+    was = to;
+  });
+  springs.push({
+    step(dt) {
+      lag.step(dt);
+      if (fx.calm || (Math.abs(lag.x) < 0.0008 && Math.abs(lag.v) < 0.01)) {
+        lag.x = lag.v = owed = 0;
+        thumb.style.transform = "";
+        return true;
+      }
+      const speed = Math.abs(lag.v), dir = Math.sign(lag.v), smear = 1 + Math.min(0.9, speed * 0.2);
+      const room = $("seekbox").clientWidth - thumb.offsetWidth;
+      thumb.style.transform = `translateX(${lag.x * room}px) scale(${smear}, ${1 / Math.sqrt(smear)})`;
+      if (speed > 0.6) {
+        owed += dt * speed * 14;
+        const spot = at(thumb);
+        for (; owed > 1; owed -= 1) {
+          puff(spot.x - dir * 18, spot.y - 4, { n: 3, size: 6 + Math.min(5, speed * 2), vx: -dir * 40, vy: -24, life: 0.6 });
+          lines(spot.x - dir * 16, spot.y, { n: 1, dir: dir > 0 ? Math.PI : 0, len: 46, spread: 5, life: 0.24 });
+        }
+      }
+      return false;
+    },
+  });
+  // Starting the song is a hit; stopping it is only the squash.
+  $("play").addEventListener("click", () => {
+    if (player.paused) return;
+    const box = at($("play"));
+    ticks(box.x, box.y - box.h / 2 - 5, { dir: -Math.PI / 2, n: 3, r: 5, len: 14, fan: 0.6, life: 0.45 });
+    puff(box.x - box.w / 2, box.y + box.h / 2 - 4, { n: 4, size: 8, vx: -26, vy: -10, life: 0.55 });
+    wake();
+  });
 
   // Only the two presses that commit work get the full hit. The burst only: the
   // page is about to grow a whole result panel under this button, so any word
