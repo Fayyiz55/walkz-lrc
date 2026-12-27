@@ -440,7 +440,12 @@ impl<'a> Engine<'a> {
         if timed_by_us {
             // Set last: `stem` writes its own note on a cache hit, and this one is
             // about where the words came from.
-            job.note = "lyrics: LRCLIB (plain), timing from the song".to_string();
+            job.note = if job.lyrics_path.is_some() {
+                "lyrics: LRCLIB (plain), timing from the song".to_string()
+            } else {
+                // `rows_for` dropped them: they were some other song's words.
+                "lyrics: transcribed, the LRCLIB match did not fit the song".to_string()
+            };
         }
         if let Some(extra) = job.model.note() {
             // ADR-062: the note says which checkpoint ran, and only `small` may add
@@ -740,10 +745,17 @@ impl<'a> Engine<'a> {
         if job.mode == Mode::Align || aligned {
             job.stage = Stage::Aligning;
             self.publish(job);
-            self.aligned(job, &words)
-        } else {
-            self.transcribed(job, &words)
+            let placed = self.aligned(job, &words);
+            if placed.is_ok() || !aligned {
+                return placed;
+            }
+            // Looked-up words that do not fit are a wrong guess of ours, not a wrong
+            // file of the user's, so the job goes on as a miss would have (ADR-070).
+            // Any error counts: a fault that is not about the words, such as a dead
+            // sidecar, comes back from `transcribed` under its own name.
+            job.lyrics_path = None;
         }
+        self.transcribed(job, &words)
     }
 
     /// `_transcribed`: group the words into lines and add romaji twins.
@@ -2109,6 +2121,57 @@ mod lookup_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
+    /// A song that sings "wait for me".
+    struct Words;
+    impl Gpu for Words {
+        fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
+            std::fs::write(target, b"wav").expect("a stem");
+            Ok(target.to_path_buf())
+        }
+        fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
+            Ok(("en".to_string(), 1.0))
+        }
+        fn transcribe(
+            &self,
+            _: &Path,
+            _: Option<&str>,
+            _: &crate::Model,
+            _: bool,
+        ) -> Result<Vec<SpokenWord>, String> {
+            // Eight bytes clears `MIN_STEM_BYTES`' cousin on the stem; the engine
+            // only checks the cached size, and this is a fresh directory.
+            Ok(vec![
+                SpokenWord {
+                    text: "wait".to_string(),
+                    start: 1.0,
+                    end: 1.4,
+                    probability: 1.0,
+                    segment: 0,
+                },
+                SpokenWord {
+                    text: "for".to_string(),
+                    start: 1.4,
+                    end: 1.6,
+                    probability: 1.0,
+                    segment: 0,
+                },
+                SpokenWord {
+                    text: "me".to_string(),
+                    start: 1.6,
+                    end: 1.9,
+                    probability: 1.0,
+                    segment: 0,
+                },
+            ])
+        }
+    }
+
+    impl Separator for Words {
+        fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
+            Ok(wav.to_path_buf())
+        }
+    }
+
     /// Untimed words are the align half's job: the words are the community's, the
     /// timing is the song's, and the note says which.
     #[test]
@@ -2118,54 +2181,6 @@ mod lookup_tests {
             "wait".to_string(),
             "for me".to_string(),
         ])));
-        struct Words;
-        impl Gpu for Words {
-            fn decode(&self, _: &Path, target: &Path) -> Result<PathBuf, String> {
-                std::fs::write(target, b"wav").expect("a stem");
-                Ok(target.to_path_buf())
-            }
-            fn detect_language(&self, _: &Path, _model_id: &str) -> Result<(String, f64), String> {
-                Ok(("en".to_string(), 1.0))
-            }
-            fn transcribe(
-                &self,
-                _: &Path,
-                _: Option<&str>,
-                _: &crate::Model,
-                _: bool,
-            ) -> Result<Vec<SpokenWord>, String> {
-                // Eight bytes clears `MIN_STEM_BYTES`' cousin on the stem; the engine
-                // only checks the cached size, and this is a fresh directory.
-                Ok(vec![
-                    SpokenWord {
-                        text: "wait".to_string(),
-                        start: 1.0,
-                        end: 1.4,
-                        probability: 1.0,
-                        segment: 0,
-                    },
-                    SpokenWord {
-                        text: "for".to_string(),
-                        start: 1.4,
-                        end: 1.6,
-                        probability: 1.0,
-                        segment: 0,
-                    },
-                    SpokenWord {
-                        text: "me".to_string(),
-                        start: 1.6,
-                        end: 1.9,
-                        probability: 1.0,
-                        segment: 0,
-                    },
-                ])
-            }
-        }
-        impl Separator for Words {
-            fn separate(&self, wav: &Path, _: &Path) -> Result<PathBuf, String> {
-                Ok(wav.to_path_buf())
-            }
-        }
         let mut engine =
             Engine::looking_up(&dir, &Words, &FakeText, Some(&found), Arc::new(Registry::new()))
                 .expect("engine")
@@ -2181,6 +2196,57 @@ mod lookup_tests {
             ["wait", "for me"],
             "the community's words, not Whisper's"
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A same-length song with the same title is a wrong guess of the lookup's. The
+    /// user supplied no lyrics, so it must not fail their job (ADR-070).
+    #[test]
+    fn a_plain_hit_that_does_not_fit_falls_back_to_the_transcription() {
+        let dir = scratch();
+        let found = Found(Some(crate::lyrics::Found::Plain(vec![
+            "zzzz qqqq xxxx".to_string(),
+            "kkkk vvvv jjjj".to_string(),
+        ])));
+        let mut engine =
+            Engine::looking_up(&dir, &Words, &FakeText, Some(&found), Arc::new(Registry::new()))
+                .expect("engine")
+                .with_separator(&Words);
+        let id = engine.submit(job()).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Done, "{}", job.error);
+        assert_eq!(
+            job.note,
+            "lyrics: transcribed, the LRCLIB match did not fit the song"
+        );
+        assert_eq!(
+            job.rows.iter().map(|row| row.text.as_str()).collect::<Vec<_>>(),
+            ["wait for me"],
+            "Whisper's words, none of the other song's"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The fallback is for our guess only: the user's own file still fails loudly.
+    #[test]
+    fn a_lyric_file_of_the_users_that_does_not_fit_still_fails() {
+        let dir = scratch();
+        let mut engine = Engine::new(&dir, &Words, &FakeText)
+            .expect("engine")
+            .with_separator(&Words);
+        let mut job = job();
+        job.mode = Mode::Align;
+        let path = dir.join("other.txt");
+        std::fs::write(&path, "zzzz qqqq xxxx").expect("lyrics");
+        job.lyrics_path = Some(path);
+        let id = engine.submit(job).id;
+        engine.run_all();
+
+        let job = engine.get(&id).expect("the job");
+        assert_eq!(job.stage, Stage::Failed);
+        assert!(job.error.starts_with("NoMatchError"), "{}", job.error);
         let _ = std::fs::remove_dir_all(dir);
     }
 
